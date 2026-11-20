@@ -7,8 +7,8 @@ import { colors, radius } from '@/theme';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
-  goals: { label: 'Goals', icon: 'target' },
-  habits: { label: 'Habits', icon: 'calendar' },
+  plan: { label: 'Plan', icon: 'target' },
+  community: { label: 'Community', icon: 'users' },
   progress: { label: 'Progress', icon: 'chart' },
   profile: { label: 'Profile', icon: 'user' },
 };

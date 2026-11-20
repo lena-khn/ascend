@@ -38,8 +38,8 @@ export function HabitRow({ habit, done, onToggle, missed, meta }: { habit: Habit
       accessibilityRole="checkbox"
       accessibilityState={{ checked: done }}
       accessibilityLabel={habit.title}
-      onPress={() => { if (!done) success(); else tap(); onToggle(); }}
-      onLongPress={() => router.push(`/habit/${habit.id}`)}
+      onPress={() => { if (done) { tap(); return; } success(); onToggle(); }}
+      onLongPress={() => router.push(done ? `/correct?kind=habit&id=${habit.id}` : `/habit/${habit.id}`)}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: done ? tint(color, 0.45) : colors.borderSubtle, opacity: pressed ? 0.9 : 1 }]}>
       <IconTile icon={habit.icon} color={color} />
       <View style={{ flex: 1, gap: 2 }}>
@@ -60,8 +60,8 @@ export function TaskRow({ task, onToggle, onLongPress }: { task: Task; onToggle:
       accessibilityRole="checkbox"
       accessibilityState={{ checked: task.done }}
       accessibilityLabel={task.title}
-      onPress={() => { if (!task.done) success(); else tap(); onToggle(); }}
-      onLongPress={onLongPress}
+      onPress={() => { if (task.done) { tap(); return; } success(); onToggle(); }}
+      onLongPress={task.done ? () => router.push(`/correct?kind=task&id=${task.id}`) : onLongPress}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle }}>
       <CheckCircle done={task.done} color={colors.accent} />
       <View style={{ flex: 1, gap: 2 }}>

@@ -5,7 +5,8 @@ import { ScrollView, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { PATHS } from '@/data/content';
-import { consistency, recoverableDay, streak, useApp } from '@/store/app';
+import { dateKey } from '@/lib/dates';
+import { consistency, isDone, isScheduled, recoverableDay, streak, useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
 
 type Msg = { from: 'coach' | 'me'; text: string };
@@ -18,8 +19,15 @@ export default function Coach() {
   const s = useApp();
   const premium = !!s.profile.premium;
   const path = PATHS.find((p) => s.profile.paths.includes(p.id));
+  const today = dateKey();
+  const todays = s.habits.filter((h) => isScheduled(h, today));
+  const left = todays.filter((h) => !isDone(s, h.id, today));
+  const opener = left.length === 0
+    ? `Everything’s done today, ${s.profile.name || 'friend'}. Rest well — recovery is part of the plan.`
+    : `Your mission today: ${left.map((h, i) => `${i + 1}. ${h.title}`).join('  ')}. ${s.prefs.tone === 'direct' ? 'Start with the first one now.' : s.prefs.tone === 'calm' ? 'One at a time.' : 'You’ve got this — start small.'}`;
   const [msgs, setMsgs] = useState<Msg[]>([
-    { from: 'coach', text: `Hi ${s.profile.name || 'there'}. Your consistency is ${consistency(s)} and your streak is ${streak(s)} days. What do you want help with?` },
+    { from: 'coach', text: opener },
+    { from: 'coach', text: `Consistency ${consistency(s)} · streak ${streak(s)} days. What do you want help with?` },
   ]);
 
   const answers: Record<string, () => string> = {

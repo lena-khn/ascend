@@ -1,37 +1,54 @@
 import { create } from 'zustand';
 
-import { STARTER_HABITS, type Faith } from '@/data/content';
+import type { Assessment } from '@/lib/plan';
 
-type Draft = {
-  name: string;
+type Draft = Assessment & {
   email: string;
-  areas: string[];
-  faith: Faith | null;
-  paths: string[];
-  minutes: number;
-  bestTimes: string[];
-  wake: string;
-  sleep: string;
-  habitPicks: boolean[]; // aligned with STARTER_HABITS
-  set: (p: Partial<Omit<Draft, 'set' | 'toggle'>>) => void;
-  toggle: (key: 'areas' | 'paths' | 'bestTimes', value: string, max?: number) => void;
+  set: (p: Partial<Assessment & { email: string }>) => void;
+  setIn: <K extends 'fitness' | 'study' | 'reading' | 'productivity'>(key: K, p: Partial<Assessment[K]>) => void;
+  toggle: (key: 'goals' | 'blockers' | 'practices', value: string, max?: number) => void;
 };
 
+/** Onboarding answers. Only what's needed to personalise the plan; nothing sensitive is required. */
 export const useDraft = create<Draft>((set, get) => ({
-  name: '',
   email: '',
-  areas: [],
+  age: '',
+  name: '',
+  lifestyle: '',
+  occupation: '',
+  minutes: 45,
+  phoneHours: 4,
+  goals: [],
+  customGoal: '',
+  fitness: { level: 'beginner', place: 'home', equipment: ['none'], days: 3 },
+  study: { subject: '', level: 'some', minutes: 30 },
+  reading: { topics: [], recent: '0' },
+  productivity: { distractions: [], hardest: '', hours: 'evening' },
   faith: null,
-  paths: [],
-  minutes: 30,
-  bestTimes: ['Morning', 'Evening'],
-  wake: '06:30',
-  sleep: '23:00',
-  habitPicks: STARTER_HABITS.map((_, i) => i < 3),
+  practices: [],
+  futureSelf: '',
+  blockers: [],
   set: (p) => set(p),
+  setIn: (key, p) => set({ [key]: { ...get()[key], ...p } } as Partial<Draft>),
   toggle: (key, value, max = 99) => {
     const list = get()[key];
     if (list.includes(value)) set({ [key]: list.filter((x) => x !== value) } as Partial<Draft>);
     else if (list.length < max) set({ [key]: [...list, value] } as Partial<Draft>);
   },
 }));
+
+/** The order of onboarding questions, skipping assessments the chosen goals don't need. */
+export function nextStep(current: string, goals: string[]): string {
+  const need = (ids: string[]) => ids.some((g) => goals.includes(g));
+  const order = [
+    'about', 'goals',
+    ...(need(['muscle', 'fitness', 'athletic']) ? ['assess-fitness'] : []),
+    ...(need(['academics', 'skills', 'reading', 'thinking', 'money', 'productivity', 'procrastination', 'discipline']) ? ['assess-mind'] : []),
+    ...(need(['spiritual']) ? ['faith'] : []),
+    'ambition', 'time', 'insight-time', 'insight-now', 'building',
+  ];
+  const i = order.indexOf(current);
+  return '/' + (order[i + 1] ?? 'your-plan');
+}
+
+export const TOTAL_STEPS = 9;

@@ -18,7 +18,7 @@ export default function LogIn() {
     if (!supabase) { setError(onboarded ? null : 'Accounts connect once the backend is set up. Start with “Get started” for now.'); if (onboarded) router.replace('/'); return; }
     const { error: e } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (e) { setError(e.message); return; }
-    router.replace(onboarded ? '/' : '/improve');
+    router.replace(onboarded ? '/' : '/about');
   };
 
   return (

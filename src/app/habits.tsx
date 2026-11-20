@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { HabitRow } from '@/components/rows';
-import { Button, Card, Chip, Empty, IconTile, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { Button, Card, Chip, Empty, IconTile, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { addDays, dateKey, dayShort, fromKey } from '@/lib/dates';
 import { isDone, isScheduled, useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
@@ -21,7 +21,8 @@ export default function Habits() {
   const isFuture = day > dateKey();
 
   return (
-    <Screen tabs>
+    <Screen>
+      <TopBar title="" />
       <Row between>
         <Txt v="displayM">Habits</Txt>
         <Button label="New habit" icon="plus" kind="secondary" style={{ height: 40, paddingHorizontal: 16 }} onPress={() => router.push('/habit/new')} />
@@ -68,7 +69,7 @@ export default function Habits() {
       )}
 
       <SectionHeader title={view === 'day' ? (isToday ? 'Today' : isFuture ? 'Coming up' : 'History') : 'All habits'} />
-      {!isToday && view === 'day' && !isFuture && <Txt v="bodyS" color={colors.textTertiary}>Past days can be corrected but don’t earn XP.</Txt>}
+      {!isToday && view === 'day' && !isFuture && <Txt v="bodyS" color={colors.textTertiary}>History is locked: past days show what really happened.</Txt>}
       {list.length === 0 ? (
         <Empty icon="calendar" title="Nothing here yet" body="Start with one small habit you can do even on a bad day." action="Add a habit" onAction={() => router.push('/habit/new')} />
       ) : (
@@ -91,7 +92,7 @@ export default function Habits() {
           )}
         </View>
       )}
-      <Txt v="caption" color={colors.textTertiary} center>Tip: hold a habit to see its history and science note.</Txt>
+      <Txt v="caption" color={colors.textTertiary} center>Hold an open mission for details and reminders; hold a completed one to request a correction.</Txt>
     </Screen>
   );
 }

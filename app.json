@@ -29,6 +29,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 120
         }
+      ],
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "ASCEND uses your photos only if you add a private progress photo. They stay on your device.",
+          "cameraPermission": false
+        }
       ]
     ],
     "experiments": {

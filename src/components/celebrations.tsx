@@ -1,27 +1,47 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut, FadeOutUp, ZoomIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { heroStage } from '@/components/hero';
 import { Icon } from '@/components/icon';
-import { AchievementBadge, LevelBadge, RankBadge } from '@/components/rpg';
+import { CountUp, RankBadge } from '@/components/rpg';
 import { Button, Orb, success, Txt } from '@/components/ui';
 import { ACHIEVEMENTS } from '@/data/content';
-import { useApp } from '@/store/app';
-import { colors, radius } from '@/theme';
+import { exerciseById } from '@/data/training';
+import { communityAccess, rankFromXp } from '@/lib/xp';
+import { totalXp, useApp } from '@/store/app';
+import { colors, glow, radius } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
-/** Shows queued rewards one at a time, above every screen. */
+/** A single rising spark. Particles are skipped when reduce motion is on. */
+function Spark({ x, delay, size }: { x: number; delay: number; size: number }) {
+  const t = useSharedValue(0);
+  useEffect(() => { t.value = withDelay(delay, withRepeat(withTiming(1, { duration: 2400, easing: Easing.out(Easing.quad) }), -1, false)); }, [t, delay]);
+  const st = useAnimatedStyle(() => ({ opacity: 1 - t.value, transform: [{ translateY: -t.value * 420 }, { scale: 1 - t.value * 0.5 }] }));
+  return <Animated.View style={[{ position: 'absolute', bottom: 120, left: `${x}%`, width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accentLight }, st]} />;
+}
+
+function Sparks() {
+  const reduce = useReducedMotion();
+  const parts = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ x: (i * 37) % 100, delay: (i * 173) % 2400, size: 2 + (i % 4) })), []);
+  if (reduce) return null;
+  return <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>{parts.map((p, i) => <Spark key={i} {...p} />)}</View>;
+}
+
+/** Shows queued rewards one at a time, above every screen. Big moments only for big milestones. */
 export function CelebrationHost() {
   const current = useApp((s) => s.celebrations[0]);
   const pop = useApp((s) => s.popCelebration);
+  const total = useApp((s) => totalXp(s));
   const insets = useSafeAreaInsets();
 
   useEffect(() => {
     if (!current) return;
-    if (current.type === 'xp' || current.type === 'achievement') {
-      const t = setTimeout(pop, current.type === 'xp' ? 1500 : 2600);
+    if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr') {
+      const t = setTimeout(pop, current.type === 'xp' ? 1600 : 2600);
       return () => clearTimeout(t);
     }
     success();
@@ -29,15 +49,16 @@ export function CelebrationHost() {
 
   if (!current) return null;
 
-  if (current.type === 'xp') {
+  if (current.type === 'xp' || current.type === 'pr') {
+    const pr = current.type === 'pr';
     return (
-      <Animated.View key={`${current.label}-${current.amount}`} entering={FadeInDown.duration(duration.base).easing(easing.enter)} exiting={FadeOutUp.duration(duration.fast)} pointerEvents="none"
-        style={{ position: 'absolute', top: insets.top + 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 12, paddingRight: 18, borderRadius: radius.pill, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: 'rgba(47,107,255,0.5)', shadowColor: colors.accent, shadowOpacity: 0.45, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 12 }}>
+      <Animated.View key={pr ? current.label : `${current.label}-${current.amount}`} entering={FadeInDown.duration(duration.base).easing(easing.enter)} exiting={FadeOutUp.duration(duration.fast)} pointerEvents="none"
+        style={[{ position: 'absolute', top: insets.top + 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 12, paddingRight: 18, borderRadius: radius.pill, backgroundColor: '#101018', borderWidth: 1, borderColor: colors.accent }, glow]}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="bolt" size={16} color={colors.textOnAccent} filled />
+          <Icon name={pr ? 'trophy' : 'bolt'} size={16} color={colors.textOnAccent} filled={!pr} />
         </View>
-        <Txt v="hudM" color={colors.accent}>+{current.amount} XP</Txt>
-        <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ maxWidth: 180 }}>{current.label}</Txt>
+        <Txt v="hudM" color={colors.accentLight}>{pr ? 'NEW PR' : `+${current.amount} XP`}</Txt>
+        <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ maxWidth: 170 }}>{pr ? exerciseById(current.label)?.name ?? current.label : current.label}</Txt>
       </Animated.View>
     );
   }
@@ -46,14 +67,12 @@ export function CelebrationHost() {
     const a = ACHIEVEMENTS.find((x) => x.id === current.id);
     if (!a) { pop(); return null; }
     return (
-      <Animated.View entering={FadeInUp.duration(duration.slow).easing(easing.enter)} exiting={FadeOut.duration(duration.fast)}
-        style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radius.xl, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.borderStrong }}>
-        <Pressable onPress={pop} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, flex: 1 }}>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(230,236,247,0.12)', alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="star" size={24} color={colors.legendary} />
-          </View>
+      <Animated.View entering={FadeInDown.duration(duration.slow).easing(easing.enter)} exiting={FadeOut.duration(duration.fast)}
+        style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, borderRadius: radius.xl, backgroundColor: '#101018', borderWidth: 1, borderColor: colors.borderStrong }}>
+        <Pressable onPress={pop} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={24} color={colors.accentLight} /></View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt v="hudS" color={colors.legendary}>ACHIEVEMENT UNLOCKED</Txt>
+            <Txt v="hudS" color={colors.accentLight}>ACHIEVEMENT UNLOCKED</Txt>
             <Txt v="headingS">{a.name}</Txt>
             <Txt v="bodyS" color={colors.textSecondary}>{a.detail}</Txt>
           </View>
@@ -62,27 +81,41 @@ export function CelebrationHost() {
     );
   }
 
-  // Full-screen moments: level up, new rank, community unlocked.
-  const title = current.type === 'level' ? 'Level up' : current.type === 'rank' ? 'New rank' : 'Community unlocked';
-  const body =
-    current.type === 'level' ? 'Every level here is real effort. Keep the pace that works for you.'
-      : current.type === 'rank' ? `You earned ${current.rank}. New challenges and a new community are open.`
-        : `${current.name} is open. Meet people at the same stage as you.`;
+  // ---- Full-screen moments: level, rank, community, all missions done -------------------
+  const hero = heroStage(total);
+  const r = rankFromXp(total);
+  const unlocked = current.type === 'rank' ? communityAccess(total).filter((c) => c.unlocked).at(-1) : null;
+  const title = current.type === 'level' ? 'LEVEL UP' : current.type === 'rank' ? 'NEW RANK' : current.type === 'community' ? 'COMMUNITY UNLOCKED' : 'ALL MISSIONS DONE';
+  const big = current.type === 'level' ? `Level ${current.level}` : current.type === 'rank' ? current.rank : current.type === 'community' ? current.name : 'Day complete';
+  const body = current.type === 'level' ? 'Every level here is real effort. Keep the pace that works for you.'
+    : current.type === 'rank' ? `You earned ${current.rank}.${unlocked && unlocked.min > 0 ? ` ${unlocked.name} is open.` : ''}`
+      : current.type === 'community' ? 'Meet people at the same stage as you.' : 'You did what you said you would. Rest well.';
+  const showHero = current.type === 'level' || current.type === 'rank';
+
   return (
-    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(8,9,12,0.94)', alignItems: 'center', justifyContent: 'center', padding: 32 }}>
-      <Orb size={520} color={colors.accent} opacity={0.45} style={{ top: '18%' }} />
-      <Orb size={360} color={colors.epic} opacity={0.3} style={{ top: '34%', left: '30%' }} />
-      <Animated.View entering={ZoomIn.duration(duration.celebrate).easing(easing.enter)} style={{ alignItems: 'center', gap: 18 }}>
-        <Txt v="hudS" color={colors.accentLight}>{title.toUpperCase()}</Txt>
-        {current.type === 'level' && <LevelBadge level={current.level} size={140} />}
-        {current.type === 'rank' && <View style={{ transform: [{ scale: 1.6 }], marginVertical: 24 }}><RankBadge name={current.rank} /></View>}
-        {current.type === 'community' && <AchievementBadge name={current.name} rarity="epic" />}
-        <Txt v="displayL" center>{current.type === 'level' ? `Level ${current.level}` : current.type === 'rank' ? current.rank : current.name}</Txt>
-        <Txt v="bodyL" color={colors.textSecondary} center style={{ maxWidth: 300 }}>{body}</Txt>
-      </Animated.View>
+    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(3,3,5,0.97)' }}>
+      <Orb size={560} color={colors.accent} opacity={0.4} style={{ top: '10%', left: '-20%' }} />
+      {showHero && (
+        <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
+          <Image source={hero.image} contentFit="contain" style={{ width: '100%', height: '100%', opacity: 0.9 }} />
+        </Animated.View>
+      )}
+      <Sparks />
+      <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 150, alignItems: 'center', gap: 10 }}>
+        <Animated.View entering={ZoomIn.duration(duration.celebrate).easing(easing.enter)} style={{ alignItems: 'center', gap: 8 }}>
+          <Txt v="hudS" color={colors.accentLight} style={{ letterSpacing: 4 }}>{title}</Txt>
+          <Txt v="displayL" center style={{ fontSize: 40, lineHeight: 46, textShadowColor: colors.accent, textShadowRadius: 18 }}>{big}</Txt>
+          {current.type === 'rank' && <RankBadge name={current.rank} />}
+          {current.type === 'level' && <CountUp value={total} suffix=" XP" v="hudM" color={colors.textSecondary} />}
+          {showHero && <Txt v="hudS" color={colors.textTertiary}>{hero.name.toUpperCase()} FORM</Txt>}
+        </Animated.View>
+        <Txt v="bodyM" color={colors.textSecondary} center style={{ maxWidth: 300 }}>{body}</Txt>
+        {current.type === 'level' && <Txt v="hudS" color={colors.textTertiary}>{r.next ? `${r.toNext.toLocaleString('en-US')} XP TO ${r.next.name.toUpperCase()}` : 'HIGHEST RANK'}</Txt>}
+      </View>
       <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24, gap: 10 }}>
-        {current.type === 'community' && <Button label="Open community" onPress={() => { pop(); router.push('/communities'); }} />}
-        <Button label="Continue" kind={current.type === 'community' ? 'ghost' : 'primary'} onPress={pop} />
+        {(current.type === 'community' || (unlocked && unlocked.min > 0)) && <Button label="Open community" onPress={() => { pop(); router.push('/communities'); }} />}
+        {current.type === 'allDone' && <Button label="Share my day" kind="secondary" onPress={() => { pop(); router.push('/community'); }} />}
+        <Button label="Continue" kind={current.type === 'community' || (unlocked && unlocked.min > 0) ? 'ghost' : 'primary'} onPress={pop} />
       </View>
     </Animated.View>
   );

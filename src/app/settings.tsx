@@ -38,8 +38,23 @@ export default function Settings() {
       <Card style={{ gap: 4 }}>
         <Line label="Morning plan" sub={`At ${s.profile.wake}`} value={morning} onChange={setMorning} />
         <Line label="Evening review" sub="At 9:00 PM" value={evening} onChange={setEvening} />
-        <Line label="Quiet hours" sub={`No reminders after ${s.profile.sleep}`} value={quiet} onChange={setQuiet} />
+        <Line label="Quiet hours" sub={`No reminders ${s.prefs.quietStart}–${s.prefs.quietEnd}`} value={quiet} onChange={setQuiet} />
+        <Button label="All notification settings" kind="ghost" onPress={() => router.push('/notifications')} />
         <Txt v="bodyS" color={colors.textTertiary}>No guilt messages. Ever.</Txt>
+      </Card>
+      <SectionHeader title="Coach & motivation" />
+      <Card style={{ gap: 8 }}>
+        <Txt v="bodyS" color={colors.textSecondary}>Coach tone</Txt>
+        <Row gap={8}>{(['direct', 'supportive', 'calm'] as const).map((t) => <Chip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={s.prefs.tone === t} onPress={() => s.setPrefs({ tone: t })} />)}</Row>
+        <Line label="Motivational quotes" sub="Show quotes on Home and in reports" value={s.prefs.quotes} onChange={(v) => s.setPrefs({ quotes: v })} />
+        <Line label="Calmer celebrations" sub="Skip small XP pop-ups; keep level-ups" value={s.prefs.reduceCelebrations} onChange={(v) => s.setPrefs({ reduceCelebrations: v })} />
+        <Txt v="bodyS" color={colors.textTertiary}>Haptics are on. Sound effects come in a later update.</Txt>
+      </Card>
+      <SectionHeader title="Home screen" />
+      <Card style={{ gap: 4 }}>
+        {([['missions', 'Today’s missions'], ['progress', 'Daily progress'], ['goals', 'Your transformation'], ['community', 'Community']] as const).map(([k, l]) => (
+          <Line key={k} label={l} value={s.prefs.home[k] !== false} onChange={(v) => s.setPrefs({ home: { ...s.prefs.home, [k]: v } })} />
+        ))}
       </Card>
       <SectionHeader title="Spiritual tradition" />
       <Row gap={8} style={{ flexWrap: 'wrap' }}>

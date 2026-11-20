@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ProgressBar } from '@/components/rpg';
-import { Button, Card, Chip, Empty, IconTile, Row, Screen, Txt } from '@/components/ui';
+import { Button, Card, Chip, Empty, IconTile, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { AREAS } from '@/data/content';
 import { daysBetween, dateKey, prettyDate } from '@/lib/dates';
 import { useApp } from '@/store/app';
@@ -15,7 +15,8 @@ export default function Goals() {
   const list = goals.filter((g) => (term === 'done' ? !!g.completedAt : !g.completedAt && (term === 'all' || g.term === term)));
 
   return (
-    <Screen tabs>
+    <Screen>
+      <TopBar title="" />
       <Row between>
         <Txt v="displayM">Goals</Txt>
         <Button label="New goal" icon="plus" kind="secondary" style={{ height: 40, paddingHorizontal: 16 }} onPress={() => router.push('/goal/new')} />

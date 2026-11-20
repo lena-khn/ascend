@@ -4,6 +4,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { IconName } from '@/components/icon';
 import type { Faith } from '@/data/content';
+import { PILLAR_STAT, STATS, type StatId } from '@/data/goals';
+import type { Assessment, Plan } from '@/lib/plan';
 import { addDays, dateKey, lastDays, weekday } from '@/lib/dates';
 import {
   capAward,
@@ -32,6 +34,10 @@ export type Habit = {
   why?: string;
   routineId?: string;
   private?: boolean; // spiritual practices are private by default
+  detail?: string;
+  minutes?: number;
+  mission?: string; // plan action id, e.g. 'workout', 'read', 'focus'
+  remind?: { before: number | null; overdue: boolean }; // minutes before; nudge if still open 2 h later
   createdAt: number;
 };
 
@@ -39,7 +45,17 @@ export type Task = { id: string; title: string; date: string; priority: Priority
 export type Milestone = { id: string; title: string; done: boolean };
 export type Goal = { id: string; title: string; pillar: Pillar; term: 'short' | 'long'; deadline: string; why?: string; milestones: Milestone[]; createdAt: number; completedAt?: number };
 export type Routine = { id: string; name: string; kind: 'morning' | 'night' | 'gym' | 'study' | 'work' | 'custom'; time: string; habitIds: string[] };
-export type XpEvent = { id: string; at: number; date: string; amount: number; label: string; source: string; ref?: string };
+export type XpEvent = { id: string; at: number; date: string; amount: number; label: string; source: string; ref?: string; stat?: StatId | null };
+export type WorkoutSet = { exercise: string; reps: number; weight?: number };
+export type WorkoutLog = { id: string; date: string; at: number; title: string; programId?: string; sets: WorkoutSet[]; minutes: number };
+export type ReadingItem = { bookId: string; status: 'want' | 'reading' | 'done'; pagesRead: number; notes: string[] };
+export type MoodLog = { at: number; date: string; mood: string; action?: string; done: boolean; kind: 'low' | 'comeback' };
+export type Photo = { id: string; uri: string; date: string; note: string };
+export type Post = { id: string; at: number; text: string; kind: 'win' | 'checkin' | 'workout' | 'study' };
+export type Tone = 'direct' | 'supportive' | 'calm';
+export type Correction = { at: number; ref: string; label: string; reason: string };
+export type DayReflection = { date: string; well: string; stopped: string; differently: string };
+export type Prefs = { sound: boolean; reduceCelebrations: boolean; tone: Tone; quotes: boolean; quietStart: string; quietEnd: string; notify: Record<string, boolean>; home: Record<string, boolean> };
 export type CheckIn = { date: string; completed: string; struggled: string; win: string; next: string };
 export type Reflection = { id: string; date: string; kind: 'gratitude' | 'reflection'; text: string };
 export type ArcRule = { id: string; text: string; pillar: Pillar; perWeek: number };
@@ -50,7 +66,9 @@ export type Celebration =
   | { type: 'level'; level: number }
   | { type: 'rank'; rank: string }
   | { type: 'community'; name: string }
-  | { type: 'achievement'; id: string };
+  | { type: 'achievement'; id: string }
+  | { type: 'pr'; label: string }
+  | { type: 'allDone' };
 
 export type Profile = {
   name: string;
@@ -82,6 +100,22 @@ type State = {
   arc: Arc | null;
   weeklyChallengeJoined: boolean;
   celebrations: Celebration[];
+  assessment: Assessment | null;
+  plan: Plan | null;
+  workouts: WorkoutLog[];
+  prs: Record<string, number>; // best reps (bodyweight) or weight per exercise
+  reading: ReadingItem[];
+  focus: { at: number; date: string; minutes: number; kind: string }[];
+  moods: MoodLog[];
+  photos: Photo[];
+  posts: Post[];
+  groupIds: string[];
+  skills: Record<string, number>; // current step per skill progression
+  prefs: Prefs;
+  completedAt: Record<string, number>; // `${habitId}:${date}` -> timestamp
+  corrections: Correction[]; // transparent audit log
+  paused: string[]; // date keys paused for illness, injury or rest
+  dayReflections: DayReflection[];
 };
 
 type Actions = {
@@ -108,6 +142,28 @@ type Actions = {
   setPremium: (plan: 'monthly' | 'annual' | null) => void;
   popCelebration: () => void;
   resetAll: () => void;
+  setAssessment: (a: Assessment) => void;
+  setPlan: (p: Plan) => void;
+  applyPlan: () => void;
+  logWorkout: (w: Omit<WorkoutLog, 'id' | 'at' | 'date'>) => void;
+  addBook: (bookId: string, status?: ReadingItem['status']) => void;
+  logPages: (bookId: string, pages: number, total: number) => void;
+  addNote: (bookId: string, note: string) => void;
+  logFocus: (minutes: number, kind: string) => void;
+  logMood: (m: Omit<MoodLog, 'at' | 'date'>) => void;
+  addPhoto: (uri: string, note: string) => void;
+  removePhoto: (id: string) => void;
+  addPost: (text: string, kind: Post['kind']) => void;
+  toggleGroup: (id: string) => void;
+  setSkill: (skill: string, step: number) => void;
+  setPrefs: (p: Partial<Prefs>) => void;
+  correctHabit: (id: string, reason: string) => void;
+  correctTask: (id: string, reason: string) => void;
+  rescheduleTask: (id: string, date: string) => void;
+  updateHabit: (id: string, p: Partial<Habit>) => void;
+  pauseDays: (days: number) => void;
+  resume: () => void;
+  addDayReflection: (r: Omit<DayReflection, 'date'>, date?: string) => void;
 };
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -127,6 +183,22 @@ const initial: State = {
   arc: null,
   weeklyChallengeJoined: false,
   celebrations: [],
+  assessment: null,
+  plan: null,
+  workouts: [],
+  prs: {},
+  reading: [],
+  focus: [],
+  moods: [],
+  photos: [],
+  posts: [],
+  groupIds: [],
+  skills: {},
+  completedAt: {},
+  corrections: [],
+  paused: [],
+  dayReflections: [],
+  prefs: { sound: true, reduceCelebrations: false, tone: 'direct', quotes: true, quietStart: '22:30', quietEnd: '07:00', notify: { missions: true, group: true, level: true, challenge: true, friends: false, reading: true }, home: { missions: true, workout: true, progress: true, goals: true, community: true } },
 };
 
 // ---- Derived helpers (pure) ----------------------------------------------------------
@@ -135,7 +207,8 @@ export const xpOn = (s: Pick<State, 'xp'>, date: string) => s.xp.filter((e) => e
 export const isScheduled = (h: Habit, date: string) => h.days.includes(weekday(date));
 export const isDone = (s: Pick<State, 'completions'>, habitId: string, date: string) => (s.completions[habitId] ?? []).includes(date);
 
-export function dayStats(s: Pick<State, 'habits' | 'completions' | 'recovered'>, date: string) {
+export function dayStats(s: Pick<State, 'habits' | 'completions' | 'recovered'> & { paused?: string[] }, date: string) {
+  if (s.paused?.includes(date)) return { planned: 0, done: 0, recovered: false, paused: true };
   const planned = s.habits.filter((h) => isScheduled(h, date) && h.createdAt <= new Date(date + 'T23:59:59').getTime());
   const done = planned.filter((h) => isDone(s, h.id, date)).length;
   const recovered = s.recovered.includes(date);
@@ -152,7 +225,7 @@ export function consistency(s: Pick<State, 'habits' | 'completions' | 'recovered
 /** Days in a row (ending today or yesterday) with at least one habit done or recovered. */
 export function streak(s: Pick<State, 'habits' | 'completions' | 'recovered'>) {
   let day = dateKey();
-  const active = (d: string) => { const x = dayStats(s, d); return x.recovered || x.done > 0; };
+  const active = (d: string) => { const x = dayStats(s, d); return x.recovered || x.done > 0 || (s as { paused?: string[] }).paused?.includes(d) === true; };
   if (!active(day)) day = addDays(day, -1);
   let n = 0;
   while (active(day) && n < 3650) { n++; day = addDays(day, -1); }
@@ -168,12 +241,34 @@ export function recoverableDay(s: Pick<State, 'habits' | 'completions' | 'recove
   return null;
 }
 
+/** Six public stats: a starting estimate from onboarding plus 1 point per 100 XP earned in that area. */
+export function statsOf(s: Pick<State, 'xp' | 'assessment'>) {
+  const a = s.assessment;
+  const base: Record<StatId, number> = { physical: 5, social: 5, discipline: 5, mental: 5, intellect: 5, ambition: 5 };
+  if (a) {
+    base.physical += a.fitness.level === 'advanced' ? 10 : a.fitness.level === 'intermediate' ? 5 : 0;
+    base.intellect += a.reading.recent === '6+' ? 8 : a.reading.recent === '3–5' ? 5 : a.reading.recent === '1–2' ? 2 : 0;
+    base.discipline += Math.max(0, 6 - a.blockers.length * 2);
+    base.ambition += a.lifestyle === 'Building a business' ? 5 : 2;
+    base.social += a.goals.includes('confidence') ? 0 : 3;
+    base.mental += a.goals.includes('wellbeing') ? 0 : 3;
+  }
+  for (const e of s.xp) if (e.stat) base[e.stat] += e.amount / 100;
+  return STATS.map((st) => ({ ...st, value: Math.floor(base[st.id]) }));
+}
+
+/** Comeback tracker: restarts after a miss, reset actions done. Personal only, never ranked. */
+export function comebackStats(s: Pick<State, 'moods' | 'recovered'>) {
+  const done = s.moods.filter((m) => m.done);
+  return { comebacks: done.filter((m) => m.kind === 'comeback').length + s.recovered.length, resets: done.filter((m) => m.kind === 'low').length, total: done.length };
+}
+
 // ---- Store ---------------------------------------------------------------------------
 export const useApp = create<State & Actions>()(
   persist(
     (set, get) => {
       /** Award XP respecting the daily cap; queue level/rank/community celebrations. */
-      const award = (amount: number, label: string, source: string, ref?: string, bonus = false) => {
+      const award = (amount: number, label: string, source: string, ref?: string, bonus = false, stat: StatId | null = null) => {
         const s = get();
         const today = dateKey();
         const granted = capAward(xpOn(s, today), amount, bonus);
@@ -191,7 +286,7 @@ export const useApp = create<State & Actions>()(
           const unlocked = communityAccess(after).find((c) => c.min === ra.min);
           if (unlocked && unlocked.min > 0) queue.push({ type: 'community', name: unlocked.name });
         }
-        set({ xp: [...s.xp, { id: uid(), at: Date.now(), date: today, amount: granted, label, source, ref }], celebrations: [...s.celebrations, ...queue] });
+        set({ xp: [...s.xp, { id: uid(), at: Date.now(), date: today, amount: granted, label, source, ref, stat }], celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
         if (ra.id === 'rookie') unlock('rookie');
         if (ra.id === 'grinder') unlock('grinder');
         return granted;
@@ -200,6 +295,14 @@ export const useApp = create<State & Actions>()(
       const unlock = (id: string) => {
         if (get().achievements[id]) return;
         set((s) => ({ achievements: { ...s.achievements, [id]: Date.now() }, celebrations: [...s.celebrations, { type: 'achievement', id }] }));
+      };
+
+      /** Completing a workout/reading/focus elsewhere ticks the matching mission for today. */
+      const markMission = (mission: string) => {
+        const today = dateKey();
+        const h = get().habits.find((x) => x.mission === mission && isScheduled(x, today) && !isDone(get(), x.id, today));
+        if (h) get().toggleHabit(h.id, today);
+        return !!h;
       };
 
       return {
@@ -226,21 +329,16 @@ export const useApp = create<State & Actions>()(
           if (!h) return;
           const ref = `habit:${id}:${date}`;
           const list = s.completions[id] ?? [];
-          if (list.includes(date)) {
-            set({ completions: { ...s.completions, [id]: list.filter((d) => d !== date) } });
-            revoke(ref);
-            revoke(`routine:${h.routineId}:${date}`);
-            return;
-          }
-          set({ completions: { ...s.completions, [id]: [...list, date] } });
-          if (date !== dateKey()) return; // past days: tracked, but no XP (prevents back-filling)
-          award(XP.habit[h.difficulty], h.title, 'habit', ref);
+          // Completions are locked: no unticking (use correctHabit), and history is never rewritten.
+          if (list.includes(date) || date !== dateKey()) return;
+          set({ completions: { ...s.completions, [id]: [...list, date] }, completedAt: { ...s.completedAt, [`${id}:${date}`]: Date.now() } });
+          award(XP.habit[h.difficulty], h.title, 'habit', ref, false, PILLAR_STAT[h.pillar]);
           unlock('first-step');
           const after = get();
           const routine = after.routines.find((r) => r.habitIds.includes(id));
           if (routine && routine.habitIds.every((hid) => isDone(after, hid, date))) award(XP.routineComplete, `${routine.name} complete`, 'routine', `routine:${routine.id}:${date}`);
           const st = dayStats(after, date);
-          if (st.planned > 0 && st.done === st.planned) unlock('full-day');
+          if (st.planned > 0 && st.done === st.planned) { unlock('full-day'); set((x) => ({ celebrations: [...x.celebrations, { type: 'allDone' }] })); }
           const k = streak(after);
           if (k >= 7) unlock('week-strong');
           if (k >= 30) unlock('month-strong');
@@ -251,11 +349,7 @@ export const useApp = create<State & Actions>()(
           const s = get();
           const t = s.tasks.find((x) => x.id === id);
           if (!t) return;
-          if (t.done) {
-            set({ tasks: s.tasks.map((x) => (x.id === id ? { ...x, done: false, doneAt: undefined, xpAwarded: 0 } : x)) });
-            revoke(`task:${id}`);
-            return;
-          }
+          if (t.done || t.date < dateKey()) return; // locked once done; past tasks stay as they were
           const rewardedToday = s.tasks.filter((x) => x.done && x.date === dateKey() && (x.xpAwarded ?? 0) > 0).length;
           const eligible = Date.now() - t.createdAt >= TASK_MIN_AGE_MS && rewardedToday < TASKS_WITH_XP_PER_DAY && t.date === dateKey();
           const granted = eligible ? award(XP.task[t.priority], t.title, 'task', `task:${id}`) : 0;
@@ -316,10 +410,110 @@ export const useApp = create<State & Actions>()(
 
         popCelebration: () => set((s) => ({ celebrations: s.celebrations.slice(1) })),
         resetAll: () => set({ ...initial, profile: { ...initial.profile, joinedAt: Date.now() } }),
+
+        setAssessment: (a) => set({ assessment: a }),
+        setPlan: (p) => set({ plan: p }),
+        applyPlan: () => {
+          const plan = get().plan;
+          if (!plan) return;
+          const now = Date.now() - 60_000;
+          const keep = get().habits.filter((h) => !h.mission);
+          const made: Habit[] = plan.sections.filter((x) => x.status === 'accepted').flatMap((sec) => sec.actions.map((a) => ({
+            id: uid(), title: a.title, detail: a.detail, minutes: a.minutes, mission: a.id, pillar: a.pillar, icon: a.icon, difficulty: a.difficulty, days: a.days, time: a.time, kind: 'build' as const, private: a.private, createdAt: now,
+          })));
+          const books = plan.sections.flatMap((x) => (x.status === 'accepted' ? x.books : [])).map((b, i) => ({ bookId: b.id, status: (i === 0 ? 'reading' : 'want') as ReadingItem['status'], pagesRead: 0, notes: [] as string[] }));
+          const morning = made.filter((h) => h.time < '09:00').map((h) => h.id);
+          const night = made.filter((h) => h.time >= '20:30').map((h) => h.id);
+          const routines: Routine[] = [];
+          if (morning.length > 1) routines.push({ id: uid(), name: 'Morning routine', kind: 'morning', time: made.find((h) => h.id === morning[0])!.time, habitIds: morning });
+          if (night.length > 1) routines.push({ id: uid(), name: 'Night routine', kind: 'night', time: '20:30', habitIds: night });
+          set((s) => ({ habits: [...keep, ...made], routines, reading: [...books.filter((b) => !s.reading.some((r) => r.bookId === b.bookId)), ...s.reading], profile: { ...s.profile, onboarded: true } }));
+        },
+
+        logWorkout: (w) => {
+          const today = dateKey();
+          const log: WorkoutLog = { ...w, id: uid(), at: Date.now(), date: today };
+          const prs = { ...get().prs };
+          const newPrs: string[] = [];
+          for (const st of w.sets) {
+            const score = st.weight ? st.weight : st.reps;
+            if (score > (prs[st.exercise] ?? 0)) { if (prs[st.exercise] !== undefined) newPrs.push(st.exercise); prs[st.exercise] = score; }
+          }
+          set((s) => ({ workouts: [log, ...s.workouts], prs }));
+          if (!markMission('workout')) award(XP.habit.hard, w.title, 'workout', `workout:${today}`, false, 'physical');
+          if (newPrs.length) set((s) => ({ celebrations: [...s.celebrations, { type: 'pr', label: newPrs[0] }] }));
+        },
+
+        addBook: (bookId, status = 'want') => set((s) => (s.reading.some((r) => r.bookId === bookId) ? {} : { reading: [...s.reading, { bookId, status, pagesRead: 0, notes: [] }] })),
+        logPages: (bookId, pages, total) => {
+          const today = dateKey();
+          const before = get().reading.find((r) => r.bookId === bookId);
+          const after = Math.min(total, (before?.pagesRead ?? 0) + pages);
+          const finished = after >= total && before?.status !== 'done';
+          set((s) => ({ reading: s.reading.map((r) => (r.bookId === bookId ? { ...r, pagesRead: after, status: after >= total ? 'done' : 'reading' } : r)) }));
+          if (pages > 0 && !markMission('read')) award(15, 'Reading session', 'reading', `read:${today}`, false, 'intellect');
+          if (finished) award(XP.milestone, 'Finished a book', 'milestone', `book:${bookId}`, true, 'intellect');
+        },
+        addNote: (bookId, note) => set((s) => ({ reading: s.reading.map((r) => (r.bookId === bookId ? { ...r, notes: [note, ...r.notes] } : r)) })),
+
+        logFocus: (minutes, kind) => {
+          const today = dateKey();
+          set((s) => ({ focus: [...s.focus, { at: Date.now(), date: today, minutes, kind }] }));
+          if (minutes < 15) return; // short sessions are logged but earn no XP
+          const n = get().focus.filter((f) => f.date === today && f.minutes >= 15).length;
+          if (n <= 3 && !markMission(kind === 'study' ? 'study' : 'focus')) award(XP.habit.medium, kind === 'study' ? 'Study session' : 'Focus session', 'focus', `focus:${today}:${n}`, false, kind === 'study' ? 'intellect' : 'discipline');
+        },
+
+        logMood: (m) => {
+          const today = dateKey();
+          set((s) => ({ moods: [...s.moods, { ...m, at: Date.now(), date: today }] }));
+          if (!m.done) return;
+          const n = get().moods.filter((x) => x.date === today && x.done).length;
+          if (n <= 3) award(m.kind === 'comeback' ? 20 : 10, m.kind === 'comeback' ? 'Comeback action' : 'Reset action', 'reset', `reset:${today}:${n}`, false, m.kind === 'comeback' ? 'discipline' : 'mental');
+        },
+
+        addPhoto: (uri, note) => set((s) => ({ photos: [{ id: uid(), uri, note, date: dateKey() }, ...s.photos] })),
+        removePhoto: (id) => set((s) => ({ photos: s.photos.filter((p) => p.id !== id) })),
+        addPost: (text, kind) => set((s) => ({ posts: [{ id: uid(), at: Date.now(), text, kind }, ...s.posts] })),
+        toggleGroup: (id) => set((s) => ({ groupIds: s.groupIds.includes(id) ? s.groupIds.filter((x) => x !== id) : [...s.groupIds, id] })),
+        setSkill: (skill, step) => set((s) => ({ skills: { ...s.skills, [skill]: step } })),
+        setPrefs: (p) => set((s) => ({ prefs: { ...s.prefs, ...p } })),
+
+        correctHabit: (id, reason) => {
+          const s = get();
+          const today = dateKey();
+          const h = s.habits.find((x) => x.id === id);
+          if (!h || !isDone(s, id, today)) return;
+          set({ completions: { ...s.completions, [id]: (s.completions[id] ?? []).filter((d) => d !== today) }, corrections: [{ at: Date.now(), ref: `habit:${id}:${today}`, label: h.title, reason }, ...s.corrections] });
+          revoke(`habit:${id}:${today}`);
+          if (h.routineId) revoke(`routine:${h.routineId}:${today}`);
+        },
+        correctTask: (id, reason) => {
+          const s = get();
+          const t = s.tasks.find((x) => x.id === id);
+          if (!t || !t.done || t.date !== dateKey()) return;
+          set({ tasks: s.tasks.map((x) => (x.id === id ? { ...x, done: false, doneAt: undefined, xpAwarded: 0 } : x)), corrections: [{ at: Date.now(), ref: `task:${id}`, label: t.title, reason }, ...s.corrections] });
+          revoke(`task:${id}`);
+        },
+        rescheduleTask: (id, date) => {
+          const t = get().tasks.find((x) => x.id === id);
+          if (!t) return;
+          set((s) => ({ tasks: [...s.tasks, { ...t, id: uid(), date, done: false, doneAt: undefined, xpAwarded: undefined, createdAt: Date.now() }] }));
+        },
+        updateHabit: (id, p) => set((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, ...p } : h)) })),
+        pauseDays: (days) => set((s) => ({ paused: [...new Set([...s.paused, ...Array.from({ length: days }, (_, i) => addDays(dateKey(), i))])] })),
+        resume: () => set((s) => ({ paused: s.paused.filter((d) => d < dateKey()) })),
+        addDayReflection: (r, date = dateKey()) => {
+          const first = !get().dayReflections.some((x) => x.date === date);
+          set((s) => ({ dayReflections: [{ ...r, date }, ...s.dayReflections.filter((x) => x.date !== date)] }));
+          if (first) award(XP.reflection, 'Daily report', 'reflection', `report:${date}`, false, 'discipline');
+        },
       };
     },
     {
       name: 'ascend-v1',
+      version: 2,
+      migrate: (persisted) => ({ ...initial, ...(persisted as object) }) as unknown as State & Actions,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => {
         const { celebrations: _c, ...rest } = s;

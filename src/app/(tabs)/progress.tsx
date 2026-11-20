@@ -22,6 +22,8 @@ export default function Progress() {
   const total = totalXp(s);
 
   const links: { icon: IconName; title: string; sub: string; href: string }[] = [
+    { icon: 'flag', title: 'Daily report', sub: 'Completed, missed, reflection, weekly trend', href: '/report' },
+    { icon: 'user', title: 'Character & stats', sub: 'Your six stats and evolution', href: '/character' },
     { icon: 'bolt', title: 'XP & rewards', sub: 'Every point and where it came from', href: '/xp' },
     { icon: 'star', title: 'Achievements', sub: `${Object.keys(s.achievements).length} unlocked`, href: '/achievements' },
     { icon: 'trophy', title: 'Leaderboards', sub: 'Global, friends, weekly', href: '/leaderboard' },

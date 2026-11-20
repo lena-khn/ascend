@@ -9,8 +9,8 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar state={props.state} navigateToTab={props.navigateToTab} />}>
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="goals" />
-      <Tabs.Screen name="habits" />
+      <Tabs.Screen name="plan" />
+      <Tabs.Screen name="community" />
       <Tabs.Screen name="progress" />
       <Tabs.Screen name="profile" />
     </Tabs>

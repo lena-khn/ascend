@@ -22,7 +22,7 @@ export default function SignUp() {
       setBusy(false);
       if (e) { setError(e.message); return; }
     }
-    router.push('/improve');
+    router.push('/about');
   };
 
   return (

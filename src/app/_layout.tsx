@@ -6,10 +6,11 @@ import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
+import { scheduleToday } from '@/lib/reminders';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -25,6 +26,18 @@ export default function RootLayout() {
   });
   const [hydrated, setHydrated] = useState(useApp.persist.hasHydrated());
   useEffect(() => useApp.persist.onFinishHydration(() => setHydrated(true)), []);
+
+  // Rebuild today's local reminders whenever missions change or the app comes back to the front.
+  const habits = useApp((s) => s.habits);
+  const completions = useApp((s) => s.completions);
+  const paused = useApp((s) => s.paused);
+  const prefs = useApp((s) => s.prefs);
+  useEffect(() => {
+    if (!hydrated) return;
+    scheduleToday({ habits, completions, paused, prefs });
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') scheduleToday(useApp.getState()); });
+    return () => sub.remove();
+  }, [hydrated, habits, completions, paused, prefs]);
 
   const ready = (fontsLoaded || !!fontError) && hydrated;
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);

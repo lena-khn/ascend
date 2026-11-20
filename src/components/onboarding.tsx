@@ -4,10 +4,10 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Screen, tap, Txt } from '@/components/ui';
-import { colors, radius, tint } from '@/theme';
+import { colors, glow, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
-export function StepBar({ step, total = 6 }: { step: number; total?: number }) {
+export function StepBar({ step, total = 9 }: { step: number; total?: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Step ${step} of ${total}`}>
       {Array.from({ length: total }, (_, i) => (
@@ -71,3 +71,31 @@ export function GridCard({ title, sub, icon, color, selected, onPress, height = 
 }
 
 export const Grid = ({ children }: { children: ReactNode }) => <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>{children}</View>;
+
+/** Centered outlined choice, like the reference "How old are you?" screen. Selected = blue edge + glow. */
+export function ChoiceBox({ label, sub, selected, onPress }: { label: string; sub?: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => { tap(); onPress(); }}
+      style={[{ minHeight: 60, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderColor: selected ? colors.accent : colors.borderStrong, backgroundColor: selected ? '#0B1430' : colors.bgSurface }, selected && glow]}>
+      <Txt v="headingS" center>{label}</Txt>
+      {sub && <Txt v="bodyS" color={colors.textTertiary} center>{sub}</Txt>}
+    </Pressable>
+  );
+}
+
+/** Wrapping pill list for multi-select answers. */
+export function PillSelect({ options, selected, onToggle }: { options: string[]; selected: string[]; onToggle: (v: string) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {options.map((o) => {
+        const on = selected.includes(o);
+        return (
+          <Pressable key={o} onPress={() => { tap(); onToggle(o); }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
+            style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? '#0B1430' : colors.bgSurface }}>
+            <Txt v="bodyMStrong" color={on ? colors.textPrimary : colors.textSecondary}>{o}</Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
