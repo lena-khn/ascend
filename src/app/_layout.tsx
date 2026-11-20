@@ -1,0 +1,48 @@
+import { SpaceMono_400Regular, SpaceMono_700Bold } from '@expo-google-fonts/space-mono';
+import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
+import { Unbounded_600SemiBold, Unbounded_700Bold } from '@expo-google-fonts/unbounded';
+import { useFonts } from 'expo-font';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+import { CelebrationHost } from '@/components/celebrations';
+import { useApp } from '@/store/app';
+import { colors } from '@/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgBase, card: colors.bgSurface, primary: colors.accent, text: colors.textPrimary, border: colors.borderSubtle } };
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Unbounded_600SemiBold, Unbounded_700Bold,
+    PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
+    SpaceMono_400Regular, SpaceMono_700Bold,
+  });
+  const [hydrated, setHydrated] = useState(useApp.persist.hasHydrated());
+  useEffect(() => useApp.persist.onFinishHydration(() => setHydrated(true)), []);
+
+  const ready = (fontsLoaded || !!fontError) && hydrated;
+  useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
+  if (!ready) return null;
+
+  return (
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bgBase }}>
+      <ThemeProvider value={theme}>
+        <StatusBar style="light" />
+        <View style={{ flex: 1 }}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgBase }, animation: 'fade_from_bottom' }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
+            <Stack.Screen name="quick-add" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.bgSurface } }} />
+          </Stack>
+          <CelebrationHost />
+        </View>
+      </ThemeProvider>
+    </GestureHandlerRootView>
+  );
+}
