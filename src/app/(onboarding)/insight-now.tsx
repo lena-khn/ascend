@@ -1,12 +1,10 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInUp } from 'react-native-reanimated';
 
-import { HERO_IMAGES } from '@/components/hero';
 import { OnboardingStep } from '@/components/onboarding';
 import { ProgressBar } from '@/components/rpg';
-import { Row, Txt } from '@/components/ui';
+import { Emblem, Orb, Row, Txt } from '@/components/ui';
 import { statsOf } from '@/store/app';
 import { nextStep, useDraft } from '@/store/onboarding';
 import { colors, radius, tint } from '@/theme';
@@ -20,7 +18,8 @@ export default function InsightNow() {
     <OnboardingStep step={8} title="" cta="Continue" onNext={() => router.push(nextStep('insight-now', d.goals) as never)}>
       <Txt v="headingL" center>Where you are <Txt v="headingL" style={{ textShadowColor: colors.textPrimary, textShadowRadius: 10 }}>now</Txt></Txt>
       <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ height: 300, marginHorizontal: -20 }}>
-        <Image source={HERO_IMAGES[0]} contentFit="contain" style={{ width: '100%', height: '100%', opacity: 0.8 }} />
+        <Orb size={320} color={colors.accent} opacity={0.35} style={{ left: '50%', marginLeft: -160, top: -10 }} />
+        <View style={{ alignItems: 'center', paddingTop: 50 }}><Emblem size={130} /></View>
         <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center' }}>
           <Txt v="headingM" color={colors.textSecondary}>The Beginning</Txt>
           <Txt v="displayL" style={{ fontSize: 40, lineHeight: 46, textShadowColor: colors.textPrimary, textShadowRadius: 12 }}>Level 1</Txt>

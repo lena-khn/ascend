@@ -1,15 +1,13 @@
-import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { heroStage } from '@/components/hero';
 import { Icon, type IconName } from '@/components/icon';
 import { MissionCard } from '@/components/mission';
 import { CountUp, ProgressBar, RankBadge } from '@/components/rpg';
-import { Card, IconButton, IconTile, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
+import { Card, Emblem, IconButton, IconTile, Orb, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
 import { LEADERS, SAMPLE_MESSAGES, WEEKLY_CHALLENGE } from '@/data/content';
 import { quoteFor } from '@/data/reset';
 import { dateKey, greeting, lastDays, prettyDate } from '@/lib/dates';
@@ -33,7 +31,6 @@ export default function Home() {
   const total = totalXp(s);
   const lv = levelFromXp(total);
   const rk = rankFromXp(total);
-  const hero = heroStage(total);
   const missions = useMemo(() => s.habits.filter((h) => isScheduled(h, today) && !s.paused.includes(today)).sort((a, b) => Number(isDone(s, a.id, today)) - Number(isDone(s, b.id, today)) || a.time.localeCompare(b.time)), [s, today]);
   const next = missions.find((h) => !isDone(s, h.id, today));
   const st = dayStats(s, today);
@@ -52,7 +49,8 @@ export default function Home() {
       <Screen tabs>
         {/* ---- Hero header -------------------------------------------------------- */}
         <View style={{ marginHorizontal: -20, marginTop: -insets.top - 8, height: 330 + insets.top }}>
-          <Image source={hero.image} contentFit="cover" contentPosition="top" style={{ position: 'absolute', inset: 0, opacity: 0.55 }} />
+          <Orb size={520} color={colors.accent} opacity={0.35} style={{ right: -200, top: -120 }} />
+          <View style={{ position: 'absolute', right: 20, top: insets.top + 70, opacity: 0.18 }}><Emblem size={150} /></View>
           <LinearGradient colors={['rgba(5,5,5,0.2)', 'rgba(5,5,5,0.6)', colors.bgBase]} locations={[0, 0.55, 1]} style={{ position: 'absolute', inset: 0 }} />
           <View style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 20, justifyContent: 'space-between', paddingBottom: 8 }}>
             <Row between>
@@ -65,8 +63,8 @@ export default function Home() {
                 <IconButton icon="sparkles" label="Coach" onPress={() => router.push('/coach')} />
               </Row>
             </Row>
-            <Pressable onPress={() => router.push('/character')} style={{ gap: 8 }} accessibilityLabel="Your character">
-              <Row gap={8}><RankBadge name={rk.rank.name} /><Txt v="hudS" color={colors.textSecondary}>{hero.name.toUpperCase()} · LEVEL {lv.level}</Txt></Row>
+            <Pressable onPress={() => router.push('/character')} style={{ gap: 8 }} accessibilityLabel="Your level and stats">
+              <Row gap={8}><RankBadge name={rk.rank.name} /><Txt v="hudS" color={colors.textSecondary}>LEVEL {lv.level}</Txt></Row>
               <Row gap={8} style={{ alignItems: 'flex-end' }}>
                 <View style={[{ borderRadius: 8 }]}><CountUp value={total} v="hudXL" color={colors.textPrimary} /></View>
                 <Txt v="hudM" color={colors.accentLight} style={{ marginBottom: 8 }}>XP</Txt>

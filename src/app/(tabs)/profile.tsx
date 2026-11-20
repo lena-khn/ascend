@@ -18,7 +18,7 @@ export default function Profile() {
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
 
   const items: { icon: IconName; title: string; sub: string; href: string }[] = [
-    { icon: 'user', title: 'Character', sub: 'Stats, evolution, unlocks', href: '/character' },
+    { icon: 'user', title: 'Stats', sub: 'Level, six stats, unlocks', href: '/character' },
     { icon: 'target', title: 'My plan', sub: 'Review or regenerate', href: '/your-plan' },
     { icon: 'bell', title: 'Notifications', sub: 'Reminders and quiet hours', href: '/notifications' },
     { icon: 'flame', title: 'Winter Arc & challenges', sub: s.arc ? 'Your contract and check-ins' : 'Join a season', href: s.arc ? `/challenge/${s.arc.challengeId}` : '/challenges' },

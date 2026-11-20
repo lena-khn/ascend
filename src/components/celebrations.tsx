@@ -1,14 +1,12 @@
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { heroStage } from '@/components/hero';
 import { Icon } from '@/components/icon';
 import { CountUp, RankBadge } from '@/components/rpg';
-import { Button, Orb, success, Txt } from '@/components/ui';
+import { Button, Emblem, Orb, success, Txt } from '@/components/ui';
 import { ACHIEVEMENTS } from '@/data/content';
 import { exerciseById } from '@/data/training';
 import { communityAccess, rankFromXp } from '@/lib/xp';
@@ -82,7 +80,6 @@ export function CelebrationHost() {
   }
 
   // ---- Full-screen moments: level, rank, community, all missions done -------------------
-  const hero = heroStage(total);
   const r = rankFromXp(total);
   const unlocked = current.type === 'rank' ? communityAccess(total).filter((c) => c.unlocked).at(-1) : null;
   const title = current.type === 'level' ? 'LEVEL UP' : current.type === 'rank' ? 'NEW RANK' : current.type === 'community' ? 'COMMUNITY UNLOCKED' : 'ALL MISSIONS DONE';
@@ -97,7 +94,7 @@ export function CelebrationHost() {
       <Orb size={560} color={colors.accent} opacity={0.4} style={{ top: '10%', left: '-20%' }} />
       {showHero && (
         <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
-          <Image source={hero.image} contentFit="contain" style={{ width: '100%', height: '100%', opacity: 0.9 }} />
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Emblem size={170} /></View>
         </Animated.View>
       )}
       <Sparks />
@@ -107,7 +104,6 @@ export function CelebrationHost() {
           <Txt v="displayL" center style={{ fontSize: 40, lineHeight: 46, textShadowColor: colors.accent, textShadowRadius: 18 }}>{big}</Txt>
           {current.type === 'rank' && <RankBadge name={current.rank} />}
           {current.type === 'level' && <CountUp value={total} suffix=" XP" v="hudM" color={colors.textSecondary} />}
-          {showHero && <Txt v="hudS" color={colors.textTertiary}>{hero.name.toUpperCase()} FORM</Txt>}
         </Animated.View>
         <Txt v="bodyM" color={colors.textSecondary} center style={{ maxWidth: 300 }}>{body}</Txt>
         {current.type === 'level' && <Txt v="hudS" color={colors.textTertiary}>{r.next ? `${r.toNext.toLocaleString('en-US')} XP TO ${r.next.name.toUpperCase()}` : 'HIGHEST RANK'}</Txt>}
