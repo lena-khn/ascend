@@ -13,7 +13,6 @@
     },
     "android": {
       "package": "com.r6studio.ascend",
-      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#050505",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
