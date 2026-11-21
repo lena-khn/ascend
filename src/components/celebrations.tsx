@@ -6,8 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { CountUp, RankBadge } from '@/components/rpg';
-import { Button, Emblem, Orb, success, Txt } from '@/components/ui';
+import { Button, Orb, success, Txt } from '@/components/ui';
+import { Crest } from '@/components/character';
+import { bossById } from '@/data/bosses';
 import { ACHIEVEMENTS } from '@/data/content';
+import { COSMETICS, unlockedAtLevel } from '@/data/cosmetics';
+import { pathById, pathGains } from '@/data/paths';
+import { dateKey } from '@/lib/dates';
 import { exerciseById } from '@/data/training';
 import { communityAccess } from '@/lib/xp';
 import { rankOf, totalXp, useApp } from '@/store/app';
@@ -82,19 +87,25 @@ export function CelebrationHost() {
   // ---- Full-screen moments: level, rank, community, all missions done -------------------
   const r = rankOf(useApp.getState());
   const unlocked = current.type === 'rank' ? communityAccess(total).filter((c) => c.unlocked).at(-1) : null;
-  const title = current.type === 'level' ? 'LEVEL UP' : current.type === 'rank' ? 'NEW RANK' : current.type === 'community' ? 'COMMUNITY UNLOCKED' : 'ALL MISSIONS DONE';
-  const big = current.type === 'level' ? `Level ${current.level}` : current.type === 'rank' ? current.rank : current.type === 'community' ? current.name : 'Day complete';
-  const body = current.type === 'level' ? 'Every level here is real effort. Keep the pace that works for you.'
+  const boss = current.type === 'boss' ? bossById(current.id) : null;
+  const title = current.type === 'level' ? 'LEVEL UP' : current.type === 'rank' ? 'RANK PROMOTION' : current.type === 'community' ? 'COMMUNITY UNLOCKED' : current.type === 'boss' ? 'BOSS DEFEATED' : 'ALL MISSIONS DONE';
+  const big = current.type === 'level' ? `Level ${current.level}` : current.type === 'rank' ? current.rank : current.type === 'community' ? current.name : boss ? boss.name : 'Day complete';
+  const rewards = current.type === 'level' ? unlockedAtLevel(current.level) : boss ? COSMETICS.filter((c) => c.id === boss.reward) : [];
+  const st = useApp.getState();
+  const gains = Object.entries(pathGains(st, dateKey())).sort((a, b) => b[1] - a[1]).slice(0, 2);
+  const tone = st.prefs.tone;
+  const body = current.type === 'boss' ? 'A real goal, actually finished. That one is yours forever.'
+    : current.type === 'level' ? (tone === 'direct' ? 'Earned, not given. Next level is waiting.' : tone === 'calm' ? 'Steady steps got you here. Keep the pace that works for you.' : 'Every level here is real effort. Be proud of this one.')
     : current.type === 'rank' ? `You earned ${current.rank}.${unlocked && unlocked.min > 0 ? ` ${unlocked.name} is open.` : ''}`
       : current.type === 'community' ? 'Meet people at the same stage as you.' : 'You did what you said you would. Rest well.';
-  const showHero = current.type === 'level' || current.type === 'rank';
+  const showHero = current.type === 'level' || current.type === 'rank' || current.type === 'boss';
 
   return (
     <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(3,3,5,0.97)' }}>
       <Orb size={560} color={colors.accent} opacity={0.4} style={{ top: '10%', left: '-20%' }} />
       {showHero && (
         <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Emblem size={170} /></View>
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Crest stage={r.index} size={190} effect={0.9} /></View>
         </Animated.View>
       )}
       <Sparks />
@@ -106,11 +117,18 @@ export function CelebrationHost() {
           {current.type === 'level' && <CountUp value={total} suffix=" XP" v="hudM" color={colors.textSecondary} />}
         </Animated.View>
         <Txt v="bodyM" color={colors.textSecondary} center style={{ maxWidth: 300 }}>{body}</Txt>
+        {gains.length > 0 && (current.type === 'level' || current.type === 'boss') && <Txt v="bodyS" color={colors.accentLight} center>Today you trained {gains.map(([p, x]) => `${pathById(p as never).name} +${x}`).join(' · ')}</Txt>}
+        {rewards.map((x) => (
+          <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, height: 36, borderRadius: radius.pill, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent }}>
+            <Icon name="crown" size={14} color={colors.accentLight} /><Txt v="bodyS">Unlocked: {x.name} ({x.kind})</Txt>
+          </View>
+        ))}
         {current.type === 'level' && <Txt v="hudS" color={colors.textTertiary}>{r.next ? `${r.toNext.toLocaleString('en-US')} XP TO ${r.next.name.toUpperCase()}` : 'HIGHEST RANK'}</Txt>}
       </View>
       <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24, gap: 10 }}>
         {(current.type === 'community' || (unlocked && unlocked.min > 0)) && <Button label="Open community" onPress={() => { pop(); router.push('/communities'); }} />}
         {current.type === 'allDone' && <Button label="Share my day" kind="secondary" onPress={() => { pop(); router.push('/community'); }} />}
+        {rewards.length > 0 && <Button label="Equip on my character" kind="secondary" onPress={() => { pop(); router.push('/character'); }} />}
         <Button label="Continue" kind={current.type === 'community' || (unlocked && unlocked.min > 0) ? 'ghost' : 'primary'} onPress={pop} />
       </View>
     </Animated.View>

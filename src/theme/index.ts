@@ -24,6 +24,8 @@ export const colors = {
   heroTop: '#0B1A4A', // hero card gradient, dark blue into black
   heroMid: '#0A0F22',
   glass: 'rgba(255, 255, 255, 0.12)',
+  glassCard: 'rgba(255, 255, 255, 0.045)', // frosted card over the ambient glow
+  glassBorder: 'rgba(255, 255, 255, 0.09)',
 } as const;
 
 // Life areas share one blue-grey family so screens stay calm and clean.

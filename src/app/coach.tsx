@@ -5,6 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { PATHS } from '@/data/content';
+import { pathById, pathOfHabit } from '@/data/paths';
 import { dateKey } from '@/lib/dates';
 import { consistency, isDone, isScheduled, recoverableDay, streak, useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
@@ -22,6 +23,9 @@ export default function Coach() {
   const today = dateKey();
   const todays = s.habits.filter((h) => isScheduled(h, today));
   const left = todays.filter((h) => !isDone(s, h.id, today));
+  // Next best mission: what's left today, earliest first; easiest first after missed days.
+  const next = [...left].sort((a, b) => (s.comebackStart ? ({ easy: 0, medium: 1, hard: 2 })[a.difficulty] - ({ easy: 0, medium: 1, hard: 2 })[b.difficulty] : 0) || a.time.localeCompare(b.time))[0];
+  const why = s.comebackStart ? 'You’re coming back after a break, so start with the easiest win.' : next ? `It’s planned for ${next.time} and moves your ${pathById(pathOfHabit(next)).name} path forward.` : '';
   const opener = left.length === 0
     ? `Everything’s done today, ${s.profile.name || 'friend'}. Rest well — recovery is part of the plan.`
     : `Your mission today: ${left.map((h, i) => `${i + 1}. ${h.title}`).join('  ')}. ${s.prefs.tone === 'direct' ? 'Start with the first one now.' : s.prefs.tone === 'calm' ? 'One at a time.' : 'You’ve got this — start small.'}`;
@@ -44,12 +48,19 @@ export default function Coach() {
 
   return (
     <Screen footer={!premium ? <Button label="Unlock full AI coach" onPress={() => router.push('/premium?feature=coach')} /> : undefined}>
-      <TopBar title="Coach" />
+      <TopBar title="Game Master" />
       <Card style={{ gap: 6 }}>
-        <Row gap={8}><Icon name="sparkles" size={16} color={colors.accentLight} /><Txt v="hudS" color={colors.accentLight}>{premium ? 'PREMIUM COACH' : 'COACH PREVIEW'}</Txt></Row>
+        <Row gap={8}><Icon name="sparkles" size={16} color={colors.accentLight} /><Txt v="hudS" color={colors.accentLight}>{premium ? 'GAME MASTER' : 'GAME MASTER · PREVIEW'}</Txt></Row>
         <Txt v="bodyS" color={colors.textSecondary}>Guidance based on habit and exercise research, never medical advice. {premium ? '' : 'Free-form chat and automatic plan updates come with Premium.'}</Txt>
       </Card>
       <View style={{ gap: 10 }}>
+        {next && (
+          <Card accent={colors.accent} onPress={() => router.push(`/mission/${next.id}` as never)}>
+            <Txt v="hudS" color={colors.accentLight}>NEXT BEST MISSION</Txt>
+            <Txt v="headingM">{next.title}</Txt>
+            <Txt v="bodyS" color={colors.textSecondary}>{why}</Txt>
+          </Card>
+        )}
         {msgs.map((m, i) => (
           <View key={i} style={{ alignSelf: m.from === 'me' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: m.from === 'me' ? colors.accent : colors.bgSurface, borderRadius: radius.lg, borderWidth: m.from === 'me' ? 0 : 1, borderColor: colors.borderSubtle, padding: 14 }}>
             <Txt v="bodyM" color={m.from === 'me' ? colors.textOnAccent : colors.textPrimary}>{m.text}</Txt>

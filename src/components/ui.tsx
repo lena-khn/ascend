@@ -96,7 +96,7 @@ export function Input({ label, value, onChangeText, placeholder, secure, multili
         placeholderTextColor={colors.textTertiary}
         secureTextEntry={secure}
         multiline={multiline}
-        style={[s.input, type.bodyL, { color: colors.textPrimary }, multiline && { minHeight: 96, paddingTop: 14, textAlignVertical: 'top' }]}
+        style={[s.input, type.bodyL, { color: colors.textPrimary }, multiline && { minHeight: 96, paddingTop: 14, textAlignVertical: 'top', borderRadius: radius.xl }]}
       />
     </View>
   );
@@ -151,7 +151,7 @@ export function Screen({ children, scroll = true, tabs, footer, orbs }: { childr
   const bottom = (tabs ? 112 : 24) + (footer ? footerH : 0);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgBase }}>
-      {orbs}
+      {orbs ?? <><Orb size={520} color={colors.accent} opacity={0.22} style={{ top: -260, left: -120 }} /><Orb size={420} color={colors.accent} opacity={0.12} style={{ bottom: -160, right: -180 }} /></>}
       {scroll ? (
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + bottom, gap: 16 }} showsVerticalScrollIndicator={false}>
           {children}
@@ -232,7 +232,7 @@ const s = StyleSheet.create({
   chip: { height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center' },
   toggle: { width: 48, height: 28, borderRadius: radius.pill, padding: 3, justifyContent: 'center' },
   knob: { width: 22, height: 22, borderRadius: 11 },
-  input: { minHeight: 52, borderRadius: 14, paddingHorizontal: 16, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle },
-  card: { backgroundColor: colors.bgSurface, borderRadius: radius.xxl, borderWidth: 1, borderColor: 'transparent', padding: 16, gap: 12 },
+  input: { minHeight: 52, borderRadius: radius.pill, paddingHorizontal: 18, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder },
+  card: { backgroundColor: colors.glassCard, borderRadius: radius.xxl, borderWidth: 1, borderColor: colors.glassBorder, padding: 16, gap: 12 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12, gap: 10, backgroundColor: colors.bgBase },
 });

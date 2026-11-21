@@ -4,6 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { IconTile, Pill, tap, Txt } from '@/components/ui';
 import { missionInfo } from '@/data/missions';
+import { missionKind } from '@/data/paths';
 import { XP } from '@/lib/xp';
 import type { Habit } from '@/store/app';
 import { colors, fonts, glow, radius } from '@/theme';
@@ -34,10 +35,11 @@ export function MissionCard({ habit, done, at, highlight, onMove }: { habit: Hab
       accessibilityRole="button"
       accessibilityLabel={`${title}${done ? ', completed' : ''}`}
       onPress={open}
-      style={[{ padding: 14, gap: 10, borderRadius: radius.xl, backgroundColor: done ? colors.bgBase : colors.bgSurface, borderWidth: 1, borderColor: highlight ? colors.accent : done ? colors.borderSubtle : 'transparent' }, highlight && !done && glow]}>
+      style={[{ padding: 14, gap: 10, borderRadius: radius.xl, backgroundColor: done ? 'transparent' : colors.glassCard, borderWidth: 1, borderColor: highlight ? colors.accent : colors.glassBorder }, highlight && !done && glow]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconTile icon={habit.icon} color={done ? colors.textTertiary : colors.accentLight} />
         <View style={{ flex: 1, gap: 2 }}>
+          <Txt v="caption" color={done ? colors.textTertiary : colors.accentLight}>{missionKind(habit).toUpperCase()}</Txt>
           <Txt v="headingS" color={done ? colors.textTertiary : colors.textPrimary}>{title}</Txt>
           <Txt v="bodyS" color={colors.textTertiary} numberOfLines={2}>{done ? `Completed ${time}` : info?.why ?? habit.detail ?? habit.time}</Txt>
         </View>

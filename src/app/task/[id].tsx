@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { TASK_CATEGORIES } from '@/components/rows';
 import { Button, Card, Chip, Empty, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
@@ -20,6 +21,7 @@ export default function EditTask() {
   const [priority, setPriority] = useState<Task['priority']>(t?.priority ?? 'normal');
   const [date, setDate] = useState(t?.date ?? dateKey());
   const [time, setTime] = useState<string | undefined>(t?.time);
+  const [sub, setSub] = useState('');
   if (!t) return <Screen><TopBar /><Empty icon="check" title="Task not found" body="It may have been deleted." /></Screen>;
 
   const today = dateKey();
@@ -61,6 +63,14 @@ export default function EditTask() {
         <>
           <Txt v="bodyS" color={colors.textSecondary}>Time (optional)</Txt>
           <Row gap={8} style={{ flexWrap: 'wrap' }}>{TIMES.map((x) => <Chip key={x} label={x} selected={time === x} onPress={() => setTime(time === x ? undefined : x)} />)}</Row>
+          <Txt v="bodyS" color={colors.textSecondary}>Steps</Txt>
+          {(t.subtasks ?? []).map((x) => (
+            <Chip key={x.id} label={`${x.done ? '✓ ' : ''}${x.title}`} selected={x.done} onPress={() => s.toggleSubtask(t.id, x.id)} />
+          ))}
+          <Row gap={8}>
+            <View style={{ flex: 1 }}><Input label="Add a step" value={sub} onChangeText={setSub} placeholder="e.g. Outline the essay" /></View>
+            <Button label="Add" style={{ height: 52, marginTop: 24 }} disabled={!sub.trim()} onPress={() => { s.addSubtask(t.id, sub.trim()); setSub(''); }} />
+          </Row>
           <Input label="Note (optional)" value={note} onChangeText={setNote} multiline placeholder="Anything to remember" />
         </>
       )}

@@ -46,7 +46,7 @@ export type Habit = {
 
 export type TaskCategory = 'personal' | 'work' | 'school' | 'shopping' | 'appointment' | 'errand';
 /** Everyday tasks (shopping, appointments…) never earn XP; only goal steps do. */
-export type Task = { id: string; title: string; date: string; priority: Priority; time?: string; done: boolean; doneAt?: number; createdAt: number; goalId?: string; xpAwarded?: number; category?: TaskCategory; note?: string; movedTo?: string };
+export type Task = { id: string; title: string; date: string; priority: Priority; time?: string; done: boolean; doneAt?: number; createdAt: number; goalId?: string; xpAwarded?: number; category?: TaskCategory; note?: string; movedTo?: string; subtasks?: { id: string; title: string; done: boolean }[] };
 export type Milestone = { id: string; title: string; done: boolean };
 export type Goal = { id: string; title: string; pillar: Pillar; term: 'short' | 'long'; deadline: string; why?: string; milestones: Milestone[]; createdAt: number; completedAt?: number };
 export type Routine = { id: string; name: string; kind: 'morning' | 'night' | 'gym' | 'study' | 'work' | 'custom'; time: string; habitIds: string[] };
@@ -73,7 +73,8 @@ export type Celebration =
   | { type: 'community'; name: string }
   | { type: 'achievement'; id: string }
   | { type: 'pr'; label: string }
-  | { type: 'allDone' };
+  | { type: 'allDone' }
+  | { type: 'boss'; id: string };
 
 export type Profile = {
   name: string;
@@ -125,9 +126,18 @@ type State = {
   bestStreak: number;
   adaptDismissed: string[]; // coach suggestions the user said no to
   comebackStart: string | null; // first day back after 3+ missed days
+  character: { title: string; frame: string; background: string; effect: string };
+  bosses: Record<string, { start: string; stage: number; wonAt?: number }>;
 };
 
 type Actions = {
+  setCharacter: (p: Partial<State['character']>) => void;
+  startBoss: (id: string) => void;
+  quitBoss: (id: string) => void;
+  passBossStage: (id: string) => void;
+  claimBoss: (id: string, xp: number, name: string) => void;
+  addSubtask: (taskId: string, title: string) => void;
+  toggleSubtask: (taskId: string, subId: string) => void;
   setProfile: (p: Partial<Profile>) => void;
   finishOnboarding: (habits: Omit<Habit, 'id' | 'createdAt'>[]) => void;
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
@@ -217,6 +227,8 @@ const initial: State = {
   bestStreak: 0,
   adaptDismissed: [],
   comebackStart: null,
+  character: { title: 't-initiate', frame: 'frame-plain', background: 'bg-night', effect: 'fx-none' },
+  bosses: {},
   prefs: { sound: true, reduceCelebrations: false, tone: 'direct', quotes: true, quietStart: '22:30', quietEnd: '07:00', notify: { missions: true, group: true, level: true, challenge: true, friends: false, reading: true }, home: { missions: true, workout: true, progress: true, goals: true, community: true } },
 };
 
@@ -531,6 +543,19 @@ export const useApp = create<State & Actions>()(
         },
         dismissAdapt: (key) => set((s) => ({ adaptDismissed: [...s.adaptDismissed, key] })),
         startComeback: (date) => set({ comebackStart: date }),
+        setCharacter: (p) => set((s) => ({ character: { ...s.character, ...p } })),
+        startBoss: (id) => set((s) => ({ bosses: { ...s.bosses, [id]: { start: dateKey(), stage: 0 } } })),
+        quitBoss: (id) => set((s) => { const b = { ...s.bosses }; if (!b[id]?.wonAt) delete b[id]; return { bosses: b }; }),
+        passBossStage: (id) => set((s) => (s.bosses[id] && !s.bosses[id].wonAt ? { bosses: { ...s.bosses, [id]: { ...s.bosses[id], stage: s.bosses[id].stage + 1 } } } : {})),
+        claimBoss: (id, xp, name) => {
+          const run = get().bosses[id];
+          if (!run || run.wonAt) return;
+          set((s) => ({ bosses: { ...s.bosses, [id]: { ...run, wonAt: Date.now() } }, celebrations: [...s.celebrations, { type: 'boss', id }] }));
+          award(xp, `Boss defeated: ${name}`, 'boss', `boss:${id}`, true);
+          unlock('boss-first');
+        },
+        addSubtask: (taskId, title) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === taskId ? { ...t, subtasks: [...(t.subtasks ?? []), { id: uid(), title, done: false }] } : t)) })),
+        toggleSubtask: (taskId, subId) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === taskId && !t.done ? { ...t, subtasks: (t.subtasks ?? []).map((x) => (x.id === subId ? { ...x, done: !x.done } : x)) } : t)) })),
         endComeback: () => { set({ comebackStart: null }); unlock('comeback-3'); },
         setPrefs: (p) => set((s) => ({ prefs: { ...s.prefs, ...p } })),
 

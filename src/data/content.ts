@@ -91,6 +91,7 @@ export const DAILY_QUESTS: QuestDef[] = [
 
 export type AchievementDef = { id: string; name: string; detail: string; rarity: 'rare' | 'epic' | 'legendary' };
 export const ACHIEVEMENTS: AchievementDef[] = [
+  { id: 'boss-first', name: 'Boss Slayer', detail: 'Defeat your first boss challenge', rarity: 'epic' },
   { id: 'first-step', name: 'First Step', detail: 'Complete your first habit', rarity: 'rare' },
   { id: 'full-day', name: 'Full Day', detail: 'Finish every planned habit in a day', rarity: 'rare' },
   { id: 'comeback', name: 'Comeback', detail: 'Recover a missed day', rarity: 'rare' },

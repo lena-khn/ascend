@@ -77,7 +77,7 @@ export function TaskRow({ task, onToggle, onLongPress }: { task: Task; onToggle:
       <CheckCircle done={task.done} color={colors.accent} />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt v="bodyMStrong" color={task.done ? colors.textSecondary : colors.textPrimary} style={task.done && { textDecorationLine: 'line-through' }}>{task.title}</Txt>
-        <Txt v="bodyS" color={colors.textTertiary}>{[!task.done && task.date < dateKey() ? (task.movedTo ? 'Moved' : 'Missed') : null, task.time, catLabel(task.category), task.priority === 'high' ? 'Priority' : null, task.goalId ? 'Goal' : null, task.done && task.doneAt ? `Done ${new Date(task.doneAt).toTimeString().slice(0, 5)}` : null, task.done && task.goalId && task.xpAwarded === 0 ? 'No XP (see why in XP history)' : null].filter(Boolean).join(' · ') || 'Anytime'}</Txt>
+        <Txt v="bodyS" color={colors.textTertiary}>{[!task.done && task.date < dateKey() ? (task.movedTo ? 'Moved' : 'Missed') : null, task.time, catLabel(task.category), task.priority === 'high' ? 'Priority' : null, task.goalId ? 'Goal' : null, task.subtasks?.length ? `${task.subtasks.filter((x) => x.done).length}/${task.subtasks.length} steps` : null, task.done && task.doneAt ? `Done ${new Date(task.doneAt).toTimeString().slice(0, 5)}` : null, task.done && task.goalId && task.xpAwarded === 0 ? 'No XP (see why in XP history)' : null].filter(Boolean).join(' · ') || 'Anytime'}</Txt>
       </View>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: PRIORITY[task.priority] }} />
     </Pressable>

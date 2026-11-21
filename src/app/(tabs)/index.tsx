@@ -4,14 +4,18 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
+import { CharacterCard } from '@/components/character';
 import { MissionCard } from '@/components/mission';
-import { Avatar, CountUp, ProgressBar, Ring } from '@/components/rpg';
+import { ProgressBar, Ring } from '@/components/rpg';
 import { Card, Emblem, IconButton, IconTile, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
+import { BOSSES } from '@/data/bosses';
 import { ACHIEVEMENTS, LEADERS, SAMPLE_MESSAGES, WEEKLY_CHALLENGE } from '@/data/content';
+import { pathStats } from '@/data/paths';
 import { quoteFor } from '@/data/reset';
 import { missedRun, NEXT_LEVEL, suggestions, todaysMissions } from '@/lib/adapt';
+import { bossProgress } from '@/lib/boss';
 import { addDays, dateKey, dayShort, daysBetween, greeting, lastDays, prettyDate } from '@/lib/dates';
-import { DAILY_XP_CAP, levelFromXp, rankFromXp, XP } from '@/lib/xp';
+import { DAILY_XP_CAP, rankFromXp, XP } from '@/lib/xp';
 import { consistency, dayStats, isDone, isScheduled, recoverableDay, streak, totalXp, useApp, xpOn } from '@/store/app';
 import { colors, fonts, radius } from '@/theme';
 
@@ -24,18 +28,18 @@ const QUICK: { icon: IconName; label: string; href: string }[] = [
   { icon: 'message', label: 'Check in', href: '/check-in' },
 ];
 
-const PILLS = (rank: string): { label: string; icon: IconName; href: string; on?: boolean }[] => [
-  { label: rank, icon: 'trophy', href: '/rank', on: true },
-  { label: 'Planner', icon: 'calendar', href: '/planner' },
-  { label: 'Rewards', icon: 'star', href: '/achievements' },
-  { label: 'Coach', icon: 'sparkles', href: '/coach' },
+const PILLS: { label: string; icon: IconName; href: string }[] = [
+  { label: 'Quest log', icon: 'flag', href: '/quests' },
+  { label: 'Skill tree', icon: 'chart', href: '/tree' },
+  { label: 'Bosses', icon: 'swords', href: '/bosses' },
+  { label: 'Mission board', icon: 'calendar', href: '/planner' },
+  { label: 'Game Master', icon: 'sparkles', href: '/coach' },
 ];
 
 export default function Home() {
   const s = useApp();
   const today = dateKey();
   const total = totalXp(s);
-  const lv = levelFromXp(total);
   const rk = rankFromXp(total, Object.keys(s.achievements).length, s.bestStreak);
   const plan = useMemo(() => (s.paused.includes(today) ? { main: [], more: [], comeback: null } : todaysMissions(s)), [s, today]);
   const missions = plan.main;
@@ -64,44 +68,42 @@ export default function Home() {
   const home = s.prefs.home;
   const monday = addDays(today, -((new Date().getDay() + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const activeBoss = BOSSES.filter((b) => s.bosses[b.id] && !s.bosses[b.id].wonAt).map((b) => bossProgress(b.id, s.bosses[b.id], s))[0];
+  const topPaths = pathStats(s).filter((p) => !p.private && p.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 3);
+  const headline = st.planned === 0 ? 'A rest day. Recovery is part of the game.'
+    : st.done >= st.planned ? 'All missions complete. Your character grew today.'
+      : st.done === 0 ? `${st.planned} missions are waiting. Your next level starts now.`
+        : `${st.planned - st.done} missions left. You’re on a roll.`;
 
   return (
     <View style={{ flex: 1 }}>
       <Screen tabs>
-        {/* ---- Header ------------------------------------------------------------ */}
+        {/* ---- Header: greeting and today's headline ---------------------------------- */}
         <Row between>
-          <Row gap={10}>
-            <Emblem size={30} />
-            <View>
-              <Txt v="headingL">Your plan</Txt>
-              <Txt v="bodyS" color={colors.textTertiary}>{greeting()}, {s.profile.name || 'friend'} · {prettyDate(today)}</Txt>
-            </View>
-          </Row>
-          <Row gap={8}>
-            <IconButton icon="bell" label="Notifications" onPress={() => router.push('/notifications')} />
-            <Pressable accessibilityLabel="Profile" onPress={() => router.push('/profile')}><Avatar name={s.profile.name || 'You'} size={40} /></Pressable>
-          </Row>
+          <Emblem size={28} />
+          <View style={{ height: 32, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Txt v="bodyS">Day {daysBetween(dateKey(new Date(s.profile.joinedAt)), today) + 1}</Txt>
+            <View style={{ paddingHorizontal: 6, height: 18, borderRadius: 6, backgroundColor: colors.accentSoft, justifyContent: 'center' }}><Txt v="caption" color={colors.accentLight}>{rk.rank.name.toUpperCase()}</Txt></View>
+          </View>
+          <IconButton icon="bell" label="Notifications" onPress={() => router.push('/notifications')} />
         </Row>
+        <View style={{ alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+          <Txt v="bodyS" color={colors.textSecondary}>{greeting()}, {s.profile.name || 'player'}</Txt>
+          <Txt v="displayL" center style={{ fontFamily: fonts.regular, fontSize: 28, lineHeight: 34, letterSpacing: -0.6 }}>{headline}</Txt>
+        </View>
 
-        {/* ---- Shortcut pills ------------------------------------------------------ */}
+        {/* ---- Character ---------------------------------------------------------------- */}
+        <CharacterCard compact onPress={() => router.push('/character')} />
+
+        {/* ---- Shortcut pills ------------------------------------------------------------ */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-          {PILLS(`${rk.rank.name} · Lv ${lv.level}`).map((p) => (
-            <Pressable key={p.href} onPress={() => { tap(); router.push(p.href as never); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: p.on ? colors.accent : colors.borderStrong, backgroundColor: p.on ? colors.accentSoft : colors.bgSurface }}>
-              <Icon name={p.icon} size={14} color={p.on ? colors.accentLight : colors.textSecondary} />
-              <Txt v="bodyS" color={p.on ? colors.textPrimary : colors.textSecondary}>{p.label}</Txt>
+          {PILLS.map((p) => (
+            <Pressable key={p.href} onPress={() => { tap(); router.push(p.href as never); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassCard }}>
+              <Icon name={p.icon} size={14} color={colors.accentLight} />
+              <Txt v="bodyS" color={colors.textSecondary}>{p.label}</Txt>
             </Pressable>
           ))}
         </ScrollView>
-
-        {/* ---- XP card ------------------------------------------------------------- */}
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }} onPress={() => router.push('/xp')}>
-          <View style={{ flex: 1, gap: 6 }}>
-            <Row gap={6} style={{ alignItems: 'flex-end' }}><CountUp value={total} v="hudL" color={colors.textPrimary} /><Txt v="hudS" color={colors.accentLight} style={{ marginBottom: 6 }}>XP</Txt></Row>
-            <ProgressBar progress={lv.progress} height={6} />
-            <Txt v="bodyS" color={colors.textSecondary}>{lv.toNext.toLocaleString('en-US')} XP to level {lv.level + 1} · <Txt v="bodyS" color={colors.accentLight}>+{xpOn(s, today)} today</Txt></Txt>
-          </View>
-          <View style={{ height: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}><Txt v="bodyS" color={colors.textOnAccent} style={{ fontFamily: fonts.bold }}>LEVEL {lv.level}</Txt></View>
-        </Card>
 
         {/* ---- Week strip ----------------------------------------------------------- */}
         <Row gap={4} style={{ justifyContent: 'space-between' }}>
@@ -162,6 +164,38 @@ export default function Home() {
           </Card>
         )}
 
+        {/* ---- Special: active boss or the next one to fight ------------------------------ */}
+        {activeBoss ? (
+          <Card accent={colors.accent} onPress={() => router.push(`/boss/${activeBoss.boss.id}` as never)}>
+            <Row between><Txt v="hudS" color={colors.accentLight}>BOSS FIGHT · DAY {activeBoss.day} OF {activeBoss.boss.days}</Txt><Icon name="swords" size={16} color={colors.accentLight} /></Row>
+            <Txt v="headingM">{activeBoss.boss.name}</Txt>
+            <ProgressBar progress={activeBoss.hp} height={8} color={colors.danger} />
+            <Txt v="bodyS" color={colors.textSecondary}>{activeBoss.todayDone ? 'Today’s hit landed.' : `Today: ${activeBoss.boss.daily}`}</Txt>
+          </Card>
+        ) : (
+          <Card onPress={() => router.push('/bosses' as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <IconTile icon="swords" color={colors.accentLight} />
+            <View style={{ flex: 1 }}><Txt v="headingS">Choose a boss challenge</Txt><Txt v="bodyS" color={colors.textSecondary}>Turn a big goal into a fight with stages and a reward.</Txt></View>
+            <Icon name="chevR" size={16} color={colors.textTertiary} />
+          </Card>
+        )}
+
+        {/* ---- Skill development ------------------------------------------------------- */}
+        {topPaths.length > 0 && (
+          <Card onPress={() => router.push('/tree' as never)}>
+            <Row between><Txt v="headingS">Skill development</Txt><Icon name="chevR" size={16} color={colors.textTertiary} /></Row>
+            <Row gap={10}>
+              {topPaths.map((p) => (
+                <View key={p.id} style={{ flex: 1, gap: 6 }}>
+                  <Row gap={6}><Icon name={p.icon} size={14} color={colors.accentLight} /><Txt v="bodyS">{p.name}</Txt></Row>
+                  <Txt v="hudM">LV {p.level}</Txt>
+                  <ProgressBar progress={p.progress} height={4} />
+                </View>
+              ))}
+            </Row>
+          </Card>
+        )}
+
         {/* ---- Reset buttons -------------------------------------------------------- */}
         <Row gap={10}>
           <Pressable onPress={() => { tap(); router.push('/reset?kind=low'); }} style={{ flex: 1, height: 44, borderRadius: radius.pill, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
@@ -207,7 +241,7 @@ export default function Home() {
         {/* ---- Missions ----------------------------------------------------------- */}
         {home.missions !== false && (
           <>
-            <SectionHeader title="Today’s missions" action={arranging ? 'Done' : `${st.done}/${st.planned} · Arrange`} onAction={() => setArranging(!arranging)} />
+            <SectionHeader title="Daily missions" action={arranging ? 'Done' : `${st.done}/${st.planned} · Arrange`} onAction={() => setArranging(!arranging)} />
             {s.paused.includes(today) ? (
               <Card><Txt v="bodyM" color={colors.textSecondary}>Paused today. Rest and recovery are part of progress.</Txt></Card>
             ) : missions.length === 0 ? (

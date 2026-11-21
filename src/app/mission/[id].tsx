@@ -7,6 +7,7 @@ import { missionTarget } from '@/components/mission';
 import { BigTimer, fmt, useTimer } from '@/components/timer';
 import { Button, Card, Chip, Empty, IconTile, Pill, Row, Screen, success, Toggle, TopBar, Txt } from '@/components/ui';
 import { missionInfo } from '@/data/missions';
+import { missionKind } from '@/data/paths';
 import { NEXT_LEVEL } from '@/lib/adapt';
 import { dateKey } from '@/lib/dates';
 import { XP } from '@/lib/xp';
@@ -49,7 +50,7 @@ export default function MissionDetail() {
       <Row>
         <IconTile icon={h.icon} color={colors.accentLight} size={48} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt v="hudS" color={colors.accentLight}>{done ? `COMPLETED ${at ? new Date(at).toTimeString().slice(0, 5) : ''}` : 'TODAY’S MISSION'}</Txt>
+          <Txt v="hudS" color={colors.accentLight}>{done ? `COMPLETED ${at ? new Date(at).toTimeString().slice(0, 5) : ''}` : missionKind(h).toUpperCase()}</Txt>
           <Txt v="poster">{title.toUpperCase()}</Txt>
         </View>
       </Row>

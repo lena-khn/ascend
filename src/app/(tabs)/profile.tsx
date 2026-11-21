@@ -18,13 +18,16 @@ export default function Profile() {
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
 
   const items: { icon: IconName; title: string; sub: string; href: string }[] = [
-    { icon: 'user', title: 'Stats', sub: 'Level, six stats, unlocks', href: '/character' },
+    { icon: 'user', title: 'Character', sub: 'Crest, title, cosmetics, attributes', href: '/character' },
+    { icon: 'chart', title: 'Skill tree', sub: 'Ten real-life paths', href: '/tree' },
+    { icon: 'swords', title: 'Boss challenges', sub: 'Big goals in stages', href: '/bosses' },
+    { icon: 'flag', title: 'Quest log', sub: 'Daily, weekly, main and side quests', href: '/quests' },
     { icon: 'target', title: 'My plan', sub: 'Review or regenerate', href: '/your-plan' },
     { icon: 'bell', title: 'Notifications', sub: 'Reminders and quiet hours', href: '/notifications' },
     { icon: 'flame', title: 'Winter Arc & challenges', sub: s.arc ? 'Your contract and check-ins' : 'Join a season', href: s.arc ? `/challenge/${s.arc.challengeId}` : '/challenges' },
     { icon: 'users', title: 'Communities', sub: 'Unlocked by rank', href: '/communities' },
     { icon: 'star', title: 'Achievements', sub: `${Object.keys(s.achievements).length} unlocked`, href: '/achievements' },
-    { icon: 'sparkles', title: 'AI coach', sub: 'Plan, adjust, recover', href: '/coach' },
+    { icon: 'sparkles', title: 'Game Master', sub: 'Next best mission, plan help', href: '/coach' },
     ...(spiritual ? [{ icon: 'heart' as IconName, title: 'Spiritual growth', sub: 'Private journey', href: '/spiritual' }] : []),
     { icon: 'settings', title: 'Settings & privacy', sub: 'Notifications, privacy, account', href: '/settings' },
   ];
