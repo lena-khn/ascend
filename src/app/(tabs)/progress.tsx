@@ -5,8 +5,10 @@ import { View } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { ProgressBar, RankLine, Ring, StatTile } from '@/components/rpg';
 import { Card, Chip, IconTile, Row, Screen, SectionHeader, Txt } from '@/components/ui';
+import { CategoryChart } from '@/components/category-chart';
 import { WeekBars } from '@/components/week-bars';
-import { lastDays } from '@/lib/dates';
+import { ACHIEVEMENTS } from '@/data/content';
+import { dateKey, lastDays, prettyDate } from '@/lib/dates';
 import { consistency, dayStats, isDone, isScheduled, streak, totalXp, useApp } from '@/store/app';
 import { colors, pillarColors } from '@/theme';
 
@@ -58,8 +60,11 @@ export default function Progress() {
       <SectionHeader title="Daily completion" />
       <Card><WeekBars days={7} /></Card>
 
+      <SectionHeader title="Growth by category" />
+      <Card><CategoryChart xp={s.xp} range={range} /></Card>
+
       <SectionHeader title="Rank" action="View" onAction={() => router.push('/rank')} />
-      <Card><RankLine total={total} /></Card>
+      <Card><RankLine total={total} achievements={Object.keys(s.achievements).length} bestStreak={s.bestStreak} /></Card>
 
       <SectionHeader title="Habits" />
       <View style={{ gap: 8 }}>
@@ -82,6 +87,21 @@ export default function Progress() {
         <StatTile value={String(goalsDone)} label="Goals done" />
         <StatTile value={String(Object.values(s.completions).reduce((a, l) => a + l.length, 0))} label="Habits done" />
       </Row>
+
+      {Object.keys(s.achievements).length > 0 && (
+        <>
+          <SectionHeader title="Achievement history" action="All" onAction={() => router.push('/achievements')} />
+          <Card style={{ gap: 10 }}>
+            {ACHIEVEMENTS.filter((a) => s.achievements[a.id]).sort((a, b) => s.achievements[b.id] - s.achievements[a.id]).slice(0, 8).map((a) => (
+              <Row key={a.id} gap={10}>
+                <Icon name="star" size={16} color={colors.accentLight} />
+                <Txt v="bodyM" style={{ flex: 1 }}>{a.name}</Txt>
+                <Txt v="caption" color={colors.textTertiary}>{prettyDate(dateKey(new Date(s.achievements[a.id])))}</Txt>
+              </Row>
+            ))}
+          </Card>
+        </>
+      )}
 
       <View style={{ gap: 8 }}>
         {links.map((l) => (

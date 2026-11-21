@@ -24,7 +24,7 @@ export default function XpScreen() {
       <Card style={{ alignItems: 'center', gap: 6 }}>
         <Txt v="hudS" color={colors.textTertiary}>TOTAL XP</Txt>
         <CountUp value={total} v="hudXL" />
-        <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 8 }}><XPBar total={total} /><RankLine total={total} /></View>
+        <View style={{ alignSelf: 'stretch', gap: 12, marginTop: 8 }}><XPBar total={total} /><RankLine total={total} achievements={Object.keys(s.achievements).length} bestStreak={s.bestStreak} /></View>
       </Card>
       <Card>
         <Row between><Txt v="headingS">Today</Txt><Txt v="hudM">{xpOn(s, today)} / {DAILY_XP_CAP}</Txt></Row>

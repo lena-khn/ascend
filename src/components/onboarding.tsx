@@ -4,10 +4,11 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Screen, tap, Txt } from '@/components/ui';
+import { TOTAL_STEPS } from '@/store/onboarding';
 import { colors, glow, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
-export function StepBar({ step, total = 9 }: { step: number; total?: number }) {
+export function StepBar({ step, total = TOTAL_STEPS }: { step: number; total?: number }) {
   return (
     <View style={{ flexDirection: 'row', gap: 6 }} accessibilityLabel={`Step ${step} of ${total}`}>
       {Array.from({ length: total }, (_, i) => (

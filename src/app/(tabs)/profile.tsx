@@ -5,15 +5,15 @@ import { Icon, type IconName } from '@/components/icon';
 import { Avatar, LevelBadge, RankBadge, XPBar } from '@/components/rpg';
 import { Button, Card, IconTile, Orb, Row, Screen, Txt } from '@/components/ui';
 import { PATHS } from '@/data/content';
-import { levelFromXp, rankFromXp } from '@/lib/xp';
-import { streak, totalXp, useApp } from '@/store/app';
+import { levelFromXp } from '@/lib/xp';
+import { rankOf, streak, totalXp, useApp } from '@/store/app';
 import { colors } from '@/theme';
 
 export default function Profile() {
   const s = useApp();
   const total = totalXp(s);
   const { level } = levelFromXp(total);
-  const { rank } = rankFromXp(total);
+  const { rank } = rankOf(s);
   const paths = PATHS.filter((p) => s.profile.paths.includes(p.id));
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
 

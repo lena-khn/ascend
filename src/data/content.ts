@@ -102,6 +102,14 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'contract', name: 'Signed', detail: 'Sign your Winter Arc contract', rarity: 'rare' },
   { id: 'month-strong', name: 'Iron Will', detail: '30-day streak', rarity: 'legendary' },
   { id: 'arc-complete', name: 'Arc Complete', detail: 'Finish a 90-day season', rarity: 'legendary' },
+  { id: 'three-days', name: 'Momentum', detail: 'Three days in a row', rarity: 'rare' },
+  { id: 'first-workout', name: 'First Rep', detail: 'Log your first workout', rarity: 'rare' },
+  { id: 'pr', name: 'New Best', detail: 'Beat a personal record', rarity: 'epic' },
+  { id: 'pages-100', name: 'Hundred Pages', detail: 'Read 100 pages in ASCEND', rarity: 'rare' },
+  { id: 'first-book', name: 'Cover to Cover', detail: 'Finish a whole book', rarity: 'epic' },
+  { id: 'skill-first', name: 'Skill Unlocked', detail: 'Pass your first calisthenics step', rarity: 'rare' },
+  { id: 'challenge-30', name: 'Thirty Strong', detail: '30 days into a challenge', rarity: 'epic' },
+  { id: 'comeback-3', name: 'Rebuilt', detail: 'Finish a 3-day comeback', rarity: 'epic' },
 ];
 
 /** Sample public profiles for leaderboards until the backend is connected. */

@@ -3,8 +3,8 @@ import { View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { ProgressBar, RankBadge } from '@/components/rpg';
 import { Card, Emblem, Orb, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
-import { RANKS, levelFromXp, rankFromXp } from '@/lib/xp';
-import { statsOf, totalXp, useApp } from '@/store/app';
+import { RANKS, levelFromXp } from '@/lib/xp';
+import { rankOf, statsOf, totalXp, useApp } from '@/store/app';
 import { colors, radius, tint } from '@/theme';
 
 // Unlocks come with rank (earned, never bought). XP itself is never spent.
@@ -18,7 +18,7 @@ export default function Stats() {
   const s = useApp();
   const total = totalXp(s);
   const lv = levelFromXp(total);
-  const rk = rankFromXp(total);
+  const rk = rankOf(s);
   const stats = statsOf(s);
   return (
     <Screen orbs={<Orb size={460} color={colors.accent} opacity={0.3} style={{ left: -60, top: -120 }} />}>
@@ -46,7 +46,7 @@ export default function Stats() {
       <SectionHeader title="Unlocks" />
       <Card style={{ gap: 8 }}>
         {UNLOCKS.map((c) => {
-          const got = total >= (RANKS.find((r) => r.name === c.rank)?.min ?? 0);
+          const got = rk.index >= RANKS.findIndex((r) => r.name === c.rank);
           return <Row key={c.name} gap={10}><Icon name={got ? 'check' : 'lock'} size={16} color={got ? colors.accentLight : colors.textTertiary} /><Txt v="bodyM" style={{ flex: 1 }} color={got ? colors.textPrimary : colors.textTertiary}>{c.name}</Txt><Txt v="hudS" color={colors.textTertiary}>{c.rank.toUpperCase()}</Txt></Row>;
         })}
         <Txt v="caption" color={colors.textTertiary}>Earned through rank only. Nothing here can be bought.</Txt>

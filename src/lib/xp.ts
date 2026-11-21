@@ -43,24 +43,34 @@ export function levelFromXp(total: number) {
 
 // ---- Ranks ---------------------------------------------------------------------------
 export const RANKS = [
-  { id: 'beginner', name: 'Beginner', min: 0, color: '#8C93A1' },
-  { id: 'rookie', name: 'Rookie', min: 500, color: '#6E93D6' },
-  { id: 'grinder', name: 'Grinder', min: 1500, color: '#5B8CFF' },
-  { id: 'disciplined', name: 'Disciplined', min: 3500, color: '#3F74FF' },
-  { id: 'elite', name: 'Elite', min: 7000, color: '#A9BCEB' },
-  { id: 'master', name: 'Master', min: 12000, color: '#2F6BFF' },
-  { id: 'legendary', name: 'Legendary', min: 20000, color: '#E6ECF7' },
+  { id: 'beginner', name: 'Beginner', min: 0, achievements: 0, streak: 0, color: '#8C93A1' },
+  { id: 'rookie', name: 'Rookie', min: 500, achievements: 2, streak: 3, color: '#6E93D6' },
+  { id: 'grinder', name: 'Grinder', min: 1500, achievements: 4, streak: 7, color: '#5B8CFF' },
+  { id: 'disciplined', name: 'Disciplined', min: 3500, achievements: 6, streak: 14, color: '#3F74FF' },
+  { id: 'elite', name: 'Elite', min: 7000, achievements: 9, streak: 21, color: '#A9BCEB' },
+  { id: 'master', name: 'Master', min: 12000, achievements: 12, streak: 30, color: '#2F6BFF' },
+  { id: 'legendary', name: 'Legendary', min: 20000, achievements: 15, streak: 60, color: '#E6ECF7' },
 ] as const;
 
 export type Rank = (typeof RANKS)[number];
 
-export function rankFromXp(total: number) {
+/**
+ * Rank needs XP AND earned achievements AND a best streak, so higher ranks can't be reached
+ * by repeating easy tasks. Omit `achievements`/`bestStreak` for an XP-only estimate.
+ */
+export function rankFromXp(total: number, achievements = Infinity, bestStreak = Infinity) {
+  const ok = (r: Rank) => total >= r.min && achievements >= r.achievements && bestStreak >= r.streak;
   let i = 0;
-  while (i + 1 < RANKS.length && RANKS[i + 1].min <= total) i++;
+  while (i + 1 < RANKS.length && ok(RANKS[i + 1])) i++;
   const rank = RANKS[i];
   const next = RANKS[i + 1] ?? null;
-  const progress = next ? (total - rank.min) / (next.min - rank.min) : 1;
-  return { rank, next, progress, toNext: next ? next.min - total : 0, index: i };
+  const parts = next ? [
+    { label: `${next.min.toLocaleString('en-US')} XP`, have: Math.min(total, next.min), need: next.min },
+    { label: `${next.achievements} achievements`, have: Math.min(achievements, next.achievements), need: next.achievements },
+    { label: `${next.streak}-day best streak`, have: Math.min(bestStreak, next.streak), need: next.streak },
+  ].filter((p) => p.need > 0) : [];
+  const progress = next ? parts.reduce((a, p) => a + p.have / p.need, 0) / Math.max(1, parts.length) : 1;
+  return { rank, next, progress, toNext: next ? Math.max(0, next.min - total) : 0, index: i, requirements: parts };
 }
 
 // ---- Communities (unlocked by lifetime XP, never by payment) --------------------------

@@ -106,13 +106,13 @@ export function RankBadge({ name }: { name: string }) {
   );
 }
 
-export function RankLine({ total }: { total: number }) {
-  const r = rankFromXp(total);
+export function RankLine({ total, achievements, bestStreak }: { total: number; achievements: number; bestStreak: number }) {
+  const r = rankFromXp(total, achievements, bestStreak);
   return (
     <View style={{ gap: 8 }}>
       <Row between>
         <RankBadge name={r.rank.name} />
-        <Txt v="bodyS" color={colors.textSecondary}>{r.next ? `${r.toNext.toLocaleString('en-US')} XP to ${r.next.name}` : 'Highest rank'}</Txt>
+        <Txt v="bodyS" color={colors.textSecondary}>{r.next ? (r.toNext > 0 ? `${r.toNext.toLocaleString('en-US')} XP to ${r.next.name}` : `${r.next.name}: ${r.requirements.find((p) => p.have < p.need)?.label ?? 'almost there'}`) : 'Highest rank'}</Txt>
       </Row>
       <ProgressBar progress={r.progress} height={6} color={r.next?.color} />
     </View>

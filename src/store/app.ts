@@ -6,7 +6,7 @@ import type { IconName } from '@/components/icon';
 import type { Faith } from '@/data/content';
 import { PILLAR_STAT, STATS, type StatId } from '@/data/goals';
 import type { Assessment, Plan } from '@/lib/plan';
-import { addDays, dateKey, lastDays, weekday } from '@/lib/dates';
+import { addDays, dateKey, daysBetween, lastDays, weekday } from '@/lib/dates';
 import {
   capAward,
   communityAccess,
@@ -38,10 +38,15 @@ export type Habit = {
   minutes?: number;
   mission?: string; // plan action id, e.g. 'workout', 'read', 'focus'
   remind?: { before: number | null; overdue: boolean }; // minutes before; nudge if still open 2 h later
+  useShort?: boolean; // run the shorter version of this mission
+  order?: number; // user-chosen position in Today's missions
+  level?: 'beginner' | 'intermediate' | 'advanced';
   createdAt: number;
 };
 
-export type Task = { id: string; title: string; date: string; priority: Priority; time?: string; done: boolean; doneAt?: number; createdAt: number; goalId?: string; xpAwarded?: number };
+export type TaskCategory = 'personal' | 'work' | 'school' | 'shopping' | 'appointment' | 'errand';
+/** Everyday tasks (shopping, appointments…) never earn XP; only goal steps do. */
+export type Task = { id: string; title: string; date: string; priority: Priority; time?: string; done: boolean; doneAt?: number; createdAt: number; goalId?: string; xpAwarded?: number; category?: TaskCategory; note?: string; movedTo?: string };
 export type Milestone = { id: string; title: string; done: boolean };
 export type Goal = { id: string; title: string; pillar: Pillar; term: 'short' | 'long'; deadline: string; why?: string; milestones: Milestone[]; createdAt: number; completedAt?: number };
 export type Routine = { id: string; name: string; kind: 'morning' | 'night' | 'gym' | 'study' | 'work' | 'custom'; time: string; habitIds: string[] };
@@ -116,6 +121,10 @@ type State = {
   corrections: Correction[]; // transparent audit log
   paused: string[]; // date keys paused for illness, injury or rest
   dayReflections: DayReflection[];
+  skipped: Record<string, string[]>; // habitId -> dates moved off (not missed)
+  bestStreak: number;
+  adaptDismissed: string[]; // coach suggestions the user said no to
+  comebackStart: string | null; // first day back after 3+ missed days
 };
 
 type Actions = {
@@ -124,7 +133,13 @@ type Actions = {
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
   removeHabit: (id: string) => void;
   toggleHabit: (id: string, date?: string) => void;
-  addTask: (t: Pick<Task, 'title' | 'priority' | 'time' | 'goalId'> & { date?: string }) => void;
+  addTask: (t: Pick<Task, 'title' | 'priority' | 'time' | 'goalId' | 'category' | 'note'> & { date?: string }) => void;
+  editTask: (id: string, p: Partial<Pick<Task, 'title' | 'priority' | 'time' | 'category' | 'note' | 'date'>>) => void;
+  skipToday: (habitId: string) => void;
+  moveHabit: (habitId: string, dir: -1 | 1, ids: string[]) => void;
+  dismissAdapt: (key: string) => void;
+  startComeback: (date: string) => void;
+  endComeback: () => void;
   toggleTask: (id: string) => void;
   removeTask: (id: string) => void;
   addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => string;
@@ -198,18 +213,26 @@ const initial: State = {
   corrections: [],
   paused: [],
   dayReflections: [],
+  skipped: {},
+  bestStreak: 0,
+  adaptDismissed: [],
+  comebackStart: null,
   prefs: { sound: true, reduceCelebrations: false, tone: 'direct', quotes: true, quietStart: '22:30', quietEnd: '07:00', notify: { missions: true, group: true, level: true, challenge: true, friends: false, reading: true }, home: { missions: true, workout: true, progress: true, goals: true, community: true } },
 };
 
 // ---- Derived helpers (pure) ----------------------------------------------------------
 export const totalXp = (s: Pick<State, 'xp'>) => s.xp.reduce((a, e) => a + e.amount, 0);
+/** Rank with all its requirements: XP, achievements unlocked and best streak. */
+export const rankOf = (s: Pick<State, 'xp' | 'achievements' | 'bestStreak'>) => rankFromXp(totalXp(s), Object.keys(s.achievements).length, s.bestStreak);
 export const xpOn = (s: Pick<State, 'xp'>, date: string) => s.xp.filter((e) => e.date === date).reduce((a, e) => a + e.amount, 0);
 export const isScheduled = (h: Habit, date: string) => h.days.includes(weekday(date));
 export const isDone = (s: Pick<State, 'completions'>, habitId: string, date: string) => (s.completions[habitId] ?? []).includes(date);
 
-export function dayStats(s: Pick<State, 'habits' | 'completions' | 'recovered'> & { paused?: string[] }, date: string) {
+export const isSkipped = (s: { skipped?: Record<string, string[]> }, habitId: string, date: string) => (s.skipped?.[habitId] ?? []).includes(date);
+
+export function dayStats(s: Pick<State, 'habits' | 'completions' | 'recovered'> & { paused?: string[]; skipped?: Record<string, string[]> }, date: string) {
   if (s.paused?.includes(date)) return { planned: 0, done: 0, recovered: false, paused: true };
-  const planned = s.habits.filter((h) => isScheduled(h, date) && h.createdAt <= new Date(date + 'T23:59:59').getTime());
+  const planned = s.habits.filter((h) => isScheduled(h, date) && !isSkipped(s, h.id, date) && h.createdAt <= new Date(date + 'T23:59:59').getTime());
   const done = planned.filter((h) => isDone(s, h.id, date)).length;
   const recovered = s.recovered.includes(date);
   return { planned: planned.length, done: recovered ? planned.length : done, recovered };
@@ -279,8 +302,9 @@ export const useApp = create<State & Actions>()(
         const lb = levelFromXp(before).level;
         const la = levelFromXp(after).level;
         if (la > lb) queue.push({ type: 'level', level: la });
-        const rb = rankFromXp(before).rank;
-        const ra = rankFromXp(after).rank;
+        const achieved = Object.keys(s.achievements).length;
+        const rb = rankFromXp(before, achieved, s.bestStreak).rank;
+        const ra = rankFromXp(after, achieved, s.bestStreak).rank;
         if (ra.id !== rb.id) {
           queue.push({ type: 'rank', rank: ra.name });
           const unlocked = communityAccess(after).find((c) => c.min === ra.min);
@@ -340,18 +364,20 @@ export const useApp = create<State & Actions>()(
           const st = dayStats(after, date);
           if (st.planned > 0 && st.done === st.planned) { unlock('full-day'); set((x) => ({ celebrations: [...x.celebrations, { type: 'allDone' }] })); }
           const k = streak(after);
+          if (k > get().bestStreak) set({ bestStreak: k });
+          if (k >= 3) unlock('three-days');
           if (k >= 7) unlock('week-strong');
           if (k >= 30) unlock('month-strong');
         },
 
-        addTask: (t) => set((s) => ({ tasks: [...s.tasks, { id: uid(), title: t.title, priority: t.priority, time: t.time, goalId: t.goalId, date: t.date ?? dateKey(), done: false, createdAt: Date.now() }] })),
+        addTask: (t) => set((s) => ({ tasks: [...s.tasks, { id: uid(), title: t.title, priority: t.priority, time: t.time, goalId: t.goalId, category: t.category ?? (t.goalId ? undefined : 'personal'), note: t.note, date: t.date ?? dateKey(), done: false, createdAt: Date.now() }] })),
         toggleTask: (id) => {
           const s = get();
           const t = s.tasks.find((x) => x.id === id);
           if (!t) return;
           if (t.done || t.date < dateKey()) return; // locked once done; past tasks stay as they were
           const rewardedToday = s.tasks.filter((x) => x.done && x.date === dateKey() && (x.xpAwarded ?? 0) > 0).length;
-          const eligible = Date.now() - t.createdAt >= TASK_MIN_AGE_MS && rewardedToday < TASKS_WITH_XP_PER_DAY && t.date === dateKey();
+          const eligible = !!t.goalId && Date.now() - t.createdAt >= TASK_MIN_AGE_MS && rewardedToday < TASKS_WITH_XP_PER_DAY && t.date === dateKey();
           const granted = eligible ? award(XP.task[t.priority], t.title, 'task', `task:${id}`) : 0;
           set((st) => ({ tasks: st.tasks.map((x) => (x.id === id ? { ...x, done: true, doneAt: Date.now(), xpAwarded: granted } : x)) }));
         },
@@ -389,6 +415,8 @@ export const useApp = create<State & Actions>()(
           const exists = get().checkIns.some((x) => x.date === today);
           set((s) => ({ checkIns: [...s.checkIns.filter((x) => x.date !== today), { ...c, date: today }] }));
           if (!exists) award(XP.checkIn, 'Daily check-in', 'checkin', `checkin:${today}`);
+          const arc = get().arc;
+          if (arc && daysBetween(arc.startDate, today) + 1 >= 30) unlock('challenge-30');
         },
 
         addReflection: (r) => {
@@ -418,8 +446,11 @@ export const useApp = create<State & Actions>()(
           if (!plan) return;
           const now = Date.now() - 60_000;
           const keep = get().habits.filter((h) => !h.mission);
+          // Re-applying after editing answers keeps each mission's id, so its history, level,
+          // order and reminder settings survive.
+          const old = new Map(get().habits.filter((h) => h.mission).map((h) => [h.mission!, h]));
           const made: Habit[] = plan.sections.filter((x) => x.status === 'accepted').flatMap((sec) => sec.actions.map((a) => ({
-            id: uid(), title: a.title, detail: a.detail, minutes: a.minutes, mission: a.id, pillar: a.pillar, icon: a.icon, difficulty: a.difficulty, days: a.days, time: a.time, kind: 'build' as const, private: a.private, createdAt: now,
+            ...old.get(a.id), id: old.get(a.id)?.id ?? uid(), title: a.title, detail: a.detail, minutes: a.minutes, mission: a.id, pillar: a.pillar, icon: a.icon, difficulty: a.difficulty, days: a.days, time: a.time, kind: 'build' as const, private: a.private, createdAt: old.get(a.id)?.createdAt ?? now,
           })));
           const books = plan.sections.flatMap((x) => (x.status === 'accepted' ? x.books : [])).map((b, i) => ({ bookId: b.id, status: (i === 0 ? 'reading' : 'want') as ReadingItem['status'], pagesRead: 0, notes: [] as string[] }));
           const morning = made.filter((h) => h.time < '09:00').map((h) => h.id);
@@ -440,6 +471,8 @@ export const useApp = create<State & Actions>()(
             if (score > (prs[st.exercise] ?? 0)) { if (prs[st.exercise] !== undefined) newPrs.push(st.exercise); prs[st.exercise] = score; }
           }
           set((s) => ({ workouts: [log, ...s.workouts], prs }));
+          unlock('first-workout');
+          if (newPrs.length) unlock('pr');
           if (!markMission('workout')) award(XP.habit.hard, w.title, 'workout', `workout:${today}`, false, 'physical');
           if (newPrs.length) set((s) => ({ celebrations: [...s.celebrations, { type: 'pr', label: newPrs[0] }] }));
         },
@@ -452,7 +485,8 @@ export const useApp = create<State & Actions>()(
           const finished = after >= total && before?.status !== 'done';
           set((s) => ({ reading: s.reading.map((r) => (r.bookId === bookId ? { ...r, pagesRead: after, status: after >= total ? 'done' : 'reading' } : r)) }));
           if (pages > 0 && !markMission('read')) award(15, 'Reading session', 'reading', `read:${today}`, false, 'intellect');
-          if (finished) award(XP.milestone, 'Finished a book', 'milestone', `book:${bookId}`, true, 'intellect');
+          if (finished) { award(XP.milestone, 'Finished a book', 'milestone', `book:${bookId}`, true, 'intellect'); unlock('first-book'); }
+          if (get().reading.reduce((a, r) => a + r.pagesRead, 0) >= 100) unlock('pages-100');
         },
         addNote: (bookId, note) => set((s) => ({ reading: s.reading.map((r) => (r.bookId === bookId ? { ...r, notes: [note, ...r.notes] } : r)) })),
 
@@ -476,7 +510,28 @@ export const useApp = create<State & Actions>()(
         removePhoto: (id) => set((s) => ({ photos: s.photos.filter((p) => p.id !== id) })),
         addPost: (text, kind) => set((s) => ({ posts: [{ id: uid(), at: Date.now(), text, kind }, ...s.posts] })),
         toggleGroup: (id) => set((s) => ({ groupIds: s.groupIds.includes(id) ? s.groupIds.filter((x) => x !== id) : [...s.groupIds, id] })),
-        setSkill: (skill, step) => set((s) => ({ skills: { ...s.skills, [skill]: step } })),
+        setSkill: (skill, step) => {
+          const before = get().skills[skill] ?? 0;
+          set((s) => ({ skills: { ...s.skills, [skill]: step } }));
+          if (step > before) { award(XP.milestone, 'Skill step passed', 'milestone', `skill:${skill}:${step}`, true, 'physical'); unlock('skill-first'); }
+        },
+        editTask: (id, p) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === id && !t.done ? { ...t, ...p } : t)) })),
+        skipToday: (habitId) => {
+          const today = dateKey();
+          if (isDone(get(), habitId, today)) return;
+          set((s) => ({ skipped: { ...s.skipped, [habitId]: [...(s.skipped[habitId] ?? []), today] } }));
+        },
+        moveHabit: (habitId, dir, ids) => {
+          const i = ids.indexOf(habitId);
+          const j = i + dir;
+          if (i < 0 || j < 0 || j >= ids.length) return;
+          const order = [...ids];
+          [order[i], order[j]] = [order[j], order[i]];
+          set((s) => ({ habits: s.habits.map((h) => (order.includes(h.id) ? { ...h, order: order.indexOf(h.id) } : h)) }));
+        },
+        dismissAdapt: (key) => set((s) => ({ adaptDismissed: [...s.adaptDismissed, key] })),
+        startComeback: (date) => set({ comebackStart: date }),
+        endComeback: () => { set({ comebackStart: null }); unlock('comeback-3'); },
         setPrefs: (p) => set((s) => ({ prefs: { ...s.prefs, ...p } })),
 
         correctHabit: (id, reason) => {
@@ -498,7 +553,8 @@ export const useApp = create<State & Actions>()(
         rescheduleTask: (id, date) => {
           const t = get().tasks.find((x) => x.id === id);
           if (!t) return;
-          set((s) => ({ tasks: [...s.tasks, { ...t, id: uid(), date, done: false, doneAt: undefined, xpAwarded: undefined, createdAt: Date.now() }] }));
+          // The original stays in history as missed-and-moved; the copy is a fresh task.
+          set((s) => ({ tasks: [...s.tasks.map((x) => (x.id === id ? { ...x, movedTo: date } : x)), { ...t, id: uid(), date, done: false, doneAt: undefined, xpAwarded: undefined, movedTo: undefined, createdAt: Date.now() }] }));
         },
         updateHabit: (id, p) => set((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, ...p } : h)) })),
         pauseDays: (days) => set((s) => ({ paused: [...new Set([...s.paused, ...Array.from({ length: days }, (_, i) => addDays(dateKey(), i))])] })),

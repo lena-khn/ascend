@@ -9,8 +9,8 @@ import { CountUp, RankBadge } from '@/components/rpg';
 import { Button, Emblem, Orb, success, Txt } from '@/components/ui';
 import { ACHIEVEMENTS } from '@/data/content';
 import { exerciseById } from '@/data/training';
-import { communityAccess, rankFromXp } from '@/lib/xp';
-import { totalXp, useApp } from '@/store/app';
+import { communityAccess } from '@/lib/xp';
+import { rankOf, totalXp, useApp } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
@@ -80,7 +80,7 @@ export function CelebrationHost() {
   }
 
   // ---- Full-screen moments: level, rank, community, all missions done -------------------
-  const r = rankFromXp(total);
+  const r = rankOf(useApp.getState());
   const unlocked = current.type === 'rank' ? communityAccess(total).filter((c) => c.unlocked).at(-1) : null;
   const title = current.type === 'level' ? 'LEVEL UP' : current.type === 'rank' ? 'NEW RANK' : current.type === 'community' ? 'COMMUNITY UNLOCKED' : 'ALL MISSIONS DONE';
   const big = current.type === 'level' ? `Level ${current.level}` : current.type === 'rank' ? current.rank : current.type === 'community' ? current.name : 'Day complete';

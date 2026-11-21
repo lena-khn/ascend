@@ -2,58 +2,63 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { IconTile, Pill, success, tap, Txt } from '@/components/ui';
+import { IconTile, Pill, tap, Txt } from '@/components/ui';
+import { missionInfo } from '@/data/missions';
 import { XP } from '@/lib/xp';
 import type { Habit } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
 
 const DIFF = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD' } as const;
 
-/** Where a mission's main button goes: some missions are done inside their own screen. */
+/** Where a mission's activity lives, when it has its own screen. */
 export function missionTarget(h: Habit): string | null {
   if (h.mission === 'workout') return '/workout';
   if (h.mission === 'read') return '/reading';
-  if (h.mission === 'focus') return '/timer?mode=focus';
-  if (h.mission === 'study') return '/timer?mode=focus';
+  if (h.mission === 'focus' || h.mission === 'study') return '/timer?mode=focus';
   if (h.mission === 'breathe') return '/timer?mode=breathing';
   return null;
 }
 
 /**
- * A daily mission. Once completed it is locked and shows its completion time;
- * a genuine mistake goes through a transparent correction request (long press).
+ * A mission on Today's list: title, one-line why, time, difficulty, XP and START.
+ * Completed missions are locked and show their completion time.
  */
-export function MissionCard({ habit, done, at, onComplete, highlight }: { habit: Habit; done: boolean; at?: number; onComplete: () => void; highlight?: boolean }) {
-  const target = missionTarget(habit);
+export function MissionCard({ habit, done, at, highlight, onMove }: { habit: Habit; done: boolean; at?: number; highlight?: boolean; onMove?: (dir: -1 | 1) => void }) {
+  const info = missionInfo(habit.mission);
+  const title = habit.useShort && info ? info.short.title : habit.title;
+  const minutes = habit.useShort && info ? info.short.minutes : habit.minutes;
   const time = at ? new Date(at).toTimeString().slice(0, 5) : '';
+  const open = () => { tap(); router.push(`/mission/${habit.id}` as never); };
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${habit.title}${done ? ', completed' : ''}`}
-      onPress={() => { if (done) return; if (target) { tap(); router.push(target as never); } else { success(); onComplete(); } }}
-      onLongPress={() => (done ? router.push(`/correct?kind=habit&id=${habit.id}`) : router.push(`/habit/${habit.id}`))}
+      accessibilityLabel={`${title}${done ? ', completed' : ''}`}
+      onPress={open}
       style={[{ padding: 14, gap: 10, borderRadius: radius.lg, backgroundColor: done ? colors.bgBase : colors.bgSurface, borderWidth: 1, borderColor: highlight ? colors.accent : done ? colors.borderSubtle : colors.borderStrong }, highlight && !done && glow]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconTile icon={habit.icon} color={done ? colors.textTertiary : colors.accentLight} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt v="headingS" color={done ? colors.textTertiary : colors.textPrimary}>{habit.title}</Txt>
-          <Txt v="bodyS" color={colors.textTertiary} numberOfLines={1}>{habit.detail ?? habit.time}</Txt>
+          <Txt v="headingS" color={done ? colors.textTertiary : colors.textPrimary}>{title}</Txt>
+          <Txt v="bodyS" color={colors.textTertiary} numberOfLines={2}>{done ? `Completed ${time}` : info?.why ?? habit.detail ?? habit.time}</Txt>
         </View>
-        {done ? (
-          <View style={{ alignItems: 'flex-end', gap: 2 }}>
-            <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={16} color={colors.textOnAccent} strokeWidth={3} /></View>
-            <Txt v="caption" color={colors.textTertiary}>{time}</Txt>
+        {onMove ? (
+          <View style={{ gap: 4 }}>
+            <Pressable hitSlop={6} accessibilityLabel="Move up" onPress={() => onMove(-1)}><Icon name="chevD" size={18} color={colors.textSecondary} /></Pressable>
+            <Pressable hitSlop={6} accessibilityLabel="Move down" onPress={() => onMove(1)} style={{ transform: [{ rotate: '180deg' }] }}><Icon name="chevD" size={18} color={colors.textSecondary} /></Pressable>
           </View>
+        ) : done ? (
+          <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={16} color={colors.textOnAccent} strokeWidth={3} /></View>
         ) : (
           <View style={{ paddingHorizontal: 12, height: 34, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, justifyContent: 'center', backgroundColor: '#0B1430' }}>
-            <Txt v="hudS" color={colors.textPrimary}>{target ? 'START' : 'DONE'}</Txt>
+            <Txt v="hudS" color={colors.textPrimary}>START</Txt>
           </View>
         )}
       </View>
-      <View style={{ flexDirection: 'row', gap: 6 }}>
+      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+        {minutes ? <Pill label={`${minutes} MIN`} /> : null}
         <Pill label={DIFF[habit.difficulty]} />
-        {habit.minutes ? <Pill label={`${habit.minutes} MIN`} /> : null}
         <Pill label={`+${XP.habit[habit.difficulty]} XP`} color={done ? colors.textTertiary : colors.accentLight} />
+        {habit.useShort && <Pill label="SHORT" color={colors.accentLight} />}
         {habit.private && <Pill label="PRIVATE" />}
       </View>
     </Pressable>

@@ -15,7 +15,7 @@ export default function InsightNow() {
   const d = useDraft();
   const stats = statsOf({ xp: [], assessment: d });
   return (
-    <OnboardingStep step={8} title="" cta="Continue" onNext={() => router.push(nextStep('insight-now', d.goals) as never)}>
+    <OnboardingStep step={10} title="" cta="Continue" onNext={() => router.push(nextStep('insight-now', d.goals) as never)}>
       <Txt v="headingL" center>Where you are <Txt v="headingL" style={{ textShadowColor: colors.textPrimary, textShadowRadius: 10 }}>now</Txt></Txt>
       <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ height: 300, marginHorizontal: -20 }}>
         <Orb size={320} color={colors.accent} opacity={0.35} style={{ left: '50%', marginLeft: -160, top: -10 }} />

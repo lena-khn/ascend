@@ -6,7 +6,8 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { StepBar } from '@/components/onboarding';
 import { Ring } from '@/components/rpg';
 import { Card, Emblem, Orb, Screen, Txt } from '@/components/ui';
-import { generatePlan } from '@/lib/plan';
+import { addDays, dateKey } from '@/lib/dates';
+import { generatePlan, horizonGoals } from '@/lib/plan';
 import { useApp } from '@/store/app';
 import { useDraft } from '@/store/onboarding';
 import { colors } from '@/theme';
@@ -26,15 +27,23 @@ export default function Building() {
   }, []);
   useEffect(() => {
     if (i < STEPS.length) return;
-    const { set: _s, setIn: _si, toggle: _t, email: _e, ...assessment } = d;
+    const { set: _s, setIn: _si, toggle: _t, load: _l, email: _e, ...assessment } = d;
     setAssessment(assessment);
     setPlan(generatePlan(assessment));
+    const app = useApp.getState();
+    if (assessment.coach) app.setPrefs({ tone: assessment.coach });
+    if (assessment.schedule) app.setProfile({ wake: assessment.schedule.wake, sleep: assessment.schedule.sleep });
+    // 30/90/365-day answers become real goals (once — editing answers doesn't duplicate them).
+    for (const g of horizonGoals(assessment)) {
+      if (app.goals.some((x) => x.title.toLowerCase() === g.title.toLowerCase())) continue;
+      app.addGoal({ title: g.title, pillar: 'growth', term: g.term, deadline: addDays(dateKey(), g.days), why: assessment.futureSelf || undefined, milestones: [] });
+    }
     router.replace('/your-plan');
   }, [i, d, setAssessment, setPlan]);
 
   return (
     <Screen scroll={false} orbs={<Orb size={460} color={colors.accent} opacity={0.35} style={{ left: -40, top: 80 }} />}>
-      <StepBar step={9} />
+      <StepBar step={11} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
         <Ring progress={Math.min(1, i / STEPS.length)} size={160}>
           <Emblem size={64} />

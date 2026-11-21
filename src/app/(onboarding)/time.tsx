@@ -10,7 +10,7 @@ import { colors } from '@/theme';
 export default function Time() {
   const d = useDraft();
   return (
-    <OnboardingStep step={6} title="How much time can you really give?" subtitle="More time isn’t always better. A plan you keep beats a plan you abandon." cta="Continue" onNext={() => router.push(nextStep('time', d.goals) as never)}>
+    <OnboardingStep step={7} title="How much time can you really give?" subtitle="More time isn’t always better. A plan you keep beats a plan you abandon." cta="Continue" onNext={() => router.push(nextStep('time', d.goals) as never)}>
       <View style={{ gap: 10 }}>
         {COMMITMENTS.map((c) => <ChoiceBox key={c.id} label={c.label} sub={c.sub} selected={d.minutes === c.id} onPress={() => d.set({ minutes: c.id })} />)}
       </View>

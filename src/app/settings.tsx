@@ -7,6 +7,7 @@ import { FAITHS } from '@/data/content';
 import { backendConnected, supabase } from '@/lib/supabase';
 import { useSession } from '@/lib/sync';
 import { useApp } from '@/store/app';
+import { useDraft } from '@/store/onboarding';
 import { colors } from '@/theme';
 
 function Line({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void }) {
@@ -70,6 +71,7 @@ export default function Settings() {
       <Card style={{ gap: 6 }}>
         <Txt v="bodyS" color={colors.textSecondary}>{!backendConnected ? 'Saved on this device only. Accounts and sync turn on when the backend is connected.' : session ? `Signed in as ${session.user.email ?? 'you'} · backed up` : 'Not signed in. Your progress is saved on this device; log in to back it up.'}</Txt>
         {backendConnected && !session && <Button label="Log in" kind="secondary" onPress={() => router.push('/log-in')} />}
+        {s.assessment && <Button label="Update my answers" kind="secondary" onPress={() => { useDraft.getState().load(s.assessment!); router.push('/about'); }} />}
         <Button label="Subscription" kind="secondary" onPress={() => router.push('/subscription')} />
         {supabase && session && <Button label="Log out" kind="ghost" onPress={() => supabase?.auth.signOut()} />}
         {!confirmReset ? <Button label={session ? 'Delete my account' : 'Delete my data'} kind="ghost" onPress={() => setConfirmReset(true)} /> : (

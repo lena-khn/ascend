@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,9 +8,10 @@ import { Icon, type IconName } from '@/components/icon';
 import { MissionCard } from '@/components/mission';
 import { CountUp, ProgressBar, RankBadge } from '@/components/rpg';
 import { Card, Emblem, IconButton, IconTile, Orb, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
-import { LEADERS, SAMPLE_MESSAGES, WEEKLY_CHALLENGE } from '@/data/content';
+import { ACHIEVEMENTS, LEADERS, SAMPLE_MESSAGES, WEEKLY_CHALLENGE } from '@/data/content';
 import { quoteFor } from '@/data/reset';
-import { dateKey, greeting, lastDays, prettyDate } from '@/lib/dates';
+import { missedRun, NEXT_LEVEL, suggestions, todaysMissions } from '@/lib/adapt';
+import { dateKey, daysBetween, greeting, lastDays, prettyDate } from '@/lib/dates';
 import { DAILY_XP_CAP, levelFromXp, rankFromXp } from '@/lib/xp';
 import { consistency, dayStats, isDone, isScheduled, recoverableDay, streak, totalXp, useApp, xpOn } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
@@ -30,9 +31,22 @@ export default function Home() {
   const today = dateKey();
   const total = totalXp(s);
   const lv = levelFromXp(total);
-  const rk = rankFromXp(total);
-  const missions = useMemo(() => s.habits.filter((h) => isScheduled(h, today) && !s.paused.includes(today)).sort((a, b) => Number(isDone(s, a.id, today)) - Number(isDone(s, b.id, today)) || a.time.localeCompare(b.time)), [s, today]);
+  const rk = rankFromXp(total, Object.keys(s.achievements).length, s.bestStreak);
+  const plan = useMemo(() => (s.paused.includes(today) ? { main: [], more: [], comeback: null } : todaysMissions(s)), [s, today]);
+  const missions = plan.main;
   const next = missions.find((h) => !isDone(s, h.id, today));
+  const [showMore, setShowMore] = useState(false);
+  const [arranging, setArranging] = useState(false);
+  const tips = useMemo(() => suggestions(s), [s]);
+  const recentAch = ACHIEVEMENTS.filter((a) => s.achievements[a.id]).sort((a, b) => s.achievements[b.id] - s.achievements[a.id]).slice(0, 3);
+
+  // Comeback Mode switches on by itself after 3+ missed days, and off after three days back.
+  const run = useMemo(() => missedRun(s), [s]);
+  const { comebackStart, startComeback, endComeback } = s;
+  useEffect(() => {
+    if (!comebackStart && run >= 3) startComeback(today);
+    if (comebackStart && daysBetween(comebackStart, today) >= 3) endComeback();
+  }, [run, comebackStart, today, startComeback, endComeback]);
   const st = dayStats(s, today);
   const tasks = s.tasks.filter((t) => t.date === today);
   const focusMin = s.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0);
@@ -94,20 +108,61 @@ export default function Home() {
           </Card>
         )}
 
+        {/* ---- Comeback welcome (real history) ------------------------------------- */}
+        {plan.comeback && (
+          <Card accent={colors.accent}>
+            <Txt v="hudS" color={colors.accentLight}>WELCOME BACK · DAY {plan.comeback} OF 3</Txt>
+            <Txt v="headingM">Your progress is still here.</Txt>
+            <Txt v="bodyS" color={colors.textSecondary}>{total.toLocaleString('en-US')} XP, {Object.keys(s.achievements).length} achievements, best streak {s.bestStreak} days. Today is a smaller plan: just {plan.comeback} mission{plan.comeback > 1 ? 's' : ''}. We’ll build back up together.</Txt>
+          </Card>
+        )}
+
+        {/* ---- Coach suggestions (accept or dismiss — never automatic) -------------- */}
+        {tips.map((t) => {
+          const h = s.habits.find((x) => x.id === t.habitId);
+          return (
+            <Card key={t.key}>
+              <Row gap={8}><Icon name="sparkles" size={16} color={colors.accentLight} /><Txt v="headingS" style={{ flex: 1 }}>{t.title}</Txt></Row>
+              <Txt v="bodyS" color={colors.textSecondary}>{t.body}</Txt>
+              <Row gap={10}>
+                <Pressable onPress={() => { tap(); if (h) s.updateHabit(h.id, t.kind === 'level-up' ? { level: NEXT_LEVEL[h.level ?? 'beginner'], useShort: false, minutes: Math.round((h.minutes ?? 10) * 1.25) } : { useShort: true }); s.dismissAdapt(t.key); }}>
+                  <Txt v="hudS" color={colors.accentLight}>ACCEPT</Txt>
+                </Pressable>
+                <Pressable onPress={() => { tap(); s.dismissAdapt(t.key); }}><Txt v="hudS" color={colors.textTertiary}>NOT NOW</Txt></Pressable>
+              </Row>
+            </Card>
+          );
+        })}
+
         {/* ---- Missions ----------------------------------------------------------- */}
         {home.missions !== false && (
           <>
-            <SectionHeader title="Today’s missions" action={`${st.done}/${st.planned}`} onAction={() => router.push('/habits')} />
+            <SectionHeader title="Today’s missions" action={arranging ? 'Done' : `${st.done}/${st.planned} · Arrange`} onAction={() => setArranging(!arranging)} />
             {s.paused.includes(today) ? (
               <Card><Txt v="bodyM" color={colors.textSecondary}>Paused today. Rest and recovery are part of progress.</Txt></Card>
             ) : missions.length === 0 ? (
-              <Card onPress={() => router.push('/your-plan')}><Txt v="bodyM" color={colors.textSecondary}>No missions today. Rest day, or tap to review your plan.</Txt></Card>
+              <Card onPress={() => router.push(s.plan ? '/your-plan' : '/about')}><Txt v="bodyM" color={colors.textSecondary}>{s.plan ? 'No missions today. Rest day, or tap to review your plan.' : 'Get a plan made for you — tap to start.'}</Txt></Card>
             ) : (
               <View style={{ gap: 8 }}>
-                {missions.map((h) => <MissionCard key={h.id} habit={h} done={isDone(s, h.id, today)} at={s.completedAt[`${h.id}:${today}`]} onComplete={() => s.toggleHabit(h.id)} highlight={h === next} />)}
+                {missions.map((h) => <MissionCard key={h.id} habit={h} done={isDone(s, h.id, today)} at={s.completedAt[`${h.id}:${today}`]} highlight={h === next} onMove={arranging ? (dir) => s.moveHabit(h.id, dir, [...missions, ...plan.more].map((x) => x.id)) : undefined} />)}
+                {plan.more.length > 0 && (
+                  <>
+                    <Pressable onPress={() => setShowMore(!showMore)} style={{ paddingVertical: 8 }}>
+                      <Txt v="bodyMStrong" color={colors.accentLight} center>{showMore ? 'Hide extra missions' : `+ ${plan.more.length} more if you have time`}</Txt>
+                    </Pressable>
+                    {showMore && plan.more.map((h) => <MissionCard key={h.id} habit={h} done={false} onMove={arranging ? (dir) => s.moveHabit(h.id, dir, [...missions, ...plan.more].map((x) => x.id)) : undefined} />)}
+                  </>
+                )}
               </View>
             )}
           </>
+        )}
+
+        {recentAch.length > 0 && (
+          <Card onPress={() => router.push('/achievements')}>
+            <Row between><Txt v="hudS" color={colors.accentLight}>RECENT ACHIEVEMENTS</Txt><Icon name="chevR" size={16} color={colors.textTertiary} /></Row>
+            {recentAch.map((a) => <Row key={a.id} gap={10}><Icon name="star" size={16} color={colors.accentLight} /><Txt v="bodyM" style={{ flex: 1 }}>{a.name}</Txt><Txt v="bodyS" color={colors.textTertiary}>{a.detail}</Txt></Row>)}
+          </Card>
         )}
 
         {/* ---- Daily progress ----------------------------------------------------- */}

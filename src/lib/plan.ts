@@ -26,6 +26,12 @@ export type Assessment = {
   practices: string[];
   futureSelf: string;
   blockers: string[];
+  // Added in the personalised-direction update. Optional so older saved answers still load.
+  schedule?: { wake: string; sleep: string; busyFrom: string; busyTo: string; busyDays: 'weekdays' | 'none' };
+  current?: string[]; // habits the user already keeps
+  horizons?: { d30: string; d90: string; d365: string };
+  coach?: 'direct' | 'supportive' | 'calm';
+  limits?: string; // injuries or limitations, free text, stays on the device
 };
 
 export type PlanAction = { id: string; title: string; detail: string; minutes: number; difficulty: Difficulty; xp: number; days: number[]; time: string; icon: IconName; pillar: Pillar; stat: StatId | null; private?: boolean };
@@ -143,13 +149,53 @@ export function generatePlan(a: Assessment): Plan {
     sections.push({ id: 'spiritual', title: 'Spiritual growth', status: 'accepted', objective: a.faith && a.faith !== 'Not religious' ? `Strengthen your daily practice in ${a.faith}.` : 'Grow in gratitude, purpose and inner peace.', milestones: ['7 days of your chosen practice', 'A month of gratitude notes', 'One act of service each week'], weekly: practices.map((p) => p), actions: practices.map((p, i) => act({ id: `spirit-${i}`, title: p, detail: 'Private · never ranked', minutes: 10, difficulty: 'easy', days: p.includes('weekly') ? [5] : EVERY, time: i ? '21:15' : '06:45', icon: 'sparkles', pillar: 'spirit', stat: null, private: true })), measures: ['Days you showed up (private)'], difficulty: 'easy', minutesPerDay: practices.length * 10, review: 'Private weekly reflection', books: [], note: 'For questions of religious practice, ask a qualified scholar or leader in your tradition.' });
   }
 
+  // Fit every mission into the user's real day: after waking, before bed, outside work/school.
+  const sch = a.schedule;
+  if (sch) {
+    const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+    const toTime = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    const wake = toMin(sch.wake);
+    const bed = toMin(sch.sleep) <= wake ? toMin(sch.sleep) + 24 * 60 : toMin(sch.sleep);
+    const busy = sch.busyDays === 'weekdays' ? [toMin(sch.busyFrom), toMin(sch.busyTo)] : null;
+    for (const sec of sections) {
+      sec.actions = sec.actions.map((ac) => {
+        let t = toMin(ac.time);
+        if (t < wake) t = wake + 15;
+        if (busy && t >= busy[0] && t < busy[1] && ac.days.some((d) => d >= 1 && d <= 5)) t = busy[1] + 30;
+        if (t + ac.minutes > bed - 30) t = Math.max(wake + 15, bed - 30 - ac.minutes);
+        if (ac.id === 'shutdown') t = Math.max(wake, bed - 30);
+        return { ...ac, time: toTime(Math.round(t / 5) * 5) };
+      });
+    }
+  }
+
+  // Limitations: keep training, but say clearly to adapt it.
+  if (a.limits?.trim()) {
+    const phys = sections.find((x) => x.id === 'physical');
+    if (phys) phys.note = `You told us: “${a.limits.trim()}”. Pick the easier version of any exercise that hurts, and check with a doctor or physio before hard training.`;
+  }
+
   // Fit the plan to the time budget: if over, trim easiest-to-drop actions to fewer days first.
   const total = sections.reduce((s, x) => s + x.actions.reduce((t, ac) => t + ac.minutes * (ac.days.length / 7), 0), 0);
   const ratio = budget / Math.max(1, total);
   const profileLine = `${a.name || 'You'} · ${a.lifestyle || 'Your life'} · ${budget} min/day · ${a.goals.length} goals`;
-  const strengths = [ratio >= 1 ? 'Your plan fits in the time you have.' : `Your plan is about ${Math.round(total)} min a day — a bit more than you said. You can reject sections below.`];
+  const strengths = [
+    ...(a.current?.length ? [`You already ${a.current.slice(0, 3).join(', ').toLowerCase()} — your plan builds on that.`] : []),
+    ratio >= 1 ? 'Your plan fits in the time you have.' : `Your plan is about ${Math.round(total)} min a day — a bit more than you said. You can reject sections below.`,
+  ];
 
   return { createdAt: Date.now(), sections, profileLine, strengths };
 }
 
 export const goalName = (id: string) => GOALS.find((g) => g.id === id)?.name ?? id;
+
+/** Long-term goals from the 30/90/365-day answers. Deadlines count from today. */
+export function horizonGoals(a: Assessment): { title: string; days: number; term: 'short' | 'long' }[] {
+  const h = a.horizons;
+  if (!h) return [];
+  return [
+    { title: h.d30.trim(), days: 30, term: 'short' as const },
+    { title: h.d90.trim(), days: 90, term: 'short' as const },
+    { title: h.d365.trim(), days: 365, term: 'long' as const },
+  ].filter((g) => g.title.length > 0);
+}

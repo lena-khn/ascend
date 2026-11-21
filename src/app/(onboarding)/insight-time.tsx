@@ -20,7 +20,7 @@ export default function InsightTime() {
   const lifetime = Math.round((perYear * yearsLeft) / 1000) * 1000;
   const back = Math.round(perYear / 2);
   return (
-    <OnboardingStep step={7} title="" cta="Continue" onNext={() => router.push(nextStep('insight-time', d.goals) as never)}>
+    <OnboardingStep step={9} title="" cta="Continue" onNext={() => router.push(nextStep('insight-time', d.goals) as never)}>
       <View style={{ alignItems: 'center', gap: 6, marginTop: 8 }}>
         <Txt v="headingL" center>At {d.phoneHours} hours a day, your phone takes</Txt>
         <GlowNumber>{lifetime.toLocaleString('en-US')}</GlowNumber>

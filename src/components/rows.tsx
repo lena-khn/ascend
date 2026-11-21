@@ -6,7 +6,8 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSeque
 import { Icon } from '@/components/icon';
 import { IconTile, Pill, success, tap, Txt } from '@/components/ui';
 import { XP } from '@/lib/xp';
-import type { Habit, Task } from '@/store/app';
+import { dateKey } from '@/lib/dates';
+import type { Habit, Task, TaskCategory } from '@/store/app';
 import { colors, pillarColors, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
@@ -54,6 +55,16 @@ export function HabitRow({ habit, done, onToggle, missed, meta }: { habit: Habit
 
 const PRIORITY = { high: colors.danger, normal: colors.accentLight, low: colors.textTertiary } as const;
 
+export const TASK_CATEGORIES: { id: TaskCategory; label: string }[] = [
+  { id: 'personal', label: 'Personal' },
+  { id: 'work', label: 'Work' },
+  { id: 'school', label: 'School' },
+  { id: 'shopping', label: 'Shopping' },
+  { id: 'appointment', label: 'Appointment' },
+  { id: 'errand', label: 'Errand' },
+];
+const catLabel = (c?: TaskCategory) => TASK_CATEGORIES.find((x) => x.id === c)?.label;
+
 export function TaskRow({ task, onToggle, onLongPress }: { task: Task; onToggle: () => void; onLongPress?: () => void }) {
   return (
     <Pressable
@@ -61,12 +72,12 @@ export function TaskRow({ task, onToggle, onLongPress }: { task: Task; onToggle:
       accessibilityState={{ checked: task.done }}
       accessibilityLabel={task.title}
       onPress={() => { if (task.done) { tap(); return; } success(); onToggle(); }}
-      onLongPress={task.done ? () => router.push(`/correct?kind=task&id=${task.id}`) : onLongPress}
+      onLongPress={task.done ? () => router.push(`/correct?kind=task&id=${task.id}`) : onLongPress ?? (() => router.push(`/task/${task.id}` as never))}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: radius.lg, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle }}>
       <CheckCircle done={task.done} color={colors.accent} />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt v="bodyMStrong" color={task.done ? colors.textSecondary : colors.textPrimary} style={task.done && { textDecorationLine: 'line-through' }}>{task.title}</Txt>
-        <Txt v="bodyS" color={colors.textTertiary}>{[task.time, task.priority === 'high' ? 'Priority' : null, task.done && task.xpAwarded === 0 ? 'No XP (see why in XP history)' : null].filter(Boolean).join(' · ') || 'Anytime'}</Txt>
+        <Txt v="bodyS" color={colors.textTertiary}>{[!task.done && task.date < dateKey() ? (task.movedTo ? 'Moved' : 'Missed') : null, task.time, catLabel(task.category), task.priority === 'high' ? 'Priority' : null, task.goalId ? 'Goal' : null, task.done && task.doneAt ? `Done ${new Date(task.doneAt).toTimeString().slice(0, 5)}` : null, task.done && task.goalId && task.xpAwarded === 0 ? 'No XP (see why in XP history)' : null].filter(Boolean).join(' · ') || 'Anytime'}</Txt>
       </View>
       <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: PRIORITY[task.priority] }} />
     </Pressable>

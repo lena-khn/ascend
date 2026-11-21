@@ -4,7 +4,9 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Chip, Input, Row, tap, Txt } from '@/components/ui';
-import { useApp } from '@/store/app';
+import { TASK_CATEGORIES } from '@/components/rows';
+import { addDays, dateKey } from '@/lib/dates';
+import { useApp, type TaskCategory } from '@/store/app';
 import { colors, radius } from '@/theme';
 
 const KINDS: { id: string; label: string; icon: IconName; href?: string }[] = [
@@ -20,10 +22,12 @@ export default function QuickAdd() {
   const [title, setTitle] = useState('');
   const [priority, setPriority] = useState<'high' | 'normal' | 'low'>('normal');
   const [time, setTime] = useState<string | undefined>();
+  const [category, setCategory] = useState<TaskCategory>('personal');
+  const [tomorrow, setTomorrow] = useState(false);
 
   const save = () => {
     if (!title.trim()) return;
-    addTask({ title: title.trim(), priority, time });
+    addTask({ title: title.trim(), priority, time, category, date: tomorrow ? addDays(dateKey(), 1) : dateKey() });
     router.back();
   };
 
@@ -40,6 +44,10 @@ export default function QuickAdd() {
         ))}
       </Row>
       <Input label="Task" value={title} onChangeText={setTitle} placeholder={params.type === 'task' ? 'What needs doing today?' : 'e.g. Email the coach about Saturday'} />
+      <Txt v="bodyS" color={colors.textSecondary}>Category</Txt>
+      <Row gap={8} style={{ flexWrap: 'wrap' }}>{TASK_CATEGORIES.map((c) => <Chip key={c.id} label={c.label} selected={category === c.id} onPress={() => setCategory(c.id)} />)}</Row>
+      <Txt v="bodyS" color={colors.textSecondary}>Day</Txt>
+      <Row gap={8}><Chip label="Today" selected={!tomorrow} onPress={() => setTomorrow(false)} /><Chip label="Tomorrow" selected={tomorrow} onPress={() => setTomorrow(true)} /></Row>
       <Txt v="bodyS" color={colors.textSecondary}>Priority</Txt>
       <Row gap={8}>
         {(['high', 'normal', 'low'] as const).map((p) => <Chip key={p} label={p === 'high' ? 'Priority' : p === 'normal' ? 'Normal' : 'Low'} selected={priority === p} onPress={() => setPriority(p)} />)}
@@ -50,7 +58,7 @@ export default function QuickAdd() {
       </Row>
       <View style={{ gap: 8, marginTop: 8 }}>
         <Button label="Add task" onPress={save} disabled={!title.trim()} />
-        <Txt v="caption" color={colors.textTertiary} center>Tasks earn XP when done later in the day, up to 8 a day. Ticking off something you just added doesn’t count.</Txt>
+        <Txt v="caption" color={colors.textTertiary} center>Everyday tasks are just for getting things done — no XP needed. Tasks linked to a goal can earn XP (up to 8 a day, not right after adding).</Txt>
       </View>
     </ScrollView>
   );
