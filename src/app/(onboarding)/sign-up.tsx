@@ -26,7 +26,7 @@ export default function SignUp() {
   };
 
   return (
-    <Screen footer={<><Button label={busy ? 'Creating…' : 'Create account'} onPress={create} disabled={busy} /><Txt v="caption" color={colors.textTertiary} center>By continuing you agree to the Terms and Privacy Policy.</Txt></>}>
+    <Screen footer={<><Button label={busy ? 'Creating…' : 'Create account'} onPress={create} disabled={busy} /><Txt v="caption" color={colors.textTertiary} center>We’ll email you a link to confirm your account. By continuing you agree to the Terms and Privacy Policy.</Txt></>}>
       <TopBar />
       <View style={{ gap: 8 }}>
         <Txt v="displayM">Create your account</Txt>

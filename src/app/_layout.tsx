@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
 import { scheduleToday } from '@/lib/reminders';
+import { restoreIfEmpty, startSync, useSession } from '@/lib/sync';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -38,6 +39,16 @@ export default function RootLayout() {
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') scheduleToday(useApp.getState()); });
     return () => sub.remove();
   }, [hydrated, habits, completions, paused, prefs]);
+
+  // Cloud sync while signed in (no-op until a Supabase project is connected).
+  const session = useSession();
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!hydrated || !userId) return;
+    let stop = () => {};
+    restoreIfEmpty(userId).finally(() => { stop = startSync(userId); });
+    return () => stop();
+  }, [hydrated, userId]);
 
   const ready = (fontsLoaded || !!fontError) && hydrated;
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);

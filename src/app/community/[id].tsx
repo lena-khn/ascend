@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -8,6 +8,7 @@ import { Avatar, ProgressBar, RankBadge } from '@/components/rpg';
 import { Card, Chip, Empty, IconButton, Orb, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { CHANNELS, SAMPLE_MESSAGES } from '@/data/content';
 import { backendConnected } from '@/lib/supabase';
+import { fetchMessages, reportMessage, sendMessage, subscribeMessages, useSession, type ChatMessage } from '@/lib/sync';
 import { communityAccess } from '@/lib/xp';
 import { totalXp, useApp } from '@/store/app';
 import { colors, gutter, radius, tint, type } from '@/theme';
@@ -22,6 +23,14 @@ export default function CommunityScreen() {
   const [draft, setDraft] = useState('');
   const [mine, setMine] = useState<{ text: string }[]>([]);
   const [blocked, setBlocked] = useState<string[]>([]);
+  const session = useSession();
+  const [live, setLive] = useState<ChatMessage[] | null>(null);
+  const unlocked = !!c?.unlocked;
+  useEffect(() => {
+    if (!session || !unlocked || !id) return;
+    fetchMessages(id, channel).then(setLive);
+    return subscribeMessages(id, (m) => { if (m.channel === channel) setLive((l) => (l && !l.some((x) => x.id === m.id) ? [...l, m] : l)); });
+  }, [session, unlocked, id, channel]);
   if (!c) return <Screen><TopBar /><Empty icon="users" title="Community not found" body="Try the list of communities." /></Screen>;
 
   if (!c.unlocked) {
@@ -63,8 +72,27 @@ export default function CommunityScreen() {
         <Txt v="bodyS" color={colors.textTertiary}>{ch.detail} · be kind, no humiliation, no body-shaming</Txt>
       </View>
       <ScrollView contentContainerStyle={{ padding: gutter, gap: 12 }}>
-        {!backendConnected && <Card><Txt v="bodyS" color={colors.textSecondary}>Preview: sample messages. Live chat turns on when your account syncs.</Txt></Card>}
-        {msgs.map((m) => (
+        {live !== null && session ? (
+          <>
+            {live.length === 0 && <Card><Txt v="bodyS" color={colors.textSecondary}>No messages in #{ch.name} yet. Say hello.</Txt></Card>}
+            {live.filter((m) => !blocked.includes(m.user_id)).map((m) => {
+              const me = m.user_id === session.user.id;
+              return (
+                <View key={m.id} style={{ alignSelf: me ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 4 }}>
+                  {!me && (
+                    <Row gap={8}><Txt v="caption" color={colors.textTertiary}>Member · {new Date(m.created_at).toTimeString().slice(0, 5)}</Txt>
+                      <Pressable hitSlop={8} accessibilityLabel="Report and hide" onPress={() => { reportMessage(m.id, session.user.id, 'Reported from chat'); setBlocked([...blocked, m.user_id]); }}><Icon name="more" size={16} color={colors.textTertiary} /></Pressable>
+                    </Row>
+                  )}
+                  <View style={{ backgroundColor: me ? colors.accent : colors.bgSurface, borderRadius: radius.lg, padding: 12 }}><Txt v="bodyM" color={me ? colors.textOnAccent : colors.textPrimary}>{m.body}</Txt></View>
+                </View>
+              );
+            })}
+          </>
+        ) : (
+          <Card><Txt v="bodyS" color={colors.textSecondary}>{backendConnected ? 'Preview: sample messages. Sign in to join the live chat.' : 'Preview: sample messages. Live chat turns on when your account syncs.'}</Txt></Card>
+        )}
+        {(live === null || !session) && msgs.map((m) => (
           <View key={m.from} style={{ flexDirection: 'row', gap: 10 }}>
             <Avatar name={m.from} size={36} />
             <View style={{ flex: 1, gap: 4 }}>
@@ -85,7 +113,13 @@ export default function CommunityScreen() {
       </ScrollView>
       <View style={{ flexDirection: 'row', gap: 8, padding: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderTopColor: colors.borderSubtle, backgroundColor: colors.bgSurface }}>
         <TextInput value={draft} onChangeText={setDraft} placeholder={`Message #${ch.name}`} placeholderTextColor={colors.textTertiary} style={[type.bodyM, { flex: 1, color: colors.textPrimary, backgroundColor: colors.bgElevated, borderRadius: radius.pill, paddingHorizontal: 16, minHeight: 44 }]} />
-        <IconButton icon="send" label="Send" size={44} onPress={() => { if (draft.trim()) { setMine([...mine, { text: draft.trim() }]); setDraft(''); } }} />
+        <IconButton icon="send" label="Send" size={44} onPress={() => {
+          const text = draft.trim();
+          if (!text) return;
+          setDraft('');
+          if (session && live !== null && id) sendMessage(id, channel, text, session.user.id);
+          else setMine([...mine, { text }]);
+        }} />
       </View>
     </KeyboardAvoidingView>
   );

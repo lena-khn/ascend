@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import { Button, Card, Chip, Row, Screen, SectionHeader, Toggle, TopBar, Txt } from '@/components/ui';
 import { FAITHS } from '@/data/content';
 import { backendConnected, supabase } from '@/lib/supabase';
+import { useSession } from '@/lib/sync';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -19,6 +20,7 @@ function Line({ label, sub, value, onChange }: { label: string; sub?: string; va
 
 export default function Settings() {
   const s = useApp();
+  const session = useSession();
   const [morning, setMorning] = useState(true);
   const [evening, setEvening] = useState(true);
   const [quiet, setQuiet] = useState(true);
@@ -66,13 +68,18 @@ export default function Settings() {
       </Card>
       <SectionHeader title="Account" />
       <Card style={{ gap: 6 }}>
-        <Txt v="bodyS" color={colors.textSecondary}>{backendConnected ? 'Signed in · synced' : 'Saved on this device only. Accounts and sync turn on when the backend is connected.'}</Txt>
+        <Txt v="bodyS" color={colors.textSecondary}>{!backendConnected ? 'Saved on this device only. Accounts and sync turn on when the backend is connected.' : session ? `Signed in as ${session.user.email ?? 'you'} · backed up` : 'Not signed in. Your progress is saved on this device; log in to back it up.'}</Txt>
+        {backendConnected && !session && <Button label="Log in" kind="secondary" onPress={() => router.push('/log-in')} />}
         <Button label="Subscription" kind="secondary" onPress={() => router.push('/subscription')} />
-        {supabase && <Button label="Log out" kind="ghost" onPress={() => supabase?.auth.signOut()} />}
-        {!confirmReset ? <Button label="Delete my data" kind="ghost" onPress={() => setConfirmReset(true)} /> : (
+        {supabase && session && <Button label="Log out" kind="ghost" onPress={() => supabase?.auth.signOut()} />}
+        {!confirmReset ? <Button label={session ? 'Delete my account' : 'Delete my data'} kind="ghost" onPress={() => setConfirmReset(true)} /> : (
           <Card accent={colors.danger}>
-            <Txt v="bodyS">This permanently deletes your habits, goals, XP and journal from this device. It can’t be undone.</Txt>
-            <Button label="Delete everything" kind="secondary" onPress={() => { s.resetAll(); router.replace('/welcome'); }} />
+            <Txt v="bodyS">{session ? 'This permanently deletes your account, your cloud backup, XP history and chat messages, and everything on this device. It can’t be undone.' : 'This permanently deletes your habits, goals, XP and journal from this device. It can’t be undone.'}</Txt>
+            <Button label="Delete everything" kind="secondary" onPress={async () => {
+              if (supabase && session) { await supabase.rpc('delete_my_account'); await supabase.auth.signOut(); }
+              s.resetAll();
+              router.replace('/welcome');
+            }} />
             <Button label="Keep my data" kind="ghost" onPress={() => setConfirmReset(false)} />
           </Card>
         )}

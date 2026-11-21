@@ -7,13 +7,25 @@
     "icon": "./assets/images/icon.png",
     "scheme": "ascend",
     "userInterfaceStyle": "dark",
-    "ios": {},
+    "ios": {
+      "bundleIdentifier": "com.r6studio.ascend",
+      "supportsTablet": false
+    },
     "android": {
+      "package": "com.r6studio.ascend",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#050505",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png"
       },
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "web": {
@@ -30,12 +42,18 @@
           "imageWidth": 120
         }
       ],
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "color": "#1E56F0"
+        }
+      ],
       [
         "expo-image-picker",
         {
           "photosPermission": "ASCEND uses your photos only if you add a private progress photo. They stay on your device.",
-          "cameraPermission": false
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

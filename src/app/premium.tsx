@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Button, Card, Emblem, Orb, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
+import { TEST_PURCHASES } from '@/lib/flags';
 import { useApp } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
 
@@ -46,7 +47,7 @@ export default function Premium() {
           <Txt v="hudS" color={colors.accentLight}>PAYMENT CONFIRMED</Txt>
           <Txt v="displayM" center>Welcome to Premium</Txt>
           <Txt v="bodyM" color={colors.textSecondary} center>{plan === 'annual' ? `$${PRICES.annual} billed yearly` : `$${PRICES.monthly} billed monthly`}. Renews {prettyDate(addDays(dateKey(), plan === 'annual' ? 365 : 30))}. Cancel any time in Profile → Subscription; you keep Premium until then.</Txt>
-          <Txt v="caption" color={colors.textTertiary} center>Test mode: store billing is connected in the release build.</Txt>
+          <Txt v="caption" color={colors.textTertiary} center>Development build: test purchase, no money charged.</Txt>
         </View>
       </Screen>
     );
@@ -55,7 +56,9 @@ export default function Premium() {
   return (
     <Screen
       orbs={<Orb size={480} color={colors.accent} opacity={0.35} style={{ left: -80, top: -160 }} />}
-      footer={<><Button label={`Continue · ${plan === 'annual' ? `$${PRICES.annual}/year` : `$${PRICES.monthly}/month`}`} onPress={() => { s.setPremium(plan); setConfirmed(true); }} /><Button label="Not now" kind="ghost" onPress={() => router.back()} /></>}>
+      footer={TEST_PURCHASES
+        ? <><Button label={`Continue · ${plan === 'annual' ? `$${PRICES.annual}/year` : `$${PRICES.monthly}/month`}`} onPress={() => { s.setPremium(plan); setConfirmed(true); }} /><Button label="Not now" kind="ghost" onPress={() => router.back()} /></>
+        : <><Button label="Premium is coming soon" disabled /><Button label="Back" kind="ghost" onPress={() => router.back()} /></>}>
       <TopBar title="" />
       {f ? (
         <View style={{ gap: 8 }}>

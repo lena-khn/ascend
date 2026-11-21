@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { LeaderRow } from '@/components/rpg';
@@ -6,6 +6,7 @@ import { Card, Chip, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { FRIENDS, LEADERS } from '@/data/content';
 import { levelFromXp } from '@/lib/xp';
 import { lastDays } from '@/lib/dates';
+import { fetchWeeklyBoard, useSession } from '@/lib/sync';
 import { streak, useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -17,9 +18,15 @@ export default function Leaderboard() {
   const myXp = s.xp.filter((e) => days.includes(e.date)).reduce((a, e) => a + e.amount, 0);
   const pool = scope === 'friends' ? FRIENDS : scope === 'country' ? LEADERS.filter((l) => l.country === 'PK') : LEADERS;
   const scale = period === 'week' ? 0.25 : 1;
-  const rows = [...pool.map((p) => ({ name: p.name, xp: Math.round(p.xp * scale), meta: `LV ${p.level} · ${p.streak}-day streak`, you: false })),
+  const session = useSession();
+  const [live, setLive] = useState<{ id: string; name: string; xp: number }[] | null>(null);
+  useEffect(() => { if (session) fetchWeeklyBoard().then(setLive); }, [session]);
+  const sample = [...pool.map((p) => ({ name: p.name, xp: Math.round(p.xp * scale), meta: `LV ${p.level} · ${p.streak}-day streak`, you: false })),
     { name: s.profile.name || 'You', xp: myXp, meta: `LV ${levelFromXp(s.xp.reduce((a, e) => a + e.amount, 0)).level} · ${streak(s)}-day streak`, you: true }]
     .sort((a, b) => b.xp - a.xp);
+  // Real weekly board (server-checked XP) when signed in; the sample board otherwise.
+  const useLive = live !== null && live.length > 0 && scope === 'global' && period === 'week';
+  const rows = useLive ? live!.map((r) => ({ name: r.name || 'Member', xp: r.xp, meta: 'This week', you: r.id === session?.user.id })) : sample;
 
   return (
     <Screen>
@@ -40,7 +47,7 @@ export default function Leaderboard() {
       <View style={{ gap: 8 }}>
         {rows.map((r, i) => <LeaderRow key={r.name + i} rank={i + 1} name={r.name} meta={r.meta} xp={r.xp} you={r.you} />)}
       </View>
-      <Txt v="caption" color={colors.textTertiary} center>Sample players shown until your account syncs. Hide yourself any time in Settings → Privacy.</Txt>
+      <Txt v="caption" color={colors.textTertiary} center>{useLive ? 'Live board. ' : 'Sample players shown until you sign in. '}Hide yourself any time in Settings → Privacy.</Txt>
     </Screen>
   );
 }
