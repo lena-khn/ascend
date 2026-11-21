@@ -6,7 +6,7 @@ import { IconTile, Pill, tap, Txt } from '@/components/ui';
 import { missionInfo } from '@/data/missions';
 import { XP } from '@/lib/xp';
 import type { Habit } from '@/store/app';
-import { colors, glow, radius } from '@/theme';
+import { colors, fonts, glow, radius } from '@/theme';
 
 const DIFF = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD' } as const;
 
@@ -34,7 +34,7 @@ export function MissionCard({ habit, done, at, highlight, onMove }: { habit: Hab
       accessibilityRole="button"
       accessibilityLabel={`${title}${done ? ', completed' : ''}`}
       onPress={open}
-      style={[{ padding: 14, gap: 10, borderRadius: radius.lg, backgroundColor: done ? colors.bgBase : colors.bgSurface, borderWidth: 1, borderColor: highlight ? colors.accent : done ? colors.borderSubtle : colors.borderStrong }, highlight && !done && glow]}>
+      style={[{ padding: 14, gap: 10, borderRadius: radius.xl, backgroundColor: done ? colors.bgBase : colors.bgSurface, borderWidth: 1, borderColor: highlight ? colors.accent : done ? colors.borderSubtle : 'transparent' }, highlight && !done && glow]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <IconTile icon={habit.icon} color={done ? colors.textTertiary : colors.accentLight} />
         <View style={{ flex: 1, gap: 2 }}>
@@ -49,8 +49,8 @@ export function MissionCard({ habit, done, at, highlight, onMove }: { habit: Hab
         ) : done ? (
           <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={16} color={colors.textOnAccent} strokeWidth={3} /></View>
         ) : (
-          <View style={{ paddingHorizontal: 12, height: 34, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, justifyContent: 'center', backgroundColor: '#0B1430' }}>
-            <Txt v="hudS" color={colors.textPrimary}>START</Txt>
+          <View style={{ paddingHorizontal: 14, height: 32, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: colors.accent }}>
+            <Txt v="bodyS" color={colors.textOnAccent} style={{ fontFamily: fonts.bold }}>START</Txt>
           </View>
         )}
       </View>

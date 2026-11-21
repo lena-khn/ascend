@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/icon';
-import { colors, glow, gutter, radius, tint, type, type TypeVariant } from '@/theme';
+import { colors, fonts, glow, gutter, radius, tint, type, type TypeVariant } from '@/theme';
 
 export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync(); };
 export const success = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); };
@@ -32,12 +32,12 @@ export function Txt({ v = 'bodyM', color = colors.textPrimary, center, style, ..
 // ---- Buttons -------------------------------------------------------------------------
 type ButtonProps = { label: string; onPress?: () => void; kind?: 'primary' | 'secondary' | 'ghost'; icon?: IconName; disabled?: boolean; style?: StyleProp<ViewStyle> };
 /**
- * Primary: dark panel, thin light border, uppercase mono label and a soft blue glow.
- * Secondary: same panel without the glow. Ghost: text only.
+ * Primary: solid dark-blue pill, bold uppercase label, soft glow.
+ * Secondary: grey pill. Ghost: text only.
  */
 export function Button({ label, onPress, kind = 'primary', icon, disabled, style }: ButtonProps) {
   const primary = kind === 'primary';
-  const fg = disabled ? colors.textTertiary : kind === 'ghost' ? colors.textSecondary : colors.textPrimary;
+  const fg = disabled ? colors.textTertiary : kind === 'ghost' ? colors.textSecondary : primary ? colors.textOnAccent : colors.textPrimary;
   return (
     <Pressable
       accessibilityRole="button"
@@ -46,13 +46,13 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, style
       onPress={() => { tap(); onPress?.(); }}
       style={({ pressed }) => [
         s.button,
-        kind !== 'ghost' && { backgroundColor: primary && !disabled ? '#141418' : colors.bgSurface, borderWidth: 1, borderColor: primary && !disabled ? colors.accent : colors.borderStrong },
+        kind !== 'ghost' && { backgroundColor: primary && !disabled ? colors.accent : colors.bgElevated },
         primary && !disabled && glow,
         { opacity: pressed ? 0.85 : 1, transform: [{ scale: pressed ? 0.98 : 1 }] },
         style,
       ]}>
       {icon && <Icon name={icon} size={16} color={fg} />}
-      <Txt v="hudS" color={fg} style={{ fontSize: 13, letterSpacing: 1.4 }}>{label.toUpperCase()}</Txt>
+      <Txt v="bodyMStrong" color={fg} style={{ fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8 }}>{label.toUpperCase()}</Txt>
     </Pressable>
   );
 }
@@ -148,7 +148,7 @@ export function TopBar({ title, right }: { title?: string; right?: ReactNode }) 
 export function Screen({ children, scroll = true, tabs, footer, orbs }: { children: ReactNode; scroll?: boolean; tabs?: boolean; footer?: ReactNode; orbs?: ReactNode }) {
   const insets = useSafeAreaInsets();
   const [footerH, setFooterH] = useState(footer ? 84 : 0);
-  const bottom = (tabs ? 96 : 24) + (footer ? footerH : 0);
+  const bottom = (tabs ? 112 : 24) + (footer ? footerH : 0);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgBase }}>
       {orbs}
@@ -228,11 +228,11 @@ export function Empty({ icon, title, body, action, onAction }: { icon: IconName;
 }
 
 const s = StyleSheet.create({
-  button: { height: 56, borderRadius: radius.lg, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  button: { height: 54, borderRadius: radius.pill, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   chip: { height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center' },
   toggle: { width: 48, height: 28, borderRadius: radius.pill, padding: 3, justifyContent: 'center' },
   knob: { width: 22, height: 22, borderRadius: 11 },
   input: { minHeight: 52, borderRadius: 14, paddingHorizontal: 16, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle },
-  card: { backgroundColor: colors.bgSurface, borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderSubtle, padding: 16, gap: 12 },
+  card: { backgroundColor: colors.bgSurface, borderRadius: radius.xxl, borderWidth: 1, borderColor: 'transparent', padding: 16, gap: 12 },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12, gap: 10, backgroundColor: colors.bgBase },
 });

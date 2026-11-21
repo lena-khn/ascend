@@ -3,10 +3,10 @@
 
 export const colors = {
   bgBase: '#050505',
-  bgSurface: '#0E0E10',
-  bgElevated: '#161618',
-  bgRaised: '#222225',
-  borderSubtle: '#202023',
+  bgSurface: '#141416', // cards: flat grey panels on black, no outline
+  bgElevated: '#1D1D20',
+  bgRaised: '#2A2A2E',
+  borderSubtle: '#1C1C1F',
   borderStrong: '#36363B',
   textPrimary: '#F2F2F2',
   textSecondary: '#A3A3A3',
@@ -21,6 +21,9 @@ export const colors = {
   epic: '#A9BCEB',
   legendary: '#E6ECF7',
   overlay: 'rgba(5, 5, 5, 0.72)',
+  heroTop: '#0B1A4A', // hero card gradient, dark blue into black
+  heroMid: '#0A0F22',
+  glass: 'rgba(255, 255, 255, 0.12)',
 } as const;
 
 // Life areas share one blue-grey family so screens stay calm and clean.
@@ -74,6 +77,8 @@ export const type = {
   bodyMStrong: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20 },
   bodyS: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
   caption: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
+  poster: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30, letterSpacing: -0.6 }, // big uppercase titles
+  timer: { fontFamily: fonts.display, fontSize: 64, lineHeight: 68, letterSpacing: -2 },
   hudXL: { fontFamily: fonts.hud, fontSize: 44, lineHeight: 48 },
   hudL: { fontFamily: fonts.hud, fontSize: 28, lineHeight: 32 },
   hudM: { fontFamily: fonts.hud, fontSize: 17, lineHeight: 22 },

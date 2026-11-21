@@ -1,20 +1,19 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { MissionCard } from '@/components/mission';
-import { CountUp, ProgressBar, RankBadge } from '@/components/rpg';
-import { Card, Emblem, IconButton, IconTile, Orb, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
+import { Avatar, CountUp, ProgressBar, Ring } from '@/components/rpg';
+import { Card, Emblem, IconButton, IconTile, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
 import { ACHIEVEMENTS, LEADERS, SAMPLE_MESSAGES, WEEKLY_CHALLENGE } from '@/data/content';
 import { quoteFor } from '@/data/reset';
 import { missedRun, NEXT_LEVEL, suggestions, todaysMissions } from '@/lib/adapt';
-import { dateKey, daysBetween, greeting, lastDays, prettyDate } from '@/lib/dates';
-import { DAILY_XP_CAP, levelFromXp, rankFromXp } from '@/lib/xp';
+import { addDays, dateKey, dayShort, daysBetween, greeting, lastDays, prettyDate } from '@/lib/dates';
+import { DAILY_XP_CAP, levelFromXp, rankFromXp, XP } from '@/lib/xp';
 import { consistency, dayStats, isDone, isScheduled, recoverableDay, streak, totalXp, useApp, xpOn } from '@/store/app';
-import { colors, glow, radius } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 const QUICK: { icon: IconName; label: string; href: string }[] = [
   { icon: 'dumbbell', label: 'Workout', href: '/workout' },
@@ -25,9 +24,15 @@ const QUICK: { icon: IconName; label: string; href: string }[] = [
   { icon: 'message', label: 'Check in', href: '/check-in' },
 ];
 
+const PILLS = (rank: string): { label: string; icon: IconName; href: string; on?: boolean }[] => [
+  { label: rank, icon: 'trophy', href: '/rank', on: true },
+  { label: 'Planner', icon: 'calendar', href: '/planner' },
+  { label: 'Rewards', icon: 'star', href: '/achievements' },
+  { label: 'Coach', icon: 'sparkles', href: '/coach' },
+];
+
 export default function Home() {
   const s = useApp();
-  const insets = useSafeAreaInsets();
   const today = dateKey();
   const total = totalXp(s);
   const lv = levelFromXp(total);
@@ -57,48 +62,113 @@ export default function Home() {
   const position = LEADERS.filter((l) => Math.round(l.xp * 0.25) > myWeek).length + 1;
   const evening = new Date().getHours() >= 18;
   const home = s.prefs.home;
+  const monday = addDays(today, -((new Date().getDay() + 6) % 7));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 
   return (
     <View style={{ flex: 1 }}>
       <Screen tabs>
-        {/* ---- Hero header -------------------------------------------------------- */}
-        <View style={{ marginHorizontal: -20, marginTop: -insets.top - 8, height: 330 + insets.top }}>
-          <Orb size={520} color={colors.accent} opacity={0.35} style={{ right: -200, top: -120 }} />
-          <View style={{ position: 'absolute', right: 20, top: insets.top + 70, opacity: 0.18 }}><Emblem size={150} /></View>
-          <LinearGradient colors={['rgba(5,5,5,0.2)', 'rgba(5,5,5,0.6)', colors.bgBase]} locations={[0, 0.55, 1]} style={{ position: 'absolute', inset: 0 }} />
-          <View style={{ flex: 1, paddingTop: insets.top + 8, paddingHorizontal: 20, justifyContent: 'space-between', paddingBottom: 8 }}>
-            <Row between>
-              <View style={{ gap: 2 }}>
-                <Txt v="bodyS" color={colors.textSecondary}>{prettyDate(today)}</Txt>
-                <Txt v="headingL">{greeting()}, {s.profile.name || 'friend'}</Txt>
-              </View>
-              <Row gap={8}>
-                <IconButton icon="bell" label="Notifications" onPress={() => router.push('/notifications')} />
-                <IconButton icon="sparkles" label="Coach" onPress={() => router.push('/coach')} />
-              </Row>
-            </Row>
-            <Pressable onPress={() => router.push('/character')} style={{ gap: 8 }} accessibilityLabel="Your level and stats">
-              <Row gap={8}><RankBadge name={rk.rank.name} /><Txt v="hudS" color={colors.textSecondary}>LEVEL {lv.level}</Txt></Row>
-              <Row gap={8} style={{ alignItems: 'flex-end' }}>
-                <View style={[{ borderRadius: 8 }]}><CountUp value={total} v="hudXL" color={colors.textPrimary} /></View>
-                <Txt v="hudM" color={colors.accentLight} style={{ marginBottom: 8 }}>XP</Txt>
-              </Row>
-              <ProgressBar progress={lv.progress} height={10} />
-              <Row between>
-                <Txt v="hudS" color={colors.textSecondary}>{lv.toNext.toLocaleString('en-US')} XP TO LEVEL {lv.level + 1}</Txt>
-                <Txt v="hudS" color={colors.accentLight}>+{xpOn(s, today)} TODAY</Txt>
-              </Row>
+        {/* ---- Header ------------------------------------------------------------ */}
+        <Row between>
+          <Row gap={10}>
+            <Emblem size={30} />
+            <View>
+              <Txt v="headingL">Your plan</Txt>
+              <Txt v="bodyS" color={colors.textTertiary}>{greeting()}, {s.profile.name || 'friend'} · {prettyDate(today)}</Txt>
+            </View>
+          </Row>
+          <Row gap={8}>
+            <IconButton icon="bell" label="Notifications" onPress={() => router.push('/notifications')} />
+            <Pressable accessibilityLabel="Profile" onPress={() => router.push('/profile')}><Avatar name={s.profile.name || 'You'} size={40} /></Pressable>
+          </Row>
+        </Row>
+
+        {/* ---- Shortcut pills ------------------------------------------------------ */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+          {PILLS(`${rk.rank.name} · Lv ${lv.level}`).map((p) => (
+            <Pressable key={p.href} onPress={() => { tap(); router.push(p.href as never); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 36, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: p.on ? colors.accent : colors.borderStrong, backgroundColor: p.on ? colors.accentSoft : colors.bgSurface }}>
+              <Icon name={p.icon} size={14} color={p.on ? colors.accentLight : colors.textSecondary} />
+              <Txt v="bodyS" color={p.on ? colors.textPrimary : colors.textSecondary}>{p.label}</Txt>
             </Pressable>
+          ))}
+        </ScrollView>
+
+        {/* ---- XP card ------------------------------------------------------------- */}
+        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }} onPress={() => router.push('/xp')}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Row gap={6} style={{ alignItems: 'flex-end' }}><CountUp value={total} v="hudL" color={colors.textPrimary} /><Txt v="hudS" color={colors.accentLight} style={{ marginBottom: 6 }}>XP</Txt></Row>
+            <ProgressBar progress={lv.progress} height={6} />
+            <Txt v="bodyS" color={colors.textSecondary}>{lv.toNext.toLocaleString('en-US')} XP to level {lv.level + 1} · <Txt v="bodyS" color={colors.accentLight}>+{xpOn(s, today)} today</Txt></Txt>
           </View>
-        </View>
+          <View style={{ height: 34, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}><Txt v="bodyS" color={colors.textOnAccent} style={{ fontFamily: fonts.bold }}>LEVEL {lv.level}</Txt></View>
+        </Card>
+
+        {/* ---- Week strip ----------------------------------------------------------- */}
+        <Row gap={4} style={{ justifyContent: 'space-between' }}>
+          {week.map((d) => {
+            const ds = dayStats(s, d);
+            const isToday = d === today;
+            const past = d < today;
+            const hit = ds.done > 0 || ds.recovered;
+            return (
+              <View key={d} style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: radius.lg, backgroundColor: isToday ? colors.bgElevated : 'transparent' }}>
+                <Txt v="caption" color={isToday ? colors.textPrimary : colors.textTertiary}>{dayShort(d)}</Txt>
+                {past && hit ? (
+                  <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: colors.accentLight, alignItems: 'center', justifyContent: 'center' }}><Icon name="check" size={12} color={colors.accentLight} strokeWidth={3} /></View>
+                ) : (
+                  <Txt v="bodyMStrong" color={isToday ? colors.textPrimary : past ? colors.textTertiary : colors.textSecondary} style={{ height: 22, lineHeight: 22 }}>{Number(d.slice(8))}</Txt>
+                )}
+              </View>
+            );
+          })}
+        </Row>
+
+        {/* ---- Next mission hero ------------------------------------------------------ */}
+        {next ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Next mission: ${next.title}`} onPress={() => { tap(); router.push(`/mission/${next.id}` as never); }} style={({ pressed }) => [{ height: 230, borderRadius: radius.xxl, overflow: 'hidden', backgroundColor: colors.bgSurface, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
+            <LinearGradient colors={[colors.heroTop, colors.heroMid, colors.bgSurface]} locations={[0, 0.6, 1]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ position: 'absolute', inset: 0 }} />
+            <View style={{ position: 'absolute', right: -24, top: 6, opacity: 0.22 }}><Emblem size={190} /></View>
+            <View style={{ flex: 1, padding: 16, justifyContent: 'space-between' }}>
+              <Row between>
+                <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.glass, justifyContent: 'center' }}><Txt v="bodyS">{prettyDate(today).split(',')[0]}</Txt></View>
+                <View style={{ height: 26, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.accentSoft, flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="star" size={12} color={colors.accentLight} /><Txt v="bodyS" color={colors.accentLight}>Next up</Txt></View>
+              </Row>
+              <View style={{ gap: 8 }}>
+                <Txt v="poster" numberOfLines={2}>{next.title.toUpperCase()}</Txt>
+                <Row between>
+                  <Txt v="bodyS" color={colors.textSecondary}>{next.useShort ? 'Short version' : `${next.minutes ?? 10} min`} · {next.time} · +{XP.habit[next.difficulty]} XP</Txt>
+                  <View style={{ height: 34, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}><Txt v="bodyS" color={colors.textOnAccent} style={{ fontFamily: fonts.bold }}>START</Txt></View>
+                </Row>
+              </View>
+            </View>
+          </Pressable>
+        ) : missions.length > 0 ? (
+          <Card style={{ alignItems: 'center', paddingVertical: 24 }}>
+            <Icon name="check" size={28} color={colors.accentLight} />
+            <Txt v="poster" center>ALL DONE TODAY</Txt>
+            <Txt v="bodyS" color={colors.textSecondary} center>Every mission is complete. Rest, or add a task for tomorrow.</Txt>
+          </Card>
+        ) : null}
+
+        {/* ---- Today's progress bar ------------------------------------------------- */}
+        {st.planned > 0 && (
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }} onPress={() => router.push('/report')}>
+            <Ring progress={st.done / st.planned} size={48} stroke={4}><Txt v="caption">{Math.round((st.done / st.planned) * 100)}%</Txt></Ring>
+            <View style={{ flex: 1 }}>
+              <Txt v="headingS">Today’s progress</Txt>
+              <Txt v="bodyS" color={colors.accentLight}>{st.done >= st.planned ? 'Everything done — see your report' : `Complete ${st.planned - st.done} more mission${st.planned - st.done > 1 ? 's' : ''}`}</Txt>
+            </View>
+            <Icon name="chevR" size={18} color={colors.textTertiary} />
+          </Card>
+        )}
 
         {/* ---- Reset buttons -------------------------------------------------------- */}
         <Row gap={10}>
-          <Pressable onPress={() => { tap(); router.push('/reset?kind=low'); }} style={{ flex: 1, height: 54, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' }}>
-            <Txt v="hudS">FEELING LOW?</Txt>
+          <Pressable onPress={() => { tap(); router.push('/reset?kind=low'); }} style={{ flex: 1, height: 44, borderRadius: radius.pill, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
+            <Txt v="bodyS" style={{ fontFamily: fonts.bold }}>FEELING LOW?</Txt>
           </Pressable>
-          <Pressable onPress={() => { tap(); router.push('/reset?kind=comeback'); }} style={[{ flex: 1, height: 54, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.accent, backgroundColor: '#0B1430', alignItems: 'center', justifyContent: 'center' }, glow]}>
-            <Txt v="hudS">COMEBACK MODE</Txt>
+          <Pressable onPress={() => { tap(); router.push('/reset?kind=comeback'); }} style={{ flex: 1, height: 44, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+            <Txt v="bodyS" style={{ fontFamily: fonts.bold }}>COMEBACK MODE</Txt>
           </Pressable>
         </Row>
 

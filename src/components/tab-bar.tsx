@@ -1,14 +1,16 @@
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { tap, Txt } from '@/components/ui';
-import { colors, radius } from '@/theme';
+import { colors, glow, radius } from '@/theme';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
   plan: { label: 'Plan', icon: 'target' },
-  community: { label: 'Community', icon: 'users' },
+  community: { label: 'Social', icon: 'users' },
   progress: { label: 'Progress', icon: 'chart' },
   profile: { label: 'Profile', icon: 'user' },
 };
@@ -18,30 +20,38 @@ type Props = {
   navigateToTab: (routeKey: string) => void;
 };
 
-/** Matches the Figma "TabBar" component: pill indicator behind the active icon. */
+/** Floating tab bar: a rounded grey pill with the tabs, and a separate round + button for quick add. */
 export function TabBar({ state, navigateToTab }: Props) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: colors.bgSurface, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12), paddingHorizontal: 8 }}>
-      {state.routes.map((route, i) => {
-        const tab = TABS[route.name];
-        if (!tab) return null;
-        const active = state.index === i;
-        return (
-          <Pressable
-            key={route.key}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={tab.label}
-            onPress={() => { if (!active) { tap(); navigateToTab(route.key); } }}
-            style={{ flex: 1, alignItems: 'center', gap: 4 }}>
-            <View style={{ width: 52, height: 30, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: active ? colors.accentSoft : 'transparent' }}>
-              <Icon name={tab.icon} size={22} color={active ? colors.accentLight : colors.textTertiary} strokeWidth={active ? 2.2 : 1.8} />
-            </View>
-            <Txt v="caption" color={active ? colors.textPrimary : colors.textTertiary}>{tab.label}</Txt>
-          </Pressable>
-        );
-      })}
+    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 14) }}>
+      <LinearGradient pointerEvents="none" colors={['transparent', colors.bgBase]} locations={[0, 0.55]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 }} />
+      <View style={{ flex: 1, flexDirection: 'row', height: 64, borderRadius: radius.pill, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 6, alignItems: 'center' }}>
+        {state.routes.map((route, i) => {
+          const tab = TABS[route.name];
+          if (!tab) return null;
+          const active = state.index === i;
+          return (
+            <Pressable
+              key={route.key}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              accessibilityLabel={tab.label}
+              onPress={() => { if (!active) { tap(); navigateToTab(route.key); } }}
+              style={{ flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? colors.bgRaised : 'transparent' }}>
+              <Icon name={tab.icon} size={20} color={active ? colors.textPrimary : colors.textTertiary} strokeWidth={active ? 2.2 : 1.8} />
+              <Txt v="caption" color={active ? colors.textPrimary : colors.textTertiary} style={{ fontSize: 10 }}>{tab.label}</Txt>
+            </Pressable>
+          );
+        })}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Quick add"
+        onPress={() => { tap(); router.push('/quick-add'); }}
+        style={({ pressed }) => [{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.95 : 1 }] }, glow]}>
+        <Icon name="plus" size={26} color={colors.textOnAccent} strokeWidth={2.4} />
+      </Pressable>
     </View>
   );
 }
