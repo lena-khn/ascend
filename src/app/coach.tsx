@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { PATHS } from '@/data/content';
-import { pathById, pathOfHabit } from '@/data/paths';
+import { pathById, pathOfHabit, pathStats } from '@/data/paths';
 import { dateKey } from '@/lib/dates';
 import { consistency, isDone, isScheduled, recoverableDay, streak, useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
@@ -25,6 +25,10 @@ export default function Coach() {
   const left = todays.filter((h) => !isDone(s, h.id, today));
   // Next best mission: what's left today, earliest first; easiest first after missed days.
   const next = [...left].sort((a, b) => (s.comebackStart ? ({ easy: 0, medium: 1, hard: 2 })[a.difficulty] - ({ easy: 0, medium: 1, hard: 2 })[b.difficulty] : 0) || a.time.localeCompare(b.time))[0];
+  // Recommend the weakest path among the areas the user chose (never Spirituality unless they chose it).
+  const chosen = new Set(s.profile.areas);
+  const all = pathStats(s).filter((p) => !p.private || chosen.has('spiritual'));
+  const recommend = [...all].filter((p) => p.xp < Math.max(...all.map((x) => x.xp), 1)).sort((a, b) => a.xp - b.xp)[0];
   const why = s.comebackStart ? 'You’re coming back after a break, so start with the easiest win.' : next ? `It’s planned for ${next.time} and moves your ${pathById(pathOfHabit(next)).name} path forward.` : '';
   const opener = left.length === 0
     ? `Everything’s done today, ${s.profile.name || 'friend'}. Rest well — recovery is part of the plan.`
@@ -59,6 +63,13 @@ export default function Coach() {
             <Txt v="hudS" color={colors.accentLight}>NEXT BEST MISSION</Txt>
             <Txt v="headingM">{next.title}</Txt>
             <Txt v="bodyS" color={colors.textSecondary}>{why}</Txt>
+          </Card>
+        )}
+        {recommend && (
+          <Card onPress={() => router.push(`/tree/${recommend.id}` as never)}>
+            <Txt v="hudS" color={colors.accentLight}>RECOMMENDED SKILL PATH</Txt>
+            <Txt v="headingM">{recommend.name}</Txt>
+            <Txt v="bodyS" color={colors.textSecondary}>{recommend.xp === 0 ? `You haven’t trained ${recommend.name} yet. One small mission a week starts it.` : `${recommend.name} is your lowest path (level ${recommend.level}). A little attention here balances your character.`}</Txt>
           </Card>
         )}
         {msgs.map((m, i) => (

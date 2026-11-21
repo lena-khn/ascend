@@ -52,14 +52,34 @@ export function CelebrationHost() {
 
   useEffect(() => {
     if (!current) return;
-    if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr') {
-      const t = setTimeout(pop, current.type === 'xp' ? 1600 : 2600);
+    if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr' || current.type === 'path' || current.type === 'accepted' || current.type === 'newDay') {
+      if (current.type === 'path' || current.type === 'accepted') success();
+      const t = setTimeout(pop, current.type === 'xp' ? 1600 : current.type === 'accepted' ? 1300 : 2600);
       return () => clearTimeout(t);
     }
     success();
   }, [current, pop]);
 
   if (!current) return null;
+
+  if (current.type === 'accepted' || current.type === 'newDay' || current.type === 'path') {
+    const p = current.type === 'path' ? pathById(current.id as never) : null;
+    const node = p?.nodes.find((n) => n.level === (current as { level: number }).level);
+    const top = current.type === 'accepted' ? 'MISSION ACCEPTED' : current.type === 'newDay' ? 'NEW DAY · MISSIONS REFRESHED' : `${p!.name.toUpperCase()} · LEVEL ${current.level}`;
+    const sub = current.type === 'accepted' ? current.title : current.type === 'newDay' ? `${current.count} missions are ready. Let’s go.` : node ? `Unlocked: ${node.title}` : 'Your skill grew from real work.';
+    return (
+      <Animated.View key={`${current.type}-${top}`} entering={ZoomIn.duration(duration.base).easing(easing.enter)} exiting={FadeOutUp.duration(duration.fast)} pointerEvents="none"
+        style={[{ position: 'absolute', top: insets.top + 8, left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, backgroundColor: '#0B1430', borderWidth: 1, borderColor: colors.accent }, glow]}>
+        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={p ? p.icon : current.type === 'accepted' ? 'swords' : 'sun'} size={20} color={colors.textOnAccent} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Txt v="hudS" color={colors.accentLight}>{top}</Txt>
+          <Txt v="bodyMStrong" numberOfLines={1}>{sub}</Txt>
+        </View>
+      </Animated.View>
+    );
+  }
 
   if (current.type === 'xp' || current.type === 'pr') {
     const pr = current.type === 'pr';

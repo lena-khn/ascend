@@ -56,6 +56,9 @@ export default function Home() {
     if (!comebackStart && run >= 3) startComeback(today);
     if (comebackStart && daysBetween(comebackStart, today) >= 3) endComeback();
   }, [run, comebackStart, today, startComeback, endComeback]);
+  const { openDay } = s;
+  const count = plan.main.length;
+  useEffect(() => { openDay(today, count); }, [openDay, today, count]);
   const st = dayStats(s, today);
   const tasks = s.tasks.filter((t) => t.date === today);
   const focusMin = s.focus.filter((f) => f.date === today).reduce((a, f) => a + f.minutes, 0);

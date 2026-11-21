@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { TASK_CATEGORIES, TaskRow } from '@/components/rows';
-import { Button, Card, Chip, Input, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
+import { Button, Card, Chip, IconButton, Input, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
 import { addDays, dateKey, dayShort, prettyDate } from '@/lib/dates';
 import { useApp, type TaskCategory } from '@/store/app';
 import { colors, radius } from '@/theme';
@@ -32,7 +32,7 @@ export default function Planner() {
 
   return (
     <Screen>
-      <TopBar title="Planner" />
+      <TopBar title="Mission board" right={<IconButton icon="clock" label="Mission history" onPress={() => router.push('/history' as never)} />} />
       <Row between>
         <Chip label="‹" onPress={() => setDay(addDays(day, -7))} />
         <Txt v="headingS">{day === today ? 'Today' : prettyDate(day)}</Txt>

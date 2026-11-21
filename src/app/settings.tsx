@@ -50,7 +50,8 @@ export default function Settings() {
         <Row gap={8}>{(['direct', 'supportive', 'calm'] as const).map((t) => <Chip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={s.prefs.tone === t} onPress={() => s.setPrefs({ tone: t })} />)}</Row>
         <Line label="Motivational quotes" sub="Show quotes on Home and in reports" value={s.prefs.quotes} onChange={(v) => s.setPrefs({ quotes: v })} />
         <Line label="Calmer celebrations" sub="Skip small XP pop-ups; keep level-ups" value={s.prefs.reduceCelebrations} onChange={(v) => s.setPrefs({ reduceCelebrations: v })} />
-        <Txt v="bodyS" color={colors.textTertiary}>Haptics are on. Sound effects come in a later update.</Txt>
+        <Line label="Haptics" sub="Small vibrations for taps, completions and level-ups" value={s.prefs.haptics !== false} onChange={(v) => s.setPrefs({ haptics: v })} />
+        <Txt v="bodyS" color={colors.textTertiary}>Sound effects aren’t in the app yet.</Txt>
       </Card>
       <SectionHeader title="Home screen" />
       <Card style={{ gap: 4 }}>

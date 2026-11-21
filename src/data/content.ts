@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/icon';
+import { PATH_ACHIEVEMENTS } from '@/data/paths';
 import type { Pillar } from '@/theme';
 import type { Difficulty } from '@/lib/xp';
 
@@ -111,6 +112,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'skill-first', name: 'Skill Unlocked', detail: 'Pass your first calisthenics step', rarity: 'rare' },
   { id: 'challenge-30', name: 'Thirty Strong', detail: '30 days into a challenge', rarity: 'epic' },
   { id: 'comeback-3', name: 'Rebuilt', detail: 'Finish a 3-day comeback', rarity: 'epic' },
+  ...PATH_ACHIEVEMENTS,
 ];
 
 /** Sample public profiles for leaderboards until the backend is connected. */

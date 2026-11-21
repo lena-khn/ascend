@@ -18,10 +18,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { Icon, type IconName } from '@/components/icon';
+import { useApp } from '@/store/app';
 import { colors, fonts, glow, gutter, radius, tint, type, type TypeVariant } from '@/theme';
 
-export const tap = () => { if (Platform.OS !== 'web') Haptics.selectionAsync(); };
-export const success = () => { if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); };
+const hapticsOn = () => Platform.OS !== 'web' && useApp.getState().prefs.haptics !== false;
+export const tap = () => { if (hapticsOn()) Haptics.selectionAsync(); };
+export const success = () => { if (hapticsOn()) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); };
 
 // ---- Text ----------------------------------------------------------------------------
 type TxtProps = TextProps & { v?: TypeVariant; color?: string; center?: boolean; style?: StyleProp<TextStyle> };

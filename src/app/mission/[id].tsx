@@ -40,7 +40,7 @@ export default function MissionDetail() {
   ) : timing ? (
     <><Button label="I did it" onPress={complete} /><Button label="Stop timer" kind="ghost" onPress={() => { timer.reset(); setTiming(false); }} /></>
   ) : (
-    <><Button label="Start mission" onPress={() => { if (target) router.push(target as never); else { setTiming(true); timer.start(); } }} />
+    <><Button label="Start mission" onPress={() => { s.acceptMission(title); if (target) router.push(target as never); else { setTiming(true); timer.start(); } }} />
       {!target && <Button label="Already done — mark complete" kind="ghost" onPress={complete} />}</>
   );
 

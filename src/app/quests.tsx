@@ -6,9 +6,9 @@ import { Icon } from '@/components/icon';
 import { MissionCard } from '@/components/mission';
 import { ProgressBar } from '@/components/rpg';
 import { TaskRow } from '@/components/rows';
-import { Button, Card, Empty, IconTile, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
+import { Button, Card, Empty, IconButton, IconTile, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
 import { BOSSES } from '@/data/bosses';
-import { DAILY_QUESTS, WEEKLY_CHALLENGE } from '@/data/content';
+import { CHALLENGES, DAILY_QUESTS, WEEKLY_CHALLENGE } from '@/data/content';
 import { pathStats } from '@/data/paths';
 import { todaysMissions } from '@/lib/adapt';
 import { bossProgress } from '@/lib/boss';
@@ -17,7 +17,7 @@ import { XP } from '@/lib/xp';
 import { isDone, useApp } from '@/store/app';
 import { colors, pillarColors, radius } from '@/theme';
 
-const TABS = ['Daily', 'Weekly', 'Main', 'Side', 'Boss'] as const;
+const TABS = ['Daily', 'Weekly', 'Main', 'Side', 'Boss', 'Event'] as const;
 type Tab = (typeof TABS)[number];
 
 /** The quest log: every kind of mission in one place, from today's to your life goals. */
@@ -44,7 +44,7 @@ export default function QuestLog() {
 
   return (
     <Screen>
-      <TopBar title="Quest log" />
+      <TopBar title="Quest log" right={<IconButton icon="clock" label="Mission history" onPress={() => router.push('/history' as never)} />} />
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
         {TABS.map((t) => (
           <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { tap(); setTab(t); }}
@@ -139,6 +139,25 @@ export default function QuestLog() {
           <Txt v="bodyS" color={colors.textSecondary}>Everyday responsibilities: shopping, assignments, appointments. They keep life running; only goal-linked ones earn XP.</Txt>
           {side.length ? <View style={{ gap: 8 }}>{side.slice(0, 12).map((t) => <TaskRow key={t.id} task={t} onToggle={() => s.toggleTask(t.id)} />)}</View>
             : <Empty icon="check" title="Nothing on the board" body="Add a side quest with the + button." />}
+        </>
+      )}
+
+      {tab === 'Event' && (
+        <>
+          <SectionHeader title="Seasonal challenge" action="All seasons" onAction={() => router.push('/challenges')} />
+          {s.arc ? (
+            <Card accent={colors.accent} onPress={() => router.push(`/challenge/${s.arc!.challengeId}` as never)}>
+              <Txt v="hudS" color={colors.accentLight}>ACTIVE · DAY {Math.min(s.arc.days, daysBetween(s.arc.startDate, today) + 1)} OF {s.arc.days}</Txt>
+              <Txt v="headingM">{CHALLENGES.find((c) => c.id === s.arc!.challengeId)?.name ?? 'Your season'}</Txt>
+              <ProgressBar progress={Math.min(1, (daysBetween(s.arc.startDate, today) + 1) / s.arc.days)} height={6} />
+            </Card>
+          ) : <Empty icon="flame" title="No season running" body="Join a seasonal challenge like Winter Arc." action="See seasons" onAction={() => router.push('/challenges')} />}
+          <SectionHeader title="Special events" />
+          <Card onPress={() => router.push('/events' as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <Icon name="flag" size={20} color={colors.accentLight} />
+            <View style={{ flex: 1 }}><Txt v="headingS">Community events</Txt><Txt v="bodyS" color={colors.textSecondary}>Discipline week, reading month, guild vs guild — with real players.</Txt></View>
+            <Icon name="chevR" size={16} color={colors.textTertiary} />
+          </Card>
         </>
       )}
 

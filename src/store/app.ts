@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { IconName } from '@/components/icon';
 import type { Faith } from '@/data/content';
 import { PILLAR_STAT, STATS, type StatId } from '@/data/goals';
+import { PATH_LEVELS, pathById, pathLevel, pathOfEvent, pathXpOf } from '@/data/paths';
 import type { Assessment, Plan } from '@/lib/plan';
 import { addDays, dateKey, daysBetween, lastDays, weekday } from '@/lib/dates';
 import {
@@ -59,7 +60,7 @@ export type Post = { id: string; at: number; text: string; kind: 'win' | 'checki
 export type Tone = 'direct' | 'supportive' | 'calm';
 export type Correction = { at: number; ref: string; label: string; reason: string };
 export type DayReflection = { date: string; well: string; stopped: string; differently: string };
-export type Prefs = { sound: boolean; reduceCelebrations: boolean; tone: Tone; quotes: boolean; quietStart: string; quietEnd: string; notify: Record<string, boolean>; home: Record<string, boolean> };
+export type Prefs = { haptics?: boolean; sound: boolean; reduceCelebrations: boolean; tone: Tone; quotes: boolean; quietStart: string; quietEnd: string; notify: Record<string, boolean>; home: Record<string, boolean> };
 export type CheckIn = { date: string; completed: string; struggled: string; win: string; next: string };
 export type Reflection = { id: string; date: string; kind: 'gratitude' | 'reflection'; text: string };
 export type ArcRule = { id: string; text: string; pillar: Pillar; perWeek: number };
@@ -73,7 +74,10 @@ export type Celebration =
   | { type: 'achievement'; id: string }
   | { type: 'pr'; label: string }
   | { type: 'allDone' }
-  | { type: 'boss'; id: string };
+  | { type: 'boss'; id: string }
+  | { type: 'path'; id: string; level: number }
+  | { type: 'accepted'; title: string }
+  | { type: 'newDay'; count: number };
 
 export type Profile = {
   name: string;
@@ -127,10 +131,13 @@ type State = {
   comebackStart: string | null; // first day back after 3+ missed days
   character: { title: string; frame: string; background: string; effect: string };
   bosses: Record<string, { start: string; stage: number; wonAt?: number }>;
+  lastOpened: string | null; // last day the dashboard was opened (for the daily refresh moment)
 };
 
 type Actions = {
   setCharacter: (p: Partial<State['character']>) => void;
+  acceptMission: (title: string) => void;
+  openDay: (date: string, missions: number) => void;
   startBoss: (id: string) => void;
   quitBoss: (id: string) => void;
   passBossStage: (id: string) => void;
@@ -228,6 +235,7 @@ const initial: State = {
   comebackStart: null,
   character: { title: 't-initiate', frame: 'frame-plain', background: 'bg-night', effect: 'fx-none' },
   bosses: {},
+  lastOpened: null,
   prefs: { sound: true, reduceCelebrations: false, tone: 'direct', quotes: true, quietStart: '22:30', quietEnd: '07:00', notify: { missions: true, group: true, level: true, challenge: true, friends: false, reading: true }, home: { missions: true, workout: true, progress: true, goals: true, community: true } },
 };
 
@@ -319,7 +327,21 @@ export const useApp = create<State & Actions>()(
         if (ra.id !== rb.id) {
           queue.push({ type: 'rank', rank: ra.name });
         }
-        set({ xp: [...s.xp, { id: uid(), at: Date.now(), date: today, amount: granted, label, source, ref, stat }], celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
+        const ev: XpEvent = { id: uid(), at: Date.now(), date: today, amount: granted, label, source, ref, stat };
+        // Skill path level-up: the matching path grows from this real action.
+        const path = pathOfEvent(ev, s.habits);
+        let node: string | null = null;
+        if (path) {
+          const pb = pathXpOf(s, path);
+          const lvB = pathLevel(pb).level;
+          const lvA = pathLevel(pb + granted).level;
+          if (lvA > lvB && pb + granted >= PATH_LEVELS[1]) {
+            queue.push({ type: 'path', id: path, level: lvA });
+            if (pathById(path).nodes.some((n) => n.level === lvA && n.level > 1) && !pathById(path).private) node = `path-${path}-${lvA}`;
+          }
+        }
+        set({ xp: [...s.xp, ev], celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
+        if (node) unlock(node);
         if (ra.id === 'rookie') unlock('rookie');
         if (ra.id === 'grinder') unlock('grinder');
         return granted;
@@ -541,6 +563,8 @@ export const useApp = create<State & Actions>()(
         dismissAdapt: (key) => set((s) => ({ adaptDismissed: [...s.adaptDismissed, key] })),
         startComeback: (date) => set({ comebackStart: date }),
         setCharacter: (p) => set((s) => ({ character: { ...s.character, ...p } })),
+        acceptMission: (title) => set((s) => ({ celebrations: [...s.celebrations, { type: 'accepted', title }] })),
+        openDay: (date, missions) => set((s) => (s.lastOpened === date ? {} : { lastOpened: date, celebrations: s.lastOpened && missions > 0 ? [...s.celebrations, { type: 'newDay', count: missions }] : s.celebrations })),
         startBoss: (id) => set((s) => ({ bosses: { ...s.bosses, [id]: { start: dateKey(), stage: 0 } } })),
         quitBoss: (id) => set((s) => { const b = { ...s.bosses }; if (!b[id]?.wonAt) delete b[id]; return { bosses: b }; }),
         passBossStage: (id) => set((s) => (s.bosses[id] && !s.bosses[id].wonAt ? { bosses: { ...s.bosses, [id]: { ...s.bosses[id], stage: s.bosses[id].stage + 1 } } } : {})),

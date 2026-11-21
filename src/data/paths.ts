@@ -127,6 +127,16 @@ export function pathLevel(xp: number) {
   return { level: lv, xp, progress: next ? (xp - floor) / (next - floor) : 1, toNext: next ? next - xp : 0, max: !next };
 }
 
+/** Total XP earned in one path. */
+export function pathXpOf(s: { xp: XpEvent[]; habits: Habit[] }, id: PathId) {
+  return s.xp.reduce((a, e) => (e.amount > 0 && pathOfEvent(e, s.habits) === id ? a + e.amount : a), 0);
+}
+
+/** Achievements for reaching each named node of a path (Spirituality stays private, so none). */
+export const PATH_ACHIEVEMENTS = SKILL_PATHS.filter((p) => !p.private).flatMap((p) => p.nodes.filter((n) => n.level > 1).map((n) => ({
+  id: `path-${p.id}-${n.level}`, name: n.title, detail: `${p.name} path level ${n.level}`, rarity: (n.level >= 10 ? 'legendary' : n.level >= 5 ? 'epic' : 'rare') as 'rare' | 'epic' | 'legendary',
+})));
+
 /** XP and level for every path, from the real XP log. */
 export function pathStats(s: { xp: XpEvent[]; habits: Habit[] }) {
   const sum: Record<PathId, number> = { strength: 0, discipline: 0, intelligence: 0, confidence: 0, appearance: 0, productivity: 0, wealth: 0, spirituality: 0, resilience: 0, creativity: 0 };
