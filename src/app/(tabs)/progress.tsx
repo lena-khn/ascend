@@ -29,7 +29,7 @@ export default function Progress() {
     { icon: 'bolt', title: 'XP & rewards', sub: 'Every point and where it came from', href: '/xp' },
     { icon: 'star', title: 'Achievements', sub: `${Object.keys(s.achievements).length} unlocked`, href: '/achievements' },
     { icon: 'trophy', title: 'Leaderboards', sub: 'Global, friends, weekly', href: '/leaderboard' },
-    { icon: 'users', title: 'Communities', sub: 'Unlocked by your rank', href: '/communities' },
+    { icon: 'shield', title: 'Guilds', sub: 'Team up and compete', href: '/guilds' },
     { icon: 'flame', title: 'Challenges', sub: 'Winter Arc, 30-day, Monk Mode…', href: '/challenges' },
   ];
 

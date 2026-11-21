@@ -13,8 +13,8 @@ import { ACHIEVEMENTS } from '@/data/content';
 import { COSMETICS, unlockedAtLevel } from '@/data/cosmetics';
 import { pathById, pathGains } from '@/data/paths';
 import { dateKey } from '@/lib/dates';
+import { online, postActivity } from '@/lib/social';
 import { exerciseById } from '@/data/training';
-import { communityAccess } from '@/lib/xp';
 import { rankOf, totalXp, useApp } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
 import { duration, easing } from '@/theme/motion';
@@ -40,6 +40,15 @@ export function CelebrationHost() {
   const pop = useApp((s) => s.popCelebration);
   const total = useApp((s) => totalXp(s));
   const insets = useSafeAreaInsets();
+
+  // Share real milestones with friends (if signed in). Never tasks, reflections or faith.
+  useEffect(() => {
+    if (!current) return;
+    const body = current.type === 'level' ? `reached Level ${current.level}.` : current.type === 'rank' ? `was promoted to ${current.rank}.`
+      : current.type === 'boss' ? `defeated ${bossById(current.id)?.name ?? 'a boss'}.` : current.type === 'achievement' ? `unlocked ${ACHIEVEMENTS.find((x) => x.id === current.id)?.name ?? 'an achievement'}.`
+        : current.type === 'allDone' ? 'completed all of today’s missions.' : null;
+    if (body && online()) postActivity(current.type === 'allDone' ? 'missions_done' : current.type, body[0].toUpperCase() + body.slice(1)).catch(() => {});
+  }, [current]);
 
   useEffect(() => {
     if (!current) return;
@@ -86,7 +95,7 @@ export function CelebrationHost() {
 
   // ---- Full-screen moments: level, rank, community, all missions done -------------------
   const r = rankOf(useApp.getState());
-  const unlocked = current.type === 'rank' ? communityAccess(total).filter((c) => c.unlocked).at(-1) : null;
+  const unlocked = null as { name: string; min: number } | null;
   const boss = current.type === 'boss' ? bossById(current.id) : null;
   const title = current.type === 'level' ? 'LEVEL UP' : current.type === 'rank' ? 'RANK PROMOTION' : current.type === 'community' ? 'COMMUNITY UNLOCKED' : current.type === 'boss' ? 'BOSS DEFEATED' : 'ALL MISSIONS DONE';
   const big = current.type === 'level' ? `Level ${current.level}` : current.type === 'rank' ? current.rank : current.type === 'community' ? current.name : boss ? boss.name : 'Day complete';

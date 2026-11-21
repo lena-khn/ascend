@@ -3,7 +3,6 @@ import { Platform, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Button, Card, Row, Screen, SectionHeader, Toggle, TopBar, Txt } from '@/components/ui';
-import { GROUPS } from '@/data/community';
 import { WEEKLY_CHALLENGE } from '@/data/content';
 import { dateKey, lastDays } from '@/lib/dates';
 import { askPermission } from '@/lib/reminders';
@@ -27,12 +26,10 @@ export default function Notifications() {
   const open = s.habits.filter((h) => isScheduled(h, today) && !isDone(s, h.id, today));
   const lv = levelFromXp(totalXp(s));
   const workouts = s.workouts.filter((w) => lastDays(7).includes(w.date)).length;
-  const group = GROUPS.find((g) => s.groupIds.includes(g.id));
   const items: { icon: IconName; title: string; body: string; href: string }[] = [
     ...(open[0] ? [{ icon: 'target' as IconName, title: 'Your next mission is ready', body: open[0].title, href: '/' }] : []),
     ...(lv.toNext <= 60 ? [{ icon: 'bolt' as IconName, title: `${lv.toNext} XP to level ${lv.level + 1}`, body: 'One more mission could do it.', href: '/xp' }] : []),
     ...(workouts >= WEEKLY_CHALLENGE.target - 1 && workouts < WEEKLY_CHALLENGE.target ? [{ icon: 'flame' as IconName, title: 'Weekly challenge almost complete', body: `${workouts}/${WEEKLY_CHALLENGE.target} workouts`, href: '/quests' }] : []),
-    ...(group ? [{ icon: 'users' as IconName, title: `${group.name} has checked in`, body: `${group.checkedIn} of ${group.members} members today`, href: `/group/${group.id}` }] : []),
   ];
 
   return (

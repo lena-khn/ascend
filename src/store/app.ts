@@ -9,7 +9,6 @@ import type { Assessment, Plan } from '@/lib/plan';
 import { addDays, dateKey, daysBetween, lastDays, weekday } from '@/lib/dates';
 import {
   capAward,
-  communityAccess,
   consistencyScore,
   levelFromXp,
   rankFromXp,
@@ -319,8 +318,6 @@ export const useApp = create<State & Actions>()(
         const ra = rankFromXp(after, achieved, s.bestStreak).rank;
         if (ra.id !== rb.id) {
           queue.push({ type: 'rank', rank: ra.name });
-          const unlocked = communityAccess(after).find((c) => c.min === ra.min);
-          if (unlocked && unlocked.min > 0) queue.push({ type: 'community', name: unlocked.name });
         }
         set({ xp: [...s.xp, { id: uid(), at: Date.now(), date: today, amount: granted, label, source, ref, stat }], celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
         if (ra.id === 'rookie') unlock('rookie');

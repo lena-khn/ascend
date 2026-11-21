@@ -52,7 +52,7 @@ export default function RankProfile() {
         })}
       </View>
       <Txt v="caption" color={colors.textTertiary} center>Each rank needs XP, achievements and a best streak. With the 300 XP daily cap, Legendary takes months of real consistency. It can’t be rushed or bought.</Txt>
-      <Button label="See unlocked communities" kind="secondary" onPress={() => router.push('/communities')} />
+      <Button label="See season rankings" kind="secondary" onPress={() => router.push('/leaderboard')} />
     </Screen>
   );
 }

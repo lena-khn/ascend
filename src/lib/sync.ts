@@ -3,7 +3,11 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 
 import { supabase } from '@/lib/supabase';
-import { useApp } from '@/store/app';
+import { BOSSES } from '@/data/bosses';
+import { COSMETICS } from '@/data/cosmetics';
+import { pathStats } from '@/data/paths';
+import { levelFromXp } from '@/lib/xp';
+import { rankOf, totalXp, useApp } from '@/store/app';
 
 // Cloud sync. The phone stays the source of truth (it works offline); when signed in we
 //  1. back up the whole progress snapshot (private, RLS) a few seconds after changes,
@@ -21,6 +25,20 @@ export function useSession() {
     return () => data.subscription.unsubscribe();
   }, []);
   return session;
+}
+
+/** The public part of the character: what other players may see on a player card. */
+function publicCrest() {
+  const s = useApp.getState();
+  const rk = rankOf(s);
+  const pick = (id: string) => COSMETICS.find((c) => c.id === id);
+  const active = BOSSES.find((b) => s.bosses[b.id] && !s.bosses[b.id].wonAt);
+  return {
+    level: levelFromXp(totalXp(s)).level, rank: rk.index, rankName: rk.rank.name,
+    title: pick(s.character.title)?.name, frame: pick(s.character.frame)?.value, achievements: Object.keys(s.achievements).length,
+    paths: pathStats(s).filter((p) => !p.private && p.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 3).map((p) => ({ id: p.id, level: p.level })),
+    challenge: active?.name,
+  };
 }
 
 function snapshot() {
@@ -60,7 +78,7 @@ export function startSync(userId: string): () => void {
   const flush = async () => {
     const s = useApp.getState();
     await client.from('user_snapshots').upsert({ user_id: userId, data: snapshot(), updated_at: new Date().toISOString() });
-    await client.from('profiles').upsert({ id: userId, name: s.profile.name, private_profile: s.profile.privateProfile });
+    await client.from('profiles').upsert({ id: userId, name: s.profile.name, private_profile: s.profile.privateProfile, crest: publicCrest(), last_active: new Date().toISOString() });
     await pushXp();
   };
   const unsub = useApp.subscribe(() => { if (timer) clearTimeout(timer); timer = setTimeout(flush, 4000); });

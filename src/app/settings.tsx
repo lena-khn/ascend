@@ -25,7 +25,6 @@ export default function Settings() {
   const [morning, setMorning] = useState(true);
   const [evening, setEvening] = useState(true);
   const [quiet, setQuiet] = useState(true);
-  const [dms, setDms] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
@@ -34,7 +33,7 @@ export default function Settings() {
       <SectionHeader title="Privacy" />
       <Card style={{ gap: 4 }}>
         <Line label="Private profile" sub="Hide me from leaderboards and search" value={s.profile.privateProfile} onChange={(v) => s.setProfile({ privateProfile: v })} />
-        <Line label="Messages from non-friends" sub="Off keeps strangers out of your inbox" value={dms} onChange={setDms} />
+        <Button label="Public profile & who can message me" kind="secondary" onPress={() => router.push('/public-profile' as never)} />
         <Txt v="bodyS" color={colors.textTertiary}>Spiritual practices and journal entries are always private.</Txt>
       </Card>
       <SectionHeader title="Reminders" />

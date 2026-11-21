@@ -54,17 +54,17 @@ export const STARTER_HABITS: HabitTemplate[] = [
   { title: 'Drink 2 L of water', when: 'Through the day', icon: 'droplet', pillar: 'wellness', difficulty: 'easy', days: [0, 1, 2, 3, 4, 5, 6], time: '12:00', why: 'Even mild dehydration can make you feel tired and less focused.' },
 ];
 
-export type ChallengeDef = { id: string; name: string; tag: string; days: number; blurb: string; reward: number; participants: number; pillar: Pillar; flagship?: boolean; premium?: boolean };
+export type ChallengeDef = { id: string; name: string; tag: string; days: number; blurb: string; reward: number; pillar: Pillar; flagship?: boolean; premium?: boolean };
 
 export const CHALLENGES: ChallengeDef[] = [
-  { id: 'winter-arc', name: 'Winter Arc', tag: 'FLAGSHIP', days: 90, blurb: 'Sign your contract, follow your rules, check in daily. Nobody does it alone.', reward: 3000, participants: 18420, pillar: 'discipline', flagship: true },
-  { id: 'discipline-30', name: '30-Day Discipline', tag: '30 DAYS', days: 30, blurb: 'Fixed wake time, planned days, phone-free blocks.', reward: 900, participants: 9310, pillar: 'discipline' },
-  { id: 'growth-75', name: '75-Day Personal Growth', tag: '75 DAYS', days: 75, blurb: 'Your own rules, adjusted to your ability and recovery.', reward: 2200, participants: 6120, pillar: 'growth' },
-  { id: 'monk-mode', name: 'Monk Mode', tag: '30 DAYS', days: 30, blurb: 'Fewer distractions, deep focus, simple living.', reward: 900, participants: 4870, pillar: 'mind' },
-  { id: 'fitness', name: 'Fitness Transformation', tag: '60 DAYS', days: 60, blurb: 'Progressive training 3–5 days a week with recovery built in.', reward: 1600, participants: 7740, pillar: 'body' },
-  { id: 'study', name: 'Academic Excellence', tag: '30 DAYS', days: 30, blurb: 'Five focused study sessions a week, spaced review.', reward: 900, participants: 5210, pillar: 'mind' },
-  { id: 'spiritual', name: 'Spiritual Growth', tag: '30 DAYS', days: 30, blurb: 'Daily practice in your own tradition. Private, never ranked.', reward: 600, participants: 3980, pillar: 'spirit' },
-  { id: 'reset-7', name: '7-Day Reset', tag: '7 DAYS', days: 7, blurb: 'One small win a day to restart after a break.', reward: 200, participants: 12650, pillar: 'wellness' },
+  { id: 'winter-arc', name: 'Winter Arc', tag: 'FLAGSHIP', days: 90, blurb: 'Sign your contract, follow your rules, check in daily. Nobody does it alone.', reward: 3000, pillar: 'discipline', flagship: true },
+  { id: 'discipline-30', name: '30-Day Discipline', tag: '30 DAYS', days: 30, blurb: 'Fixed wake time, planned days, phone-free blocks.', reward: 900, pillar: 'discipline' },
+  { id: 'growth-75', name: '75-Day Personal Growth', tag: '75 DAYS', days: 75, blurb: 'Your own rules, adjusted to your ability and recovery.', reward: 2200, pillar: 'growth' },
+  { id: 'monk-mode', name: 'Monk Mode', tag: '30 DAYS', days: 30, blurb: 'Fewer distractions, deep focus, simple living.', reward: 900, pillar: 'mind' },
+  { id: 'fitness', name: 'Fitness Transformation', tag: '60 DAYS', days: 60, blurb: 'Progressive training 3–5 days a week with recovery built in.', reward: 1600, pillar: 'body' },
+  { id: 'study', name: 'Academic Excellence', tag: '30 DAYS', days: 30, blurb: 'Five focused study sessions a week, spaced review.', reward: 900, pillar: 'mind' },
+  { id: 'spiritual', name: 'Spiritual Growth', tag: '30 DAYS', days: 30, blurb: 'Daily practice in your own tradition. Private, never ranked.', reward: 600, pillar: 'spirit' },
+  { id: 'reset-7', name: '7-Day Reset', tag: '7 DAYS', days: 7, blurb: 'One small win a day to restart after a break.', reward: 200, pillar: 'wellness' },
 ];
 
 export type RuleTemplate = { id: string; text: string; pillar: Pillar; perWeek: number };
@@ -80,7 +80,7 @@ export const ARC_RULES: RuleTemplate[] = [
   { id: 'urges', text: 'Reduce a compulsive habit I want to quit', pillar: 'wellness', perWeek: 7 },
 ];
 
-export const WEEKLY_CHALLENGE = { title: 'Complete 4 workouts', detail: 'Week 3 community challenge · any kind of training counts', target: 4, reward: 120, participants: 11284 };
+export const WEEKLY_CHALLENGE = { title: 'Complete 4 workouts', detail: 'Week 3 community challenge · any kind of training counts', target: 4, reward: 120 };
 
 export type QuestDef = { id: string; title: string; target: number; unit: string; icon: IconName; pillar: Pillar };
 export const DAILY_QUESTS: QuestDef[] = [
@@ -114,35 +114,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
 ];
 
 /** Sample public profiles for leaderboards until the backend is connected. */
-export const LEADERS = [
-  { name: 'maya.builds', xp: 2840, level: 8, streak: 41, country: 'PK' },
-  { name: 'omar_k', xp: 2710, level: 8, streak: 33, country: 'AE' },
-  { name: 'jules.trains', xp: 2390, level: 7, streak: 28, country: 'US' },
-  { name: 'sara.reads', xp: 2120, level: 7, streak: 52, country: 'GB' },
-  { name: 'daniyal', xp: 1990, level: 7, streak: 19, country: 'PK' },
-  { name: 'lena.arc', xp: 1760, level: 6, streak: 24, country: 'DE' },
-  { name: 'ryo.focus', xp: 1520, level: 6, streak: 15, country: 'JP' },
-  { name: 'amir.lift', xp: 1310, level: 6, streak: 12, country: 'PK' },
-];
 
-export const FRIENDS = [
-  { name: 'daniyal', xp: 1990, level: 7, streak: 19, country: 'PK' },
-  { name: 'amir.lift', xp: 1310, level: 6, streak: 12, country: 'PK' },
-  { name: 'hiba.s', xp: 640, level: 4, streak: 9, country: 'PK' },
-];
 
 /** Focused channels: few on purpose so none of them die. */
-export const CHANNELS = [
-  { id: 'general', name: 'general', detail: 'Talk, memes, culture', icon: 'message' as IconName },
-  { id: 'check-ins', name: 'daily-check-ins', detail: 'What you did, what’s next', icon: 'check' as IconName },
-  { id: 'wins', name: 'wins-and-lessons', detail: 'Wins, setbacks, what you learned', icon: 'trophy' as IconName },
-  { id: 'training', name: 'training', detail: 'Workouts and progress', icon: 'dumbbell' as IconName },
-  { id: 'study', name: 'study-and-skills', detail: 'Study rooms, books, projects', icon: 'book' as IconName },
-  { id: 'spirit', name: 'spiritual-growth', detail: 'Reflection and encouragement', icon: 'sparkles' as IconName },
-];
 
-export const SAMPLE_MESSAGES = [
-  { from: 'maya.builds', text: 'Day 23 of my arc. 4/4 workouts this week for the first time 💪', ago: '12m', reactions: 18 },
-  { from: 'omar_k', text: 'Missed yesterday. Did the comeback mission this morning — back on track.', ago: '9m', reactions: 24 },
-  { from: 'sara.reads', text: 'Finished Atomic Habits. Best idea: make the habit obvious. Moving my book to my pillow tonight.', ago: '4m', reactions: 11 },
-];

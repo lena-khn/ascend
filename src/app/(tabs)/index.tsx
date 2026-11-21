@@ -9,7 +9,7 @@ import { MissionCard } from '@/components/mission';
 import { ProgressBar, Ring } from '@/components/rpg';
 import { Card, Emblem, IconButton, IconTile, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
 import { BOSSES } from '@/data/bosses';
-import { ACHIEVEMENTS, LEADERS, SAMPLE_MESSAGES, WEEKLY_CHALLENGE } from '@/data/content';
+import { ACHIEVEMENTS, WEEKLY_CHALLENGE } from '@/data/content';
 import { pathStats } from '@/data/paths';
 import { quoteFor } from '@/data/reset';
 import { missedRun, NEXT_LEVEL, suggestions, todaysMissions } from '@/lib/adapt';
@@ -63,7 +63,6 @@ export default function Home() {
   const missed = recoverableDay(s);
   const weekWorkouts = s.workouts.filter((w) => lastDays(7).includes(w.date)).length;
   const myWeek = s.xp.filter((e) => lastDays(7).includes(e.date)).reduce((a, e) => a + e.amount, 0);
-  const position = LEADERS.filter((l) => Math.round(l.xp * 0.25) > myWeek).length + 1;
   const evening = new Date().getHours() >= 18;
   const home = s.prefs.home;
   const monday = addDays(today, -((new Date().getDay() + 6) % 7));
@@ -307,21 +306,17 @@ export default function Home() {
         {/* ---- Community ----------------------------------------------------------- */}
         {home.community !== false && (
           <>
-            <SectionHeader title="Community" action="Open" onAction={() => router.push('/community')} />
+            <SectionHeader title="Multiplayer" action="Open" onAction={() => router.push('/community')} />
             <Card onPress={() => router.push('/quests')}>
-              <Row between><Txt v="hudS" color={colors.accentLight}>WEEKLY CHALLENGE</Txt><Txt v="hudS" color={colors.textSecondary}>{Math.min(weekWorkouts, WEEKLY_CHALLENGE.target)}/{WEEKLY_CHALLENGE.target}</Txt></Row>
+              <Row between><Txt v="hudS" color={colors.accentLight}>WEEKLY MISSION</Txt><Txt v="hudS" color={colors.textSecondary}>{Math.min(weekWorkouts, WEEKLY_CHALLENGE.target)}/{WEEKLY_CHALLENGE.target}</Txt></Row>
               <Txt v="headingS">{WEEKLY_CHALLENGE.title}</Txt>
               <ProgressBar progress={weekWorkouts / WEEKLY_CHALLENGE.target} height={6} />
             </Card>
-            <Card onPress={() => router.push('/leaderboard')}>
-              <Row><Icon name="trophy" size={20} color={colors.accentLight} /><Txt v="bodyMStrong" style={{ flex: 1 }}>#{position} this week on the global board</Txt><Icon name="chevR" size={18} color={colors.textTertiary} /></Row>
+            <Card onPress={() => router.push('/leaderboard')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Icon name="trophy" size={20} color={colors.accentLight} />
+              <View style={{ flex: 1 }}><Txt v="bodyMStrong">Season rankings, guilds and friends</Txt><Txt v="bodyS" color={colors.textSecondary}>{myWeek.toLocaleString('en-US')} XP this week</Txt></View>
+              <Icon name="chevR" size={18} color={colors.textTertiary} />
             </Card>
-            {SAMPLE_MESSAGES.slice(0, 2).map((m) => (
-              <Row key={m.from} gap={10} style={{ alignItems: 'flex-start' }}>
-                <Icon name="flame" size={16} color={colors.accentLight} />
-                <Txt v="bodyS" color={colors.textSecondary} style={{ flex: 1 }}><Txt v="bodyS">{m.from}</Txt> {m.text}</Txt>
-              </Row>
-            ))}
           </>
         )}
 

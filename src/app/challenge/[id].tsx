@@ -25,8 +25,7 @@ export default function ChallengeDetail() {
         <Txt v="bodyL" color={colors.textSecondary}>{c.blurb}</Txt>
         <Row gap={10}>
           <StatTile value={String(c.days)} label="Days" />
-          <StatTile value={`${(c.participants / 1000).toFixed(1)}K`} label="Joined" />
-          <StatTile value={`+${c.reward.toLocaleString('en-US')}`} label="XP at the end" />
+                    <StatTile value={`+${c.reward.toLocaleString('en-US')}`} label="XP at the end" />
         </Row>
         <Card style={{ gap: 10 }}>
           <Txt v="headingS">How it works</Txt>
@@ -77,7 +76,7 @@ export default function ChallengeDetail() {
       <SectionHeader title="This week’s community challenge" />
       <Card accent={colors.accent} onPress={() => router.push('/quests')}>
         <Txt v="headingS">{WEEKLY_CHALLENGE.title}</Txt>
-        <Txt v="bodyS" color={colors.textSecondary}>{WEEKLY_CHALLENGE.participants.toLocaleString('en-US')} people · +{WEEKLY_CHALLENGE.reward} XP</Txt>
+        <Txt v="bodyS" color={colors.textSecondary}>+{WEEKLY_CHALLENGE.reward} XP when you finish</Txt>
       </Card>
       <SectionHeader title="Check-ins" action={`${checkIns.length} total`} />
       <Card>
@@ -89,7 +88,7 @@ export default function ChallengeDetail() {
         </Row>
         <ProgressBar progress={checkIns.filter((x) => week.includes(x.date)).length / 7} height={6} />
       </Card>
-      <Button label="Open the Winter Arc community" kind="secondary" icon="users" onPress={() => router.push('/community/camp')} />
+      <Button label="Open the Winter Arc community" kind="secondary" icon="users" onPress={() => router.push('/server/winter-arc' as never)} />
       <Button label="Leave challenge" kind="ghost" onPress={() => { s.leaveArc(); router.back(); }} />
     </Screen>
   );
