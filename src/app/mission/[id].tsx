@@ -50,7 +50,7 @@ export default function MissionDetail() {
         <IconTile icon={h.icon} color={colors.accentLight} size={48} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt v="hudS" color={colors.accentLight}>{done ? `COMPLETED ${at ? new Date(at).toTimeString().slice(0, 5) : ''}` : 'TODAY’S MISSION'}</Txt>
-          <Txt v="displayM">{title}</Txt>
+          <Txt v="poster">{title.toUpperCase()}</Txt>
         </View>
       </Row>
       <Row gap={6} style={{ flexWrap: 'wrap' }}>
