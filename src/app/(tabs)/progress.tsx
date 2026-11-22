@@ -1,119 +1,78 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/icon';
-import { ProgressBar, RankLine, Ring, StatTile } from '@/components/rpg';
-import { Card, Chip, IconTile, Row, Screen, SectionHeader, Txt } from '@/components/ui';
 import { CategoryChart } from '@/components/category-chart';
+import { CharacterCard } from '@/components/character';
+import { Icon } from '@/components/icon';
+import { ProgressBar, StatTile } from '@/components/rpg';
+import { Card, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { ACHIEVEMENTS } from '@/data/content';
-import { dateKey, lastDays, prettyDate } from '@/lib/dates';
-import { consistency, dayStats, isDone, isScheduled, streak, totalXp, useApp } from '@/store/app';
-import { colors, pillarColors } from '@/theme';
+import { pathStats } from '@/data/paths';
+import { lastDays } from '@/lib/dates';
+import { streak, useApp } from '@/store/app';
+import { colors, pathColors, radius } from '@/theme';
 
+/** Progress, simply: who you're becoming, this week, your skills, your achievements. */
 export default function Progress() {
   const s = useApp();
-  const [range, setRange] = useState<7 | 30 | 90>(7);
-  const days = lastDays(range);
-  const totals = days.reduce((a, d) => { const x = dayStats(s, d); return { p: a.p + x.planned, d: a.d + x.done }; }, { p: 0, d: 0 });
-  const xpRange = s.xp.filter((e) => days.includes(e.date)).reduce((a, e) => a + e.amount, 0);
-  const tasksDone = s.tasks.filter((t) => t.done && days.includes(t.date)).length;
-  const bestDay = Object.values(s.xp.reduce<Record<string, number>>((a, e) => ({ ...a, [e.date]: (a[e.date] ?? 0) + e.amount }), {})).reduce((a, b) => Math.max(a, b), 0);
-  const goalsDone = s.goals.filter((g) => g.completedAt).length;
-  const total = totalXp(s);
-
-  const links: { icon: IconName; title: string; sub: string; href: string }[] = [
-    { icon: 'flag', title: 'Daily report', sub: 'Completed, missed, reflection, weekly trend', href: '/report' },
-    { icon: 'user', title: 'Stats', sub: 'Level, six stats, unlocks', href: '/character' },
-    { icon: 'bolt', title: 'XP & rewards', sub: 'Every point and where it came from', href: '/xp' },
-    { icon: 'star', title: 'Achievements', sub: `${Object.keys(s.achievements).length} unlocked`, href: '/achievements' },
-    { icon: 'trophy', title: 'Leaderboards', sub: 'Global, friends, weekly', href: '/leaderboard' },
-    { icon: 'shield', title: 'Guilds', sub: 'Team up and compete', href: '/guilds' },
-    { icon: 'flame', title: 'Challenges', sub: 'Winter Arc, 30-day, Monk Mode…', href: '/challenges' },
-  ];
+  const [more, setMore] = useState(false);
+  const week = lastDays(7);
+  const weekXp = s.xp.filter((e) => week.includes(e.date)).reduce((a, e) => a + e.amount, 0);
+  const weekMissions = Object.values(s.completions).reduce((a, l) => a + l.filter((d) => week.includes(d)).length, 0);
+  const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
+  const paths = pathStats(s).filter((p) => !p.private || spiritual).sort((a, b) => b.xp - a.xp).slice(0, 4);
+  const got = ACHIEVEMENTS.filter((a) => s.achievements[a.id]).sort((a, b) => s.achievements[b.id] - s.achievements[a.id]);
 
   return (
     <Screen tabs>
       <Txt v="displayM">Progress</Txt>
-      <Row gap={8}>
-        {([7, 30, 90] as const).map((r) => <Chip key={r} label={r === 7 ? 'Week' : r === 30 ? 'Month' : '90 days'} selected={range === r} onPress={() => setRange(r)} />)}
-      </Row>
+      <CharacterCard onPress={() => router.push('/character')} />
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
-        <Ring progress={consistency(s) / 100} size={112}>
-          <Txt v="hudL">{consistency(s)}</Txt>
-          <Txt v="caption" color={colors.textTertiary}>CONSISTENCY</Txt>
-        </Ring>
-        <View style={{ flex: 1, gap: 6 }}>
-          <Txt v="headingS">{totals.p ? `${Math.round((totals.d / totals.p) * 100)}% of habits done` : 'No habits planned yet'}</Txt>
-          <Txt v="bodyS" color={colors.textSecondary}>Consistency weighs your last 7 days most. One missed day never resets it to zero.</Txt>
-        </View>
-      </Card>
-
+      <SectionHeader title="This week" />
       <Row gap={10}>
+        <StatTile value={String(weekMissions)} label="Missions" icon="check" />
+        <StatTile value={weekXp.toLocaleString('en-US')} label="XP" icon="bolt" />
         <StatTile value={String(streak(s))} label="Day streak" icon="flame" />
-        <StatTile value={xpRange.toLocaleString('en-US')} label="XP earned" icon="bolt" />
-        <StatTile value={String(tasksDone)} label="Tasks done" icon="check" />
       </Row>
-
-      <SectionHeader title="Daily completion" />
       <Card><WeekBars days={7} /></Card>
 
-      <SectionHeader title="Growth by category" />
-      <Card><CategoryChart xp={s.xp} range={range} /></Card>
+      <SectionHeader title="Skills" action="Skill tree" onAction={() => router.push('/tree' as never)} />
+      <Card style={{ gap: 12 }}>
+        {paths.map((p) => (
+          <Pressable key={p.id} onPress={() => router.push(`/tree/${p.id}` as never)} style={{ gap: 6 }}>
+            <Row between><Row gap={8}><Icon name={p.icon} size={16} color={pathColors[p.id]} /><Txt v="bodyMStrong">{p.name}</Txt></Row><Txt v="bodyS" color={colors.textSecondary}>Level {p.level}</Txt></Row>
+            <ProgressBar progress={p.xp > 0 ? p.progress : 0} height={6} color={pathColors[p.id]} />
+          </Pressable>
+        ))}
+      </Card>
 
-      <SectionHeader title="Rank" action="View" onAction={() => router.push('/rank')} />
-      <Card><RankLine total={total} achievements={Object.keys(s.achievements).length} bestStreak={s.bestStreak} /></Card>
+      <SectionHeader title={`Achievements · ${got.length}`} action="All" onAction={() => router.push('/achievements')} />
+      {got.length ? (
+        <Row gap={10}>
+          {got.slice(0, 3).map((a) => (
+            <View key={a.id} style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+              <Icon name="star" size={22} color={colors.legendary} />
+              <Txt v="caption" center numberOfLines={2} style={{ paddingHorizontal: 6 }}>{a.name}</Txt>
+            </View>
+          ))}
+        </Row>
+      ) : <Txt v="bodyS" color={colors.textTertiary}>Finish your first mission to earn one.</Txt>}
 
-      <SectionHeader title="Habits" />
-      <View style={{ gap: 8 }}>
-        {s.habits.map((h) => {
-          const planned = days.filter((d) => isScheduled(h, d) && new Date(d + 'T23:59:59').getTime() >= h.createdAt);
-          const done = planned.filter((d) => isDone(s, h.id, d)).length;
-          const pct = planned.length ? done / planned.length : 0;
-          return (
-            <Card key={h.id} style={{ gap: 8, paddingVertical: 12 }} onPress={() => router.push(`/habit/${h.id}`)}>
-              <Row between><Txt v="bodyMStrong">{h.title}</Txt><Txt v="hudS" color={colors.textSecondary}>{done}/{planned.length}</Txt></Row>
-              <ProgressBar progress={pct} height={6} color={pillarColors[h.pillar]} />
-            </Card>
-          );
-        })}
-      </View>
-
-      <SectionHeader title="Personal records" />
-      <Row gap={10}>
-        <StatTile value={bestDay.toLocaleString('en-US')} label="Best day XP" />
-        <StatTile value={String(goalsDone)} label="Goals done" />
-        <StatTile value={String(Object.values(s.completions).reduce((a, l) => a + l.length, 0))} label="Habits done" />
-      </Row>
-
-      {Object.keys(s.achievements).length > 0 && (
+      <Pressable onPress={() => { tap(); setMore(!more); }} style={{ alignSelf: 'center', padding: 8 }}>
+        <Txt v="bodyMStrong" color={colors.accentLight}>{more ? 'Hide stats' : 'More stats'}</Txt>
+      </Pressable>
+      {more && (
         <>
-          <SectionHeader title="Achievement history" action="All" onAction={() => router.push('/achievements')} />
-          <Card style={{ gap: 10 }}>
-            {ACHIEVEMENTS.filter((a) => s.achievements[a.id]).sort((a, b) => s.achievements[b.id] - s.achievements[a.id]).slice(0, 8).map((a) => (
-              <Row key={a.id} gap={10}>
-                <Icon name="star" size={16} color={colors.accentLight} />
-                <Txt v="bodyM" style={{ flex: 1 }}>{a.name}</Txt>
-                <Txt v="caption" color={colors.textTertiary}>{prettyDate(dateKey(new Date(s.achievements[a.id])))}</Txt>
-              </Row>
+          <Card><CategoryChart xp={s.xp} range={30} /></Card>
+          <Row gap={10}>
+            {[['Mission history', '/history'], ['XP history', '/xp'], ['Daily report', '/report']].map(([l, h]) => (
+              <Pressable key={l} onPress={() => router.push(h as never)} style={{ flex: 1, paddingVertical: 12, borderRadius: radius.lg, alignItems: 'center', backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}><Txt v="caption">{l}</Txt></Pressable>
             ))}
-          </Card>
+          </Row>
         </>
       )}
-
-      <View style={{ gap: 8 }}>
-        {links.map((l) => (
-          <Card key={l.title} onPress={() => router.push(l.href as never)} style={{ paddingVertical: 12 }}>
-            <Row>
-              <IconTile icon={l.icon} color={colors.accent} />
-              <View style={{ flex: 1, gap: 2 }}><Txt v="headingS">{l.title}</Txt><Txt v="bodyS" color={colors.textTertiary}>{l.sub}</Txt></View>
-              <Icon name="chevR" size={18} color={colors.textTertiary} />
-            </Row>
-          </Card>
-        ))}
-      </View>
     </Screen>
   );
 }

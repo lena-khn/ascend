@@ -7,6 +7,30 @@ export type MissionInfo = {
   done: string; // completion criteria
   short: { title: string; minutes: number };
   levels?: { beginner: string; intermediate: string; advanced: string };
+  learn?: Learn; // a 30-second lesson before or after doing it
+};
+
+export type Learn = { cards: string[]; quiz?: { q: string; options: string[]; answer: number; explain: string } };
+
+/** Short, practical lessons. General guidance only, never medical, legal or financial advice. */
+export const LESSONS: Record<string, Learn> = {
+  workout: { cards: ['Muscles grow from repeated, gradually harder training — plus rest.', 'Leave 1–3 reps “in the tank” on most sets. Form first, weight second.', 'Soreness isn’t the goal. Getting a little stronger each week is.'],
+    quiz: { q: 'What makes strength grow over weeks?', options: ['Training until you can’t move', 'Gradually harder sessions with rest between', 'Changing exercises every day'], answer: 1, explain: 'Progressive overload plus recovery is what builds strength.' } },
+  steps: { cards: ['Walking is the easiest movement to keep for life.', 'A brisk pace — you can talk, but not sing — is enough.', 'Daylight walks also help you sleep at night.'] },
+  read: { cards: ['Reading a little every day beats a big session once a month.', 'After reading, say one idea back in your own words. That makes it stick.', 'Leave the phone in another room while you read.'],
+    quiz: { q: 'Best way to remember what you read?', options: ['Re-read it three times', 'Explain one idea in your own words', 'Highlight every page'], answer: 1, explain: 'Recalling an idea yourself strengthens memory far more than re-reading.' } },
+  study: { cards: ['Testing yourself beats re-reading. Close the book and recall.', 'Spread practice over days instead of cramming.', 'Mix different problem types in one session.'],
+    quiz: { q: 'Which study method works best?', options: ['Re-reading notes', 'Self-testing from memory', 'Copying the textbook'], answer: 1, explain: 'Retrieval practice — testing yourself — is one of the best-supported study methods.' } },
+  focus: { cards: ['Pick one task before you start. Just one.', 'Phone in another room — even face-down on the desk distracts.', 'When your mind wanders, note it and come back. That’s the training.'],
+    quiz: { q: 'Where should your phone be during a focus block?', options: ['Face down on the desk', 'In another room', 'In your hand, on silent'], answer: 1, explain: 'Even a visible phone pulls attention. Out of sight works best.' } },
+  plan: { cards: ['Write the 1–3 things that matter most today.', 'Put the hardest one first, while your energy is high.', 'A short list you finish beats a long one you don’t.'] },
+  shutdown: { cards: ['Screens late at night push sleep back.', 'Put the phone away 30 minutes before bed.', 'Swap it for a book, stretching or planning tomorrow.'] },
+  breathe: { cards: ['Slow breathing — longer out than in — calms your body.', 'Try 4 seconds in, 6 seconds out.', 'Five minutes is enough to feel a difference.'] },
+  social: { cards: ['Confidence is built by doing, in small steps.', 'Start small: a question, a compliment, a hello.', 'Most people think about themselves far more than they judge you.'],
+    quiz: { q: 'How is social confidence built?', options: ['Waiting until you feel confident', 'Small brave actions, repeated', 'Avoiding awkward moments'], answer: 1, explain: 'Confidence follows action. Small, repeated steps make it easier each time.' } },
+  groom: { cards: ['A simple routine done daily beats an expensive one done rarely.', 'Cleanse, moisturise, and use sunscreen in the day.', 'Sleep and water show on your skin too.'] },
+  project: { cards: ['Spend less than you earn, and save the difference first.', 'An emergency fund protects you from small disasters becoming big ones.', 'Track spending for two weeks — you’ll spot easy wins.'],
+    quiz: { q: 'What’s a smart first money habit?', options: ['Saving what’s left at month end', 'Saving a set amount first, then spending', 'Investing everything at once'], answer: 1, explain: '“Pay yourself first” makes saving automatic. (General education, not financial advice.)' } },
 };
 
 export const MISSION_INFO: Record<string, MissionInfo> = {
@@ -89,6 +113,9 @@ const SPIRIT: MissionInfo = {
 };
 
 /** Info for a mission id, including spiritual practices (`spirit-N`). */
+/** The lesson for a mission, if it has one. */
+export const lessonFor = (mission?: string) => (mission ? LESSONS[mission] : undefined);
+
 export function missionInfo(id?: string): MissionInfo | null {
   if (!id) return null;
   if (id.startsWith('spirit')) return SPIRIT;

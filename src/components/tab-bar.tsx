@@ -9,7 +9,7 @@ import { colors, glow, radius } from '@/theme';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
-  plan: { label: 'Plan', icon: 'target' },
+  journey: { label: 'Journey', icon: 'target' },
   community: { label: 'Social', icon: 'users' },
   progress: { label: 'Progress', icon: 'chart' },
   profile: { label: 'Profile', icon: 'user' },

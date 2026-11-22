@@ -1,114 +1,228 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
 
+import { Companion, Falcon } from '@/components/companion';
 import { Icon } from '@/components/icon';
 import { missionTarget } from '@/components/mission';
 import { BigTimer, fmt, useTimer } from '@/components/timer';
-import { Button, Card, Chip, Empty, IconTile, Pill, Row, Screen, success, Toggle, TopBar, Txt } from '@/components/ui';
-import { missionInfo } from '@/data/missions';
-import { missionKind } from '@/data/paths';
-import { NEXT_LEVEL } from '@/lib/adapt';
+import { Button, Card, Chip, Empty, Pill, Row, Screen, success, tap, Toggle, TopBar, Txt } from '@/components/ui';
+import { lessonFor, missionInfo } from '@/data/missions';
+import { pathById, pathOfHabit } from '@/data/paths';
+import { todaysMissions } from '@/lib/adapt';
+import { falconSays } from '@/lib/companion';
+import { playSound } from '@/lib/sound';
 import { dateKey } from '@/lib/dates';
-import { XP } from '@/lib/xp';
-import { isDone, useApp } from '@/store/app';
-import { colors } from '@/theme';
+import { levelFromXp, XP } from '@/lib/xp';
+import { isDone, totalXp, useApp } from '@/store/app';
+import { colors, pathColors, radius, tint } from '@/theme';
+import { duration, easing } from '@/theme/motion';
 
 const DIFF = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD' } as const;
+type Stage = 'intro' | 'learn' | 'do' | 'celebrate';
 
-/** Everything about one mission: what, why, how, how long, what counts — and START. */
-export default function MissionDetail() {
+/**
+ * One mission as a small experience:
+ * intro (what, why, done-when) → a 30-second lesson → doing it (timer and steps) → celebration
+ * with XP, level progress and the next mission.
+ */
+export default function MissionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const s = useApp();
   const h = s.habits.find((x) => x.id === id);
-  const [timing, setTiming] = useState(false);
+  const today = dateKey();
+  const done = h ? isDone(s, h.id, today) : false;
+  const [stage, setStage] = useState<Stage>('intro');
+  const [card, setCard] = useState(0);
+  const [pick, setPick] = useState<number | null>(null);
+  const [checked, setChecked] = useState<number[]>([]);
+  const [adjust, setAdjust] = useState(false);
+  const [gain, setGain] = useState<{ xp: number; before: number } | null>(null);
+  const wasDone = useRef(done);
+  const xpBefore = useRef(totalXp(s));
   const info = missionInfo(h?.mission);
+  const lesson = lessonFor(h?.mission);
   const minutes = h ? (h.useShort && info ? info.short.minutes : h.minutes ?? 10) : 10;
   const timer = useTimer(minutes * 60, () => success());
+
+  // Missions finished on their own screen (workout, reading, focus) celebrate on return.
+  const total = totalXp(s);
+  useEffect(() => {
+    if (done && !wasDone.current) {
+      wasDone.current = true;
+      setGain({ xp: total - xpBefore.current, before: xpBefore.current });
+      playSound('complete'); // a level-up adds its own sound from the celebration
+      setStage('celebrate');
+    }
+  }, [done, total]);
+
+  const nextUp = todaysMissions(s).main.find((x) => x.id !== id && !isDone(s, x.id, today));
   if (!h) return <Screen><TopBar /><Empty icon="target" title="Mission not found" body="It may have been removed from your plan." /></Screen>;
 
-  const today = dateKey();
-  const done = isDone(s, h.id, today);
-  const at = s.completedAt[`${h.id}:${today}`];
+  const path = pathById(pathOfHabit(h));
+  const color = pathColors[path.id];
   const target = h.useShort ? null : missionTarget(h);
   const title = h.useShort && info ? info.short.title : h.title;
   const level = h.level ?? 'beginner';
-  const complete = () => { success(); s.toggleHabit(h.id); timer.reset(); setTiming(false); router.back(); };
+  const tone = s.prefs.tone;
 
+  const begin = () => {
+    s.acceptMission(title);
+    if (target) { router.push(target as never); return; }
+    setStage('do');
+    timer.start();
+  };
+  const complete = () => { success(); timer.reset(); s.toggleHabit(h.id); s.dropToasts(); };
+
+  // ---- Celebration ---------------------------------------------------------------------
+  if (stage === 'celebrate' && gain) {
+    const after = levelFromXp(gain.before + gain.xp);
+    const before = levelFromXp(gain.before);
+    const say = falconSays('done', tone, Math.floor(gain.before / 10));
+    return (
+      <Screen footer={nextUp ? <><Button label={`Next: ${nextUp.title}`} onPress={() => router.replace(`/mission/${nextUp.id}` as never)} /><Button label="Back home" kind="ghost" onPress={() => router.replace('/')} /></> : <Button label="Journey complete — back home" onPress={() => router.replace('/')} />}>
+        <View style={{ alignItems: 'center', gap: 14, paddingTop: 40 }}>
+          <Animated.View entering={ZoomIn.duration(duration.celebrate).easing(easing.enter)}>
+            <View style={{ width: 128, height: 128, borderRadius: 64, backgroundColor: tint(color, 0.22), borderWidth: 3, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="check" size={60} color={color} strokeWidth={3} />
+            </View>
+          </Animated.View>
+          <Animated.View entering={FadeInDown.delay(200).duration(duration.slow)} style={{ alignItems: 'center', gap: 6 }}>
+            <Txt v="hudS" color={color}>MISSION COMPLETE</Txt>
+            <Txt v="poster" center>{title.toUpperCase()}</Txt>
+            <Txt v="hudL" color={colors.accentLight}>{gain.xp > 0 ? `+${gain.xp} XP` : 'Daily XP cap reached'}</Txt>
+          </Animated.View>
+          <LevelBar from={before.progress} to={after.level > before.level ? 1 : after.progress} label={after.level > before.level ? `Level ${after.level} reached!` : `${after.toNext} XP to level ${after.level + 1}`} />
+          <Animated.View entering={FadeIn.delay(600)} style={{ alignSelf: 'stretch' }}><Companion line={say.line} mood="proud" /></Animated.View>
+          {nextUp && <Txt v="bodyS" color={colors.textSecondary}>Next on your journey: {nextUp.title}</Txt>}
+        </View>
+      </Screen>
+    );
+  }
+
+  // ---- 30-second lesson -----------------------------------------------------------------
+  if (stage === 'learn' && lesson) {
+    const onQuiz = card >= lesson.cards.length;
+    const q = lesson.quiz;
+    const last = onQuiz || !q && card === lesson.cards.length - 1;
+    return (
+      <Screen footer={onQuiz ? <Button label={pick === null ? 'Choose an answer' : 'Start the mission'} disabled={pick === null} onPress={begin} />
+        : <Button label={last ? 'Start the mission' : 'Next'} onPress={() => { if (last) begin(); else setCard(card + 1); }} />}>
+        <TopBar title="Quick lesson" />
+        <Row gap={6}>{Array.from({ length: lesson.cards.length + (q ? 1 : 0) }, (_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= card ? color : colors.bgRaised }} />)}</Row>
+        {!onQuiz ? (
+          <Animated.View key={card} entering={FadeInDown.duration(duration.base)} style={{ gap: 20, paddingTop: 20 }}>
+            <Falcon mood="happy" size={88} />
+            <Txt v="displayM">{lesson.cards[card]}</Txt>
+          </Animated.View>
+        ) : q ? (
+          <Animated.View entering={FadeInDown.duration(duration.base)} style={{ gap: 12, paddingTop: 12 }}>
+            <Txt v="hudS" color={color}>QUICK CHECK</Txt>
+            <Txt v="headingL">{q.q}</Txt>
+            {q.options.map((o, i) => {
+              const right = pick !== null && i === q.answer;
+              const wrong = pick === i && i !== q.answer;
+              return (
+                <Pressable key={o} disabled={pick !== null} onPress={() => { tap(); setPick(i); if (i === q.answer) success(); }}
+                  style={{ padding: 16, borderRadius: radius.lg, borderWidth: 2, borderBottomWidth: 4, borderColor: right ? color : wrong ? colors.danger : colors.glassBorder, backgroundColor: right ? tint(color, 0.16) : wrong ? tint(colors.danger, 0.12) : colors.glassCard }}>
+                  <Txt v="bodyMStrong">{o}</Txt>
+                </Pressable>
+              );
+            })}
+            {pick !== null && <Companion line={pick === q.answer ? `Exactly! ${q.explain}` : `Not quite. ${q.explain}`} mood={pick === q.answer ? 'cheer' : 'calm'} size={52} />}
+          </Animated.View>
+        ) : null}
+      </Screen>
+    );
+  }
+
+  // ---- Doing it ----------------------------------------------------------------------------
+  if (stage === 'do') {
+    const steps = info?.steps ?? [];
+    return (
+      <Screen footer={<><Button label="I did it" onPress={complete} /><Button label="Stop" kind="ghost" onPress={() => { timer.reset(); setStage('intro'); }} /></>}>
+        <TopBar title={title} />
+        <BigTimer value={fmt(timer.left)} progress={timer.progress} label={timer.running ? 'IN PROGRESS' : 'PAUSED'} />
+        {steps.length > 0 && (
+          <Card style={{ gap: 10 }}>
+            <Txt v="hudS" color={color}>STEPS</Txt>
+            {steps.map((st, i) => {
+              const ok = checked.includes(i);
+              return (
+                <Pressable key={st} onPress={() => { tap(); setChecked(ok ? checked.filter((x) => x !== i) : [...checked, i]); }} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: ok ? color : colors.borderStrong, backgroundColor: ok ? color : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{ok && <Icon name="check" size={14} color={colors.bgBase} strokeWidth={3} />}</View>
+                  <Txt v="bodyM" style={{ flex: 1, textDecorationLine: ok ? 'line-through' : 'none' }} color={ok ? colors.textTertiary : colors.textPrimary}>{st}</Txt>
+                </Pressable>
+              );
+            })}
+          </Card>
+        )}
+        {info && <Txt v="bodyS" color={colors.textSecondary} center>Done when: {info.done}</Txt>}
+      </Screen>
+    );
+  }
+
+  // ---- Intro -----------------------------------------------------------------------------------
+  const intro = falconSays(lesson ? 'lesson' : 'start', tone, h.title.length);
   const footer = done ? (
     <Button label="Request a correction" kind="ghost" onPress={() => router.push(`/correct?kind=habit&id=${h.id}` as never)} />
-  ) : timing ? (
-    <><Button label="I did it" onPress={complete} /><Button label="Stop timer" kind="ghost" onPress={() => { timer.reset(); setTiming(false); }} /></>
   ) : (
-    <><Button label="Start mission" onPress={() => { s.acceptMission(title); if (target) router.push(target as never); else { setTiming(true); timer.start(); } }} />
+    <><Button label="Start mission" onPress={() => (lesson ? setStage('learn') : begin())} />
       {!target && <Button label="Already done — mark complete" kind="ghost" onPress={complete} />}</>
   );
-
   return (
     <Screen footer={footer}>
       <TopBar title="" />
-      <Row>
-        <IconTile icon={h.icon} color={colors.accentLight} size={48} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt v="hudS" color={colors.accentLight}>{done ? `COMPLETED ${at ? new Date(at).toTimeString().slice(0, 5) : ''}` : missionKind(h).toUpperCase()}</Txt>
-          <Txt v="poster">{title.toUpperCase()}</Txt>
+      <View style={{ alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: tint(color, 0.2), borderWidth: 3, borderBottomWidth: 7, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={done ? 'check' : h.icon} size={50} color={color} />
         </View>
-      </Row>
-      <Row gap={6} style={{ flexWrap: 'wrap' }}>
-        <Pill label={`${minutes} MIN`} /><Pill label={DIFF[h.difficulty]} /><Pill label={`+${XP.habit[h.difficulty]} XP`} color={colors.accentLight} />
-        {h.private && <Pill label="PRIVATE" />}
-        {h.useShort && <Pill label="SHORT VERSION" color={colors.accentLight} />}
-      </Row>
-
-      {timing ? (
-        <BigTimer value={fmt(timer.left)} progress={timer.progress} label={timer.running ? 'IN PROGRESS' : 'PAUSED'} />
-      ) : (
+        <Txt v="hudS" color={color}>{done ? 'COMPLETED TODAY' : path.mission.toUpperCase()}</Txt>
+        <Txt v="poster" center>{title.toUpperCase()}</Txt>
+        <Row gap={6}><Pill label={`${minutes} MIN`} /><Pill label={DIFF[h.difficulty]} /><Pill label={`+${XP.habit[h.difficulty]} XP`} color={colors.accentLight} /></Row>
+      </View>
+      {!done && <Companion line={intro.line} mood={intro.mood} size={52} />}
+      {info && (
+        <Card style={{ gap: 10 }}>
+          <Txt v="hudS" color={color}>OBJECTIVE</Txt>
+          <Txt v="bodyM">{info.done}</Txt>
+          <Txt v="hudS" color={color}>WHY IT MATTERS</Txt>
+          <Txt v="bodyM" color={colors.textSecondary}>{info.why}</Txt>
+          {info.levels && <Txt v="bodyS" color={colors.textTertiary}>Your level: {info.levels[level]}</Txt>}
+        </Card>
+      )}
+      {!done && (
         <>
-          {h.detail && <Txt v="bodyL" color={colors.textSecondary}>{h.detail}</Txt>}
-          {info && (
-            <>
-              <Card style={{ gap: 6 }}>
-                <Txt v="hudS" color={colors.accentLight}>WHY IT MATTERS</Txt>
-                <Txt v="bodyM">{info.why}</Txt>
-              </Card>
-              <Card style={{ gap: 8 }}>
-                <Txt v="hudS" color={colors.accentLight}>HOW TO DO IT</Txt>
-                {info.levels && <Txt v="bodyS" color={colors.textSecondary}>Your level: {info.levels[level]}</Txt>}
-                {info.steps.map((st, i) => <Row key={st} gap={10} style={{ alignItems: 'flex-start' }}><Txt v="hudS" color={colors.accent} style={{ width: 14 }}>{i + 1}</Txt><Txt v="bodyM" style={{ flex: 1 }}>{st}</Txt></Row>)}
-              </Card>
-              <Card style={{ gap: 6 }}>
-                <Txt v="hudS" color={colors.accentLight}>WHAT COUNTS AS DONE</Txt>
-                <Row gap={8}><Icon name="check" size={16} color={colors.accentLight} /><Txt v="bodyM" style={{ flex: 1 }}>{info.done}</Txt></Row>
-              </Card>
-            </>
-          )}
-          {!done && (
+          <Pressable onPress={() => setAdjust(!adjust)} style={{ alignSelf: 'center', padding: 6 }}><Txt v="bodyS" color={colors.textTertiary}>{adjust ? 'Hide options' : 'Adjust this mission'}</Txt></Pressable>
+          {adjust && (
             <Card style={{ gap: 10 }}>
-              <Txt v="hudS" color={colors.textSecondary}>ADJUST</Txt>
-              {info && (
-                <Row between>
-                  <View style={{ flex: 1, paddingRight: 12 }}><Txt v="bodyMStrong">Short version</Txt><Txt v="bodyS" color={colors.textTertiary}>{info.short.title} · {info.short.minutes} min</Txt></View>
-                  <Toggle label="Short version" value={!!h.useShort} onChange={(v) => s.updateHabit(h.id, { useShort: v })} />
-                </Row>
-              )}
-              {info?.levels && (
-                <Row gap={8}>{(['beginner', 'intermediate', 'advanced'] as const).map((l) => <Chip key={l} label={l[0].toUpperCase() + l.slice(1)} selected={level === l} onPress={() => s.updateHabit(h.id, { level: l })} />)}</Row>
-              )}
+              {info && <Row between><View style={{ flex: 1, paddingRight: 12 }}><Txt v="bodyMStrong">Short version</Txt><Txt v="bodyS" color={colors.textTertiary}>{info.short.title} · {info.short.minutes} min</Txt></View><Toggle label="Short version" value={!!h.useShort} onChange={(v) => s.updateHabit(h.id, { useShort: v })} /></Row>}
+              {info?.levels && <Row gap={8}>{(['beginner', 'intermediate', 'advanced'] as const).map((l) => <Chip key={l} label={l[0].toUpperCase() + l.slice(1)} selected={level === l} onPress={() => s.updateHabit(h.id, { level: l })} />)}</Row>}
+              <Txt v="bodyS" color={colors.textSecondary}>Reminder</Txt>
+              <Row gap={8} style={{ flexWrap: 'wrap' }}>{([null, 5, 10, 30] as const).map((b) => <Chip key={String(b)} label={b === null ? 'Off' : `${b} min before`} selected={(h.remind?.before ?? 10) === b} onPress={() => s.updateHabit(h.id, { remind: { before: b, overdue: h.remind?.overdue ?? true } })} />)}</Row>
               <Button label="Not today — move to tomorrow" kind="secondary" onPress={() => { s.skipToday(h.id); router.back(); }} />
-              <Txt v="caption" color={colors.textTertiary}>Moving a mission isn’t a miss. It’s back on your list tomorrow.</Txt>
+              <Txt v="caption" color={colors.textTertiary}>Moving a mission isn’t a miss. It’s back tomorrow.</Txt>
             </Card>
           )}
-          <Card style={{ gap: 8 }}>
-            <Txt v="hudS" color={colors.textSecondary}>REMINDER</Txt>
-            <Row gap={8} style={{ flexWrap: 'wrap' }}>
-              {([null, 5, 10, 30] as const).map((b) => <Chip key={String(b)} label={b === null ? 'Off' : `${b} min before`} selected={(h.remind?.before ?? 10) === b} onPress={() => s.updateHabit(h.id, { remind: { before: b, overdue: h.remind?.overdue ?? true } })} />)}
-            </Row>
-            <Row between><Txt v="bodyM">Nudge if still open 2 h later</Txt><Toggle label="Overdue nudge" value={h.remind?.overdue ?? true} onChange={(v) => s.updateHabit(h.id, { remind: { before: h.remind?.before ?? 10, overdue: v } })} /></Row>
-            <Txt v="caption" color={colors.textTertiary}>At {h.time} · quiet hours {s.prefs.quietStart}–{s.prefs.quietEnd}</Txt>
-          </Card>
-          {h.level && h.level !== 'advanced' && <Txt v="caption" color={colors.textTertiary} center>Next level: {NEXT_LEVEL[h.level]}. Your coach will suggest it when you’re ready.</Txt>}
         </>
       )}
     </Screen>
+  );
+}
+
+/** XP bar that fills from where you were to where you are now. */
+function LevelBar({ from, to, label }: { from: number; to: number; label: string }) {
+  const reduce = useReducedMotion();
+  const w = useSharedValue(reduce ? to : from);
+  useEffect(() => { w.value = withDelay(400, withTiming(to, { duration: reduce ? 0 : 900 })); }, [w, to, reduce]);
+  const st = useAnimatedStyle(() => ({ width: `${Math.max(2, w.value * 100)}%` }));
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 6 }}>
+      <View style={{ height: 14, borderRadius: 7, backgroundColor: colors.bgRaised, overflow: 'hidden' }}>
+        <Animated.View style={[{ height: '100%', borderRadius: 7, backgroundColor: colors.accent }, st]} />
+      </View>
+      <Txt v="bodyS" color={colors.textSecondary} center>{label}</Txt>
+    </View>
   );
 }

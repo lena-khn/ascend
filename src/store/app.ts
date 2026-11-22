@@ -137,6 +137,7 @@ type State = {
 type Actions = {
   setCharacter: (p: Partial<State['character']>) => void;
   acceptMission: (title: string) => void;
+  dropToasts: () => void;
   openDay: (date: string, missions: number) => void;
   startBoss: (id: string) => void;
   quitBoss: (id: string) => void;
@@ -563,6 +564,7 @@ export const useApp = create<State & Actions>()(
         dismissAdapt: (key) => set((s) => ({ adaptDismissed: [...s.adaptDismissed, key] })),
         startComeback: (date) => set({ comebackStart: date }),
         setCharacter: (p) => set((s) => ({ character: { ...s.character, ...p } })),
+        dropToasts: () => set((s) => ({ celebrations: s.celebrations.filter((c) => c.type !== 'xp' && c.type !== 'accepted') })),
         acceptMission: (title) => set((s) => ({ celebrations: [...s.celebrations, { type: 'accepted', title }] })),
         openDay: (date, missions) => set((s) => (s.lastOpened === date ? {} : { lastOpened: date, celebrations: s.lastOpened && missions > 0 ? [...s.celebrations, { type: 'newDay', count: missions }] : s.celebrations })),
         startBoss: (id) => set((s) => ({ bosses: { ...s.bosses, [id]: { start: dateKey(), stage: 0 } } })),

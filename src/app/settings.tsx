@@ -51,7 +51,7 @@ export default function Settings() {
         <Line label="Motivational quotes" sub="Show quotes on Home and in reports" value={s.prefs.quotes} onChange={(v) => s.setPrefs({ quotes: v })} />
         <Line label="Calmer celebrations" sub="Skip small XP pop-ups; keep level-ups" value={s.prefs.reduceCelebrations} onChange={(v) => s.setPrefs({ reduceCelebrations: v })} />
         <Line label="Haptics" sub="Small vibrations for taps, completions and level-ups" value={s.prefs.haptics !== false} onChange={(v) => s.setPrefs({ haptics: v })} />
-        <Txt v="bodyS" color={colors.textTertiary}>Sound effects aren’t in the app yet.</Txt>
+        <Line label="Sounds" sub="Short reward sounds for missions and level-ups (silent when your phone is)" value={s.prefs.sound} onChange={(v) => s.setPrefs({ sound: v })} />
       </Card>
       <SectionHeader title="Home screen" />
       <Card style={{ gap: 4 }}>

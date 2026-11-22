@@ -17,21 +17,15 @@ export default function Profile() {
   const paths = PATHS.filter((p) => s.profile.paths.includes(p.id));
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
 
+  // Profile holds what belongs to you. Missions live in Journey, stats in Progress, people in Community.
   const items: { icon: IconName; title: string; sub: string; href: string }[] = [
-    { icon: 'user', title: 'Character', sub: 'Crest, title, cosmetics, attributes', href: '/character' },
-    { icon: 'chart', title: 'Skill tree', sub: 'Ten real-life paths', href: '/tree' },
-    { icon: 'swords', title: 'Boss challenges', sub: 'Big goals in stages', href: '/bosses' },
-    { icon: 'flag', title: 'Quest log', sub: 'Daily, weekly, main and side quests', href: '/quests' },
-    { icon: 'target', title: 'My plan', sub: 'Review or regenerate', href: '/your-plan' },
-    { icon: 'bell', title: 'Notifications', sub: 'Reminders and quiet hours', href: '/notifications' },
-    { icon: 'flame', title: 'Winter Arc & challenges', sub: s.arc ? 'Your contract and check-ins' : 'Join a season', href: s.arc ? `/challenge/${s.arc.challengeId}` : '/challenges' },
-    { icon: 'users', title: 'Multiplayer', sub: 'Rankings, guilds, friends, servers', href: '/community' },
-    { icon: 'message', title: 'Messages', sub: 'Chats and requests', href: '/messages' },
+    { icon: 'user', title: 'Character', sub: 'Crest, title, frames and effects', href: '/character' },
     { icon: 'eye', title: 'Public profile', sub: 'Username, sharing, who can message you', href: '/public-profile' },
-    { icon: 'star', title: 'Achievements', sub: `${Object.keys(s.achievements).length} unlocked`, href: '/achievements' },
-    { icon: 'sparkles', title: 'Game Master', sub: 'Next best mission, plan help', href: '/coach' },
+    { icon: 'target', title: 'My plan', sub: 'Your answers and plan', href: '/your-plan' },
+    { icon: 'bell', title: 'Reminders', sub: 'Notifications and quiet hours', href: '/notifications' },
     ...(spiritual ? [{ icon: 'heart' as IconName, title: 'Spiritual growth', sub: 'Private journey', href: '/spiritual' }] : []),
-    { icon: 'settings', title: 'Settings & privacy', sub: 'Notifications, privacy, account', href: '/settings' },
+    { icon: 'crown', title: 'Premium', sub: 'Your subscription', href: '/subscription' },
+    { icon: 'settings', title: 'Settings & privacy', sub: 'Sounds, haptics, privacy, account', href: '/settings' },
   ];
 
   return (

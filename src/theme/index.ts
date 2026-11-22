@@ -41,6 +41,20 @@ export const pillarColors = {
 
 export type Pillar = keyof typeof pillarColors;
 
+// Soft accents for skill paths. Used only on journey nodes and badges; the app stays dark blue.
+export const pathColors = {
+  strength: '#5FA38E',
+  discipline: '#5B8CFF',
+  intelligence: '#9284C8',
+  confidence: '#D0946A',
+  appearance: '#C98AA4',
+  productivity: '#5AA3BF',
+  wealth: '#C9A85A',
+  spirituality: '#A3B4DE',
+  resilience: '#86AD7E',
+  creativity: '#B596D1',
+} as const;
+
 /** Hex colour with alpha, e.g. tint('#2F6BFF', 0.16). */
 export function tint(hex: string, alpha: number): string {
   const h = hex.replace('#', '');

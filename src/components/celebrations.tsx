@@ -14,6 +14,7 @@ import { COSMETICS, unlockedAtLevel } from '@/data/cosmetics';
 import { pathById, pathGains } from '@/data/paths';
 import { dateKey } from '@/lib/dates';
 import { online, postActivity } from '@/lib/social';
+import { playSound } from '@/lib/sound';
 import { exerciseById } from '@/data/training';
 import { rankOf, totalXp, useApp } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
@@ -54,10 +55,12 @@ export function CelebrationHost() {
     if (!current) return;
     if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr' || current.type === 'path' || current.type === 'accepted' || current.type === 'newDay') {
       if (current.type === 'path' || current.type === 'accepted') success();
+      if (current.type === 'achievement' || current.type === 'path') playSound('complete');
       const t = setTimeout(pop, current.type === 'xp' ? 1600 : current.type === 'accepted' ? 1300 : 2600);
       return () => clearTimeout(t);
     }
     success();
+    if (current.type === 'level' || current.type === 'rank' || current.type === 'boss') playSound('levelup');
   }, [current, pop]);
 
   if (!current) return null;
@@ -155,7 +158,7 @@ export function CelebrationHost() {
         {current.type === 'level' && <Txt v="hudS" color={colors.textTertiary}>{r.next ? `${r.toNext.toLocaleString('en-US')} XP TO ${r.next.name.toUpperCase()}` : 'HIGHEST RANK'}</Txt>}
       </View>
       <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24, gap: 10 }}>
-        {(current.type === 'community' || (unlocked && unlocked.min > 0)) && <Button label="Open community" onPress={() => { pop(); router.push('/communities'); }} />}
+        {(current.type === 'community' || (unlocked && unlocked.min > 0)) && <Button label="Open community" onPress={() => { pop(); router.push('/servers' as never); }} />}
         {current.type === 'allDone' && <Button label="Share my day" kind="secondary" onPress={() => { pop(); router.push('/community'); }} />}
         {rewards.length > 0 && <Button label="Equip on my character" kind="secondary" onPress={() => { pop(); router.push('/character'); }} />}
         <Button label="Continue" kind={current.type === 'community' || (unlocked && unlocked.min > 0) ? 'ghost' : 'primary'} onPress={pop} />

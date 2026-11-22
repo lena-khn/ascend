@@ -54,7 +54,8 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      ["expo-audio", { "microphonePermission": false }]
     ],
     "experiments": {
       "typedRoutes": true,
