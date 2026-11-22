@@ -85,6 +85,7 @@ function Room({ me, server }: { me: string; server: Sv }) {
           <Row gap={8} style={{ paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.glassBorder }}>
             <Pressable accessibilityLabel={sidebar ? 'Hide channels' : 'Show channels'} onPress={() => setSidebar(!sidebar)}><Icon name="more" size={18} color={colors.textSecondary} /></Pressable>
             <View style={{ flex: 1 }}><Txt v="bodyMStrong" numberOfLines={1}># {ch.name}</Txt><Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{ch.topic}</Txt></View>
+            {member && !isGuild && <Pressable accessibilityRole="button" onPress={async () => { await setServer(me, server.id, false); joined.reload(); }}><Txt v="caption" color={colors.textTertiary}>Leave</Txt></Pressable>}
           </Row>
           <ScrollView contentContainerStyle={{ padding: 12, gap: 12 }}>
             {msgs.length === 0 && <Txt v="bodyS" color={colors.textTertiary}>No messages in #{ch.name} yet. Start the conversation.</Txt>}

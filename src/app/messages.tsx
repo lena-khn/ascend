@@ -55,7 +55,7 @@ function Inbox({ me }: { me: string }) {
           ))}
         </View>
       )}
-      <Txt v="caption" color={colors.textTertiary} center>Choose who can message you in Settings → Privacy.</Txt>
+      <Txt v="caption" color={colors.textTertiary} center>Choose who can message you in Profile → Public profile.</Txt>
     </>
   );
 }

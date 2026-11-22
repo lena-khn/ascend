@@ -77,7 +77,7 @@ function Guild({ id, me }: { id: string; me: string }) {
           </Pressable>
         ))}
       </View>
-      {isMember && <Button label="Leave guild" kind="ghost" onPress={() => run(async () => { await leaveGuild(); router.back(); })} />}
+      {isMember && <Button label="Leave guild" kind="ghost" onPress={() => run(async () => { await leaveGuild(); router.replace('/guilds' as never); })} />}
     </>
   );
 }
