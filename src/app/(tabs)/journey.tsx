@@ -99,7 +99,7 @@ export default function Journey() {
         const h = s.habits.find((x) => x.id === t.habitId);
         return (
           <View key={t.key} style={{ gap: 8 }}>
-            <Companion line={t.body} mood={t.kind === 'level-up' ? 'proud' : 'calm'} size={52} />
+            <Companion line={t.body} mood={t.kind === 'level-up' ? 'proud' : 'calm'} size={64} />
             <Row gap={10} style={{ justifyContent: 'flex-end' }}>
               <Pressable onPress={() => { tap(); s.dismissAdapt(t.key); }}><Txt v="bodyS" color={colors.textTertiary}>Not now</Txt></Pressable>
               <Pressable onPress={() => { tap(); if (h) s.updateHabit(h.id, t.kind === 'level-up' ? { level: NEXT_LEVEL[h.level ?? 'beginner'], useShort: false, minutes: Math.round((h.minutes ?? 10) * 1.25) } : { useShort: true }); s.dismissAdapt(t.key); }}

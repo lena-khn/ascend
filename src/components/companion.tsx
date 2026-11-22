@@ -22,8 +22,8 @@ export function Falcon({ mood = 'happy', size = 72 }: { mood?: Mood; size?: numb
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }] }));
   const wing = mood === 'cheer' ? -6 : 0;
   return (
-    <Animated.View style={[{ width: size, height: size }, st]}>
-      <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityLabel={`Falcon companion, ${mood}`}>
+    <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }, st]}>
+      <Svg width={size * 0.92} height={size * 0.92} viewBox="2 4 60 60" accessibilityLabel={`Falcon companion, ${mood}`}>
         <Defs>
           <LinearGradient id="cmp" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={colors.accentLight} />
@@ -32,13 +32,16 @@ export function Falcon({ mood = 'happy', size = 72 }: { mood?: Mood; size?: numb
         </Defs>
         <G transform={`translate(0 ${wing})`}><Path d={FALCON_PATHS.leftWing} fill="url(#cmp)" /><Path d={FALCON_PATHS.rightWing} fill="url(#cmp)" /></G>
         <Path d={FALCON_PATHS.tail} fill={colors.accent} />
-        <Path d={FALCON_PATHS.head} fill={colors.textPrimary} />
+        {/* A rounder head than the logo so the face reads at small sizes */}
+        <Path d="M32 13.5c5 0 8.5 3.8 8.5 8.8 0 5.6-4 9.7-8.5 9.7s-8.5-4.1-8.5-9.7c0-5 3.5-8.8 8.5-8.8z" fill={colors.textPrimary} />
+        <Path d="M30.2 26.2h3.6L32 29.4z" fill={colors.accent} />
         {mood === 'sleepy' ? (
-          <Path d="M29.6 23.2h1.6M32.8 23.2h1.6" stroke={colors.bgBase} strokeWidth={0.9} strokeLinecap="round" />
+          <Path d="M27.2 22.4h3M33.8 22.4h3" stroke={colors.bgBase} strokeWidth={1.4} strokeLinecap="round" />
         ) : (
-          <><Circle cx={30.4} cy={23.2} r={0.95} fill={colors.bgBase} /><Circle cx={33.6} cy={23.2} r={0.95} fill={colors.bgBase} /></>
+          <><Circle cx={28.8} cy={22.2} r={1.9} fill={colors.bgBase} /><Circle cx={35.2} cy={22.2} r={1.9} fill={colors.bgBase} />
+            <Circle cx={29.4} cy={21.6} r={0.6} fill={colors.textPrimary} /><Circle cx={35.8} cy={21.6} r={0.6} fill={colors.textPrimary} /></>
         )}
-        {(mood === 'happy' || mood === 'proud' || mood === 'cheer') && <Path d="M30.6 26 Q32 27.2 33.4 26" stroke={colors.bgBase} strokeWidth={0.7} fill="none" strokeLinecap="round" />}
+        {(mood === 'happy' || mood === 'proud' || mood === 'cheer') && <><Circle cx={26.6} cy={25.6} r={1.1} fill={colors.accentLight} opacity={0.5} /><Circle cx={37.4} cy={25.6} r={1.1} fill={colors.accentLight} opacity={0.5} /></>}
         {mood === 'proud' && <G fill={colors.legendary}><Path d="M50 8l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1z" /><Path d="M12 6l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z" /></G>}
         {mood === 'sleepy' && <Path d="M44 10h4l-4 4h4" stroke={colors.textSecondary} strokeWidth={1} fill="none" />}
       </Svg>
@@ -47,7 +50,7 @@ export function Falcon({ mood = 'happy', size = 72 }: { mood?: Mood; size?: numb
 }
 
 /** The falcon with a short speech bubble. Used sparingly, at the moments that matter. */
-export function Companion({ line, mood = 'happy', size = 64 }: { line: string; mood?: Mood; size?: number }) {
+export function Companion({ line, mood = 'happy', size = 76 }: { line: string; mood?: Mood; size?: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Falcon mood={mood} size={size} />

@@ -130,7 +130,7 @@ export default function MissionScreen() {
                 </Pressable>
               );
             })}
-            {pick !== null && <Companion line={pick === q.answer ? `Exactly! ${q.explain}` : `Not quite. ${q.explain}`} mood={pick === q.answer ? 'cheer' : 'calm'} size={52} />}
+            {pick !== null && <Companion line={pick === q.answer ? `Exactly! ${q.explain}` : `Not quite. ${q.explain}`} mood={pick === q.answer ? 'cheer' : 'calm'} size={64} />}
           </Animated.View>
         ) : null}
       </Screen>
@@ -182,7 +182,7 @@ export default function MissionScreen() {
         <Txt v="poster" center>{title.toUpperCase()}</Txt>
         <Row gap={6}><Pill label={`${minutes} MIN`} /><Pill label={DIFF[h.difficulty]} /><Pill label={`+${XP.habit[h.difficulty]} XP`} color={colors.accentLight} /></Row>
       </View>
-      {!done && <Companion line={intro.line} mood={intro.mood} size={52} />}
+      {!done && <Companion line={intro.line} mood={intro.mood} size={64} />}
       {info && (
         <Card style={{ gap: 10 }}>
           <Txt v="hudS" color={color}>OBJECTIVE</Txt>
