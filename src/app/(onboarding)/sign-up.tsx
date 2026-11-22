@@ -1,8 +1,10 @@
+import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
+import { friendly } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useDraft } from '@/store/onboarding';
 import { colors } from '@/theme';
@@ -12,18 +14,32 @@ export default function SignUp() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const create = async () => {
     setError(null);
     if (!name.trim() || !email.includes('@') || password.length < 8) { setError('Add your name, a valid email and a password of at least 8 characters.'); return; }
     if (supabase) {
       setBusy(true);
-      const { error: e } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() } } });
+      const { data, error: e } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() }, emailRedirectTo: Linking.createURL('/auth-callback') } });
       setBusy(false);
-      if (e) { setError(e.message); return; }
+      if (e) { setError(friendly(e.message)); return; }
+      // Email confirmation is on: no session until the link in the email is opened.
+      if (!data.session) { setSent(true); return; }
     }
     router.push('/about');
   };
+
+  if (sent) {
+    return (
+      <Screen footer={<><Button label="Resend email" kind="secondary" onPress={async () => { const r = await supabase?.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: Linking.createURL('/auth-callback') } }); setError(r?.error ? friendly(r.error.message) : 'Sent again. Check your inbox and spam folder.'); }} /><Button label="I’ve confirmed — log in" onPress={() => router.replace('/log-in')} /></>}>
+        <TopBar />
+        <Txt v="displayM">Check your email</Txt>
+        <Txt v="bodyM" color={colors.textSecondary}>We sent a confirmation link to {email.trim()}. Open it on this device to finish signing in. It can take a minute — check spam too.</Txt>
+        {error && <Txt v="bodyS" color={colors.textSecondary}>{error}</Txt>}
+      </Screen>
+    );
+  }
 
   return (
     <Screen footer={<><Button label={busy ? 'Creating…' : 'Create account'} onPress={create} disabled={busy} /><Txt v="caption" color={colors.textTertiary} center>We’ll email you a link to confirm your account. By continuing you agree to the Terms and Privacy Policy.</Txt></>}>

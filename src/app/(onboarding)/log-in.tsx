@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { Button, Input, Screen, TopBar, Txt } from '@/components/ui';
 import { supabase } from '@/lib/supabase';
+import { friendly } from '@/lib/auth';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -13,13 +14,14 @@ export default function LogIn() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const onboarded = useApp((s) => s.profile.onboarded);
 
   const logIn = async () => {
     setError(null);
     if (!supabase) { setError(onboarded ? null : 'Accounts connect once the backend is set up. Start with “Get started” for now.'); if (onboarded) router.replace('/'); return; }
     const { error: e } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (e) { setError(e.message); return; }
+    if (e) { setError(friendly(e.message)); setUnconfirmed(/not confirmed/i.test(e.message)); return; }
     router.replace(onboarded ? '/' : '/about');
   };
 
@@ -45,6 +47,7 @@ export default function LogIn() {
       <Txt v="bodyMStrong" color={colors.accentLight} onPress={forgot} accessibilityRole="button">Forgot password?</Txt>
       {error && <Txt v="bodyS" color={colors.danger}>{error}</Txt>}
       {info && <Txt v="bodyS" color={colors.textSecondary}>{info}</Txt>}
+      {unconfirmed && <Txt v="bodyMStrong" color={colors.accentLight} accessibilityRole="button" onPress={async () => { const r = await supabase?.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: Linking.createURL('/auth-callback') } }); setInfo(r?.error ? friendly(r.error.message) : 'Confirmation email sent again. Check spam too.'); }}>Resend confirmation email</Txt>}
     </Screen>
   );
 }
