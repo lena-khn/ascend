@@ -56,7 +56,7 @@ function World({ me }: { me: string }) {
       <Card onPress={() => router.push('/leaderboard')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderColor: l.color }}>
         <LeagueBadge id={l.id} size={48} />
         <View style={{ flex: 1, gap: 2 }}>
-          <Txt v="headingM" color={l.color}>{l.name} League</Txt>
+          <Txt v="headingM">{l.name} League</Txt>
           <Txt v="bodyS" color={colors.textSecondary}>{place.data ? `#${place.data.place} of ${place.data.players} · ${place.data.xp.toLocaleString('en-US')} XP` : 'Complete a mission to get placed'}</Txt>
           <Txt v="caption" color={colors.textTertiary}>{sz.daysLeft} days {sz.hoursLeft} h left in the season</Txt>
         </View>

@@ -77,7 +77,7 @@ export const Grid = ({ children }: { children: ReactNode }) => <View style={{ fl
 export function ChoiceBox({ label, sub, selected, onPress }: { label: string; sub?: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} onPress={() => { tap(); onPress(); }}
-      style={[{ minHeight: 60, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderColor: selected ? colors.accent : colors.borderStrong, backgroundColor: selected ? '#0B1430' : colors.bgSurface }, selected && glow]}>
+      style={[{ minHeight: 60, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center', gap: 2, borderColor: selected ? colors.accent : colors.borderStrong, backgroundColor: selected ? colors.accentSoft : colors.bgSurface }, selected && glow]}>
       <Txt v="headingS" center>{label}</Txt>
       {sub && <Txt v="bodyS" color={colors.textTertiary} center>{sub}</Txt>}
     </Pressable>
@@ -92,7 +92,7 @@ export function PillSelect({ options, selected, onToggle }: { options: string[];
         const on = selected.includes(o);
         return (
           <Pressable key={o} onPress={() => { tap(); onToggle(o); }} accessibilityRole="checkbox" accessibilityState={{ checked: on }}
-            style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? '#0B1430' : colors.bgSurface }}>
+            style={{ paddingHorizontal: 14, paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? colors.accentSoft : colors.bgSurface }}>
             <Txt v="bodyMStrong" color={on ? colors.textPrimary : colors.textSecondary}>{o}</Txt>
           </Pressable>
         );

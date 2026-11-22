@@ -7,7 +7,7 @@ import { BOSSES } from '@/data/bosses';
 import { COSMETICS } from '@/data/cosmetics';
 import { pathStats } from '@/data/paths';
 import { levelFromXp } from '@/lib/xp';
-import { rankOf, totalXp, useApp } from '@/store/app';
+import { rankOf, streak, totalXp, useApp } from '@/store/app';
 
 // Cloud sync. The phone stays the source of truth (it works offline); when signed in we
 //  1. back up the whole progress snapshot (private, RLS) a few seconds after changes,
@@ -34,7 +34,7 @@ function publicCrest() {
   const pick = (id: string) => COSMETICS.find((c) => c.id === id);
   const active = BOSSES.find((b) => s.bosses[b.id] && !s.bosses[b.id].wonAt);
   return {
-    level: levelFromXp(totalXp(s)).level, rank: rk.index, rankName: rk.rank.name,
+    level: levelFromXp(totalXp(s)).level, rank: rk.index, rankName: rk.rank.name, streak: streak(s),
     title: pick(s.character.title)?.name, frame: pick(s.character.frame)?.value, achievements: Object.keys(s.achievements).length,
     paths: pathStats(s).filter((p) => !p.private && p.xp > 0).sort((a, b) => b.xp - a.xp).slice(0, 3).map((p) => ({ id: p.id, level: p.level })),
     challenge: active?.name,

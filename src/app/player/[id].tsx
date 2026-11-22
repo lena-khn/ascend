@@ -65,7 +65,7 @@ function Profile({ id, me }: { id: string; me: string }) {
       </Row>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <LeagueBadge id={l.id} size={36} />
-        <View style={{ flex: 1 }}><Txt v="headingS" color={l.color}>{l.name} League</Txt><Txt v="bodyS" color={colors.textTertiary}>{d.guild_name ? `Guild: ${d.guild_name}` : 'No guild yet'}</Txt></View>
+        <View style={{ flex: 1 }}><Txt v="headingS">{l.name} League</Txt><Txt v="bodyS" color={colors.textTertiary}>{d.guild_name ? `Guild: ${d.guild_name}` : 'No guild yet'}</Txt></View>
         {d.guild_id && <Pressable onPress={() => router.push(`/guild/${d.guild_id}` as never)}><Icon name="chevR" size={16} color={colors.textTertiary} /></Pressable>}
       </Card>
 

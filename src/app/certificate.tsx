@@ -14,7 +14,7 @@ export default function Certificate() {
   return (
     <Screen footer={<Button label="Share certificate" icon="share" kind="secondary" />}>
       <TopBar title="Certificate" />
-      <LinearGradient colors={['#16244A', colors.bgSurface]} style={{ borderRadius: radius.xxl, padding: 28, gap: 14, alignItems: 'center', borderWidth: 1, borderColor: colors.accent }}>
+      <LinearGradient colors={[colors.bgSurface, colors.goldSoft]} style={{ borderRadius: radius.xxl, padding: 28, gap: 14, alignItems: 'center', borderWidth: 1, borderColor: colors.accent }}>
         <Emblem size={56} />
         <Txt v="hudS" color={colors.accentLight}>SEASON COMPLETE</Txt>
         <Txt v="displayL" center>{def?.name ?? 'Your arc'}</Txt>

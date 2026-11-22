@@ -13,23 +13,23 @@ export type Cosmetic = { id: string; kind: CosmeticKind; name: string; unlock: U
 
 // Values are theme-safe: frame = border style, background = two gradient stops, effect = glow strength.
 export const COSMETICS: Cosmetic[] = [
-  { id: 'frame-plain', kind: 'frame', name: 'Steel', unlock: { by: 'start' }, value: '#36363B' },
-  { id: 'frame-blue', kind: 'frame', name: 'Falcon Blue', unlock: { by: 'level', level: 3 }, value: '#1E56F0' },
-  { id: 'frame-sky', kind: 'frame', name: 'Sky Edge', unlock: { by: 'rank', index: 2 }, value: '#5B8CFF' },
-  { id: 'frame-ice', kind: 'frame', name: 'Ice Crown', unlock: { by: 'boss', id: 'focus-7' }, value: '#A9BCEB' },
-  { id: 'frame-bar', kind: 'frame', name: 'Bar Guardian', unlock: { by: 'boss', id: 'pull-up' }, value: '#7FA4FF' },
-  { id: 'frame-white', kind: 'frame', name: 'Legend White', unlock: { by: 'rank', index: 6 }, value: '#E6ECF7' },
+  { id: 'frame-plain', kind: 'frame', name: 'Steel', unlock: { by: 'start' }, value: '#CBCED4' },
+  { id: 'frame-blue', kind: 'frame', name: 'Graphite', unlock: { by: 'level', level: 3 }, value: '#1F2024' },
+  { id: 'frame-sky', kind: 'frame', name: 'Silver Edge', unlock: { by: 'rank', index: 2 }, value: '#9EA4AD' },
+  { id: 'frame-ice', kind: 'frame', name: 'Champagne', unlock: { by: 'boss', id: 'focus-7' }, value: '#C8AE7A' },
+  { id: 'frame-bar', kind: 'frame', name: 'Bar Guardian', unlock: { by: 'boss', id: 'pull-up' }, value: '#6B7079' },
+  { id: 'frame-white', kind: 'frame', name: 'Legend Gold', unlock: { by: 'rank', index: 6 }, value: '#B8892B' },
 
-  { id: 'bg-night', kind: 'background', name: 'Night', unlock: { by: 'start' }, value: '#141416,#0A0A0C' },
-  { id: 'bg-deep', kind: 'background', name: 'Deep Blue', unlock: { by: 'level', level: 5 }, value: '#0B1A4A,#0A0F22' },
-  { id: 'bg-storm', kind: 'background', name: 'Storm', unlock: { by: 'path', level: 3 }, value: '#1A2238,#08090F' },
-  { id: 'bg-dawn', kind: 'background', name: 'Dawn Ridge', unlock: { by: 'boss', id: 'morning-21' }, value: '#16295E,#0B0D16' },
-  { id: 'bg-summit', kind: 'background', name: 'Summit', unlock: { by: 'rank', index: 4 }, value: '#1E3A8A,#050505' },
+  { id: 'bg-night', kind: 'background', name: 'Cloud', unlock: { by: 'start' }, value: '#FFFFFF,#F1F2F4' },
+  { id: 'bg-deep', kind: 'background', name: 'Mist', unlock: { by: 'level', level: 5 }, value: '#F6F7F9,#E2E5EA' },
+  { id: 'bg-storm', kind: 'background', name: 'Stone', unlock: { by: 'path', level: 3 }, value: '#EFF0F2,#D8DBE0' },
+  { id: 'bg-dawn', kind: 'background', name: 'Dawn Ridge', unlock: { by: 'boss', id: 'morning-21' }, value: '#FCF7EE,#EDE5D6' },
+  { id: 'bg-summit', kind: 'background', name: 'Summit', unlock: { by: 'rank', index: 4 }, value: '#F8F3E8,#E2D8C2' },
 
   { id: 'fx-none', kind: 'effect', name: 'None', unlock: { by: 'start' }, value: '0' },
   { id: 'fx-glow', kind: 'effect', name: 'Soft Glow', unlock: { by: 'level', level: 8 }, value: '0.5' },
   { id: 'fx-aura', kind: 'effect', name: 'Aura', unlock: { by: 'achievements', count: 8 }, value: '0.8' },
-  { id: 'fx-blaze', kind: 'effect', name: 'Blue Blaze', unlock: { by: 'boss', id: 'discipline-30' }, value: '1' },
+  { id: 'fx-blaze', kind: 'effect', name: 'Gold Blaze', unlock: { by: 'boss', id: 'discipline-30' }, value: '1' },
 
   { id: 't-initiate', kind: 'title', name: 'The Initiate', unlock: { by: 'start' }, value: '' },
   { id: 't-riser', kind: 'title', name: 'The Riser', unlock: { by: 'level', level: 4 }, value: '' },

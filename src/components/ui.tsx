@@ -19,7 +19,7 @@ import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'rea
 
 import { Icon, type IconName } from '@/components/icon';
 import { useApp } from '@/store/app';
-import { colors, fonts, glow, gutter, radius, tint, type, type TypeVariant } from '@/theme';
+import { colors, fonts, glow, gutter, radius, soft, tint, type, type TypeVariant } from '@/theme';
 
 const hapticsOn = () => Platform.OS !== 'web' && useApp.getState().prefs.haptics !== false;
 export const tap = () => { if (hapticsOn()) Haptics.selectionAsync(); };
@@ -153,7 +153,7 @@ export function Screen({ children, scroll = true, tabs, footer, orbs }: { childr
   const bottom = (tabs ? 112 : 24) + (footer ? footerH : 0);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgBase }}>
-      {orbs ?? <><Orb size={520} color={colors.accent} opacity={0.22} style={{ top: -260, left: -120 }} /><Orb size={420} color={colors.accent} opacity={0.12} style={{ bottom: -160, right: -180 }} /></>}
+      {orbs ?? <><Orb size={560} color="#FFFFFF" opacity={0.95} style={{ top: -240, left: -160 }} /><Orb size={460} color="#D3D6DC" opacity={0.55} style={{ bottom: -180, right: -200 }} /></>}
       {scroll ? (
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + bottom, gap: 16 }} showsVerticalScrollIndicator={false}>
           {children}
@@ -198,14 +198,14 @@ export function Emblem({ size = 56 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityLabel="ASCEND falcon">
       <Defs>
         <LinearGradient id="emb" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={colors.accentLight} />
+          <Stop offset="0" stopColor="#4A4D55" />
           <Stop offset="1" stopColor={colors.accent} />
         </LinearGradient>
       </Defs>
       <Path d={FALCON_PATHS.leftWing} fill="url(#emb)" />
       <Path d={FALCON_PATHS.rightWing} fill="url(#emb)" />
       <Path d={FALCON_PATHS.tail} fill={colors.accent} />
-      <Path d={FALCON_PATHS.head} fill={colors.textPrimary} />
+      <Path d={FALCON_PATHS.head} fill={colors.gold} />
     </Svg>
   );
 }
@@ -235,6 +235,6 @@ const s = StyleSheet.create({
   toggle: { width: 48, height: 28, borderRadius: radius.pill, padding: 3, justifyContent: 'center' },
   knob: { width: 22, height: 22, borderRadius: 11 },
   input: { minHeight: 52, borderRadius: radius.pill, paddingHorizontal: 18, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder },
-  card: { backgroundColor: colors.glassCard, borderRadius: radius.xxl, borderWidth: 1, borderColor: colors.glassBorder, padding: 16, gap: 12 },
+  card: { backgroundColor: colors.glassCard, borderRadius: radius.xxl, borderWidth: 1, borderColor: colors.glassBorder, padding: 16, gap: 12, ...soft },
   footer: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingTop: 12, gap: 10, backgroundColor: colors.bgBase },
 });

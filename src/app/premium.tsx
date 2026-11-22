@@ -23,7 +23,7 @@ const COMPARE: [string, string, string][] = [
   ['Goals, habits, routines', '5 habits · 3 goals', 'Unlimited'],
   ['Daily planner & tasks', '✓', '✓'],
   ['XP, levels, ranks', '✓', '✓'],
-  ['Rank communities', '✓', '✓'],
+  ['Guilds, servers and rankings', '✓', '✓'],
   ['Challenges & Winter Arc', 'Public ones', '+ Custom & exclusive'],
   ['Progress reports', 'Weekly', 'Weekly, monthly, insights'],
   ['Coach', 'Preview', 'Full AI coach'],
@@ -41,7 +41,7 @@ export default function Premium() {
 
   if (confirmed) {
     return (
-      <Screen orbs={<Orb size={480} color={colors.accent} opacity={0.4} style={{ left: -40, top: 80 }} />} footer={<Button label="Start using Premium" onPress={() => router.replace('/')} />}>
+      <Screen orbs={<Orb size={480} color="#FFFFFF" opacity={0.95} style={{ left: -40, top: 80 }} />} footer={<Button label="Start using Premium" onPress={() => router.replace('/')} />}>
         <View style={{ alignItems: 'center', gap: 14, paddingTop: 120 }}>
           <Emblem size={64} />
           <Txt v="hudS" color={colors.accentLight}>PAYMENT CONFIRMED</Txt>
@@ -55,7 +55,7 @@ export default function Premium() {
 
   return (
     <Screen
-      orbs={<Orb size={480} color={colors.accent} opacity={0.35} style={{ left: -80, top: -160 }} />}
+      orbs={<Orb size={480} color="#FFFFFF" opacity={0.95} style={{ left: -80, top: -160 }} />}
       footer={TEST_PURCHASES
         ? <><Button label={`Continue · ${plan === 'annual' ? `$${PRICES.annual}/year` : `$${PRICES.monthly}/month`}`} onPress={() => { s.setPremium(plan); setConfirmed(true); }} /><Button label="Not now" kind="ghost" onPress={() => router.back()} /></>
         : <><Button label="Premium is coming soon" disabled /><Button label="Back" kind="ghost" onPress={() => router.back()} /></>}>
@@ -80,7 +80,7 @@ export default function Premium() {
           const on = plan === p;
           return (
             <Pressable key={p} onPress={() => { tap(); setPlan(p); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
-              style={[{ flex: 1, padding: 16, gap: 6, borderRadius: radius.lg, borderWidth: on ? 1.5 : 1, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? '#0B1430' : colors.bgSurface }, on && glow]}>
+              style={[{ flex: 1, padding: 16, gap: 6, borderRadius: radius.lg, borderWidth: on ? 1.5 : 1, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? colors.accentSoft : colors.bgSurface }, on && glow]}>
               <Txt v="hudS" color={on ? colors.accentLight : colors.textTertiary}>{p === 'annual' ? `YEARLY · SAVE ${SAVING}%` : 'MONTHLY'}</Txt>
               <Txt v="hudL">${p === 'annual' ? PRICES.annual : PRICES.monthly}</Txt>
               <Txt v="bodyS" color={colors.textSecondary}>{p === 'annual' ? `$${(PRICES.annual / 12).toFixed(2)}/month` : 'Cancel any time'}</Txt>

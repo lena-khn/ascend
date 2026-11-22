@@ -26,7 +26,7 @@ export function GrowBar({ pct, label, sub, highlight, valueLabel, delay = 0 }: {
   return (
     <View style={{ flex: 1, alignItems: 'center', gap: 10 }}>
       <View style={{ height: 260, width: 92, justifyContent: 'flex-end' }}>
-        <Animated.View style={[{ width: 92, borderRadius: radius.lg, borderWidth: 1.5, borderColor: c, backgroundColor: highlight ? 'rgba(30,86,240,0.35)' : '#262628', alignItems: 'center', paddingTop: 10 }, highlight && { shadowColor: c, shadowOpacity: 0.8, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 10 }, st]}>
+        <Animated.View style={[{ width: 92, borderRadius: radius.lg, borderWidth: 1.5, borderColor: c, backgroundColor: highlight ? colors.accentSoft : colors.bgElevated, alignItems: 'center', paddingTop: 10 }, highlight && { shadowColor: c, shadowOpacity: 0.8, shadowRadius: 20, shadowOffset: { width: 0, height: 0 }, elevation: 10 }, st]}>
           <Txt v="hudS" color={highlight ? colors.accentLight : colors.textSecondary}>{valueLabel}</Txt>
         </Animated.View>
       </View>

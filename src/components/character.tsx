@@ -21,7 +21,7 @@ export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 
       <Svg width={size} height={size} viewBox="0 0 100 100">
         <Defs>
           <SvgGradient id="crestFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={colors.accentLight} />
+            <Stop offset="0" stopColor="#4A4D55" />
             <Stop offset="1" stopColor={colors.accent} />
           </SvgGradient>
         </Defs>
@@ -40,7 +40,7 @@ export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 
           <Path d={FALCON_PATHS.leftWing} fill="url(#crestFill)" />
           <Path d={FALCON_PATHS.rightWing} fill="url(#crestFill)" />
           <Path d={FALCON_PATHS.tail} fill={colors.accent} />
-          <Path d={FALCON_PATHS.head} fill={colors.textPrimary} />
+          <Path d={FALCON_PATHS.head} fill={colors.gold} />
         </G>
       </Svg>
     </View>
@@ -55,7 +55,7 @@ export function useCharacter() {
   const rk = rankOf(s);
   const pick = (id: string) => COSMETICS.find((c) => c.id === id);
   const frame = pick(s.character.frame)?.value ?? colors.borderStrong;
-  const bg = (pick(s.character.background)?.value ?? '#141416,#0A0A0C').split(',') as [string, string];
+  const bg = (pick(s.character.background)?.value ?? '#FFFFFF,#F1F2F4').split(',') as [string, string];
   const effect = Number(pick(s.character.effect)?.value ?? 0);
   const title = pick(s.character.title)?.name ?? 'The Initiate';
   const paths = pathStats(s).filter((p) => !p.private).sort((a, b) => b.xp - a.xp);

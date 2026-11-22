@@ -15,8 +15,8 @@ export default function Challenges() {
     <Screen>
       <TopBar title="Challenges" />
       <Pressable onPress={() => router.push(`/challenge/${flagship.id}`)} accessibilityRole="button">
-        <LinearGradient colors={['#16244A', colors.bgSurface]} style={{ borderRadius: radius.xxl, padding: 20, gap: 10, borderWidth: 1, borderColor: colors.borderSubtle }}>
-          <Pill label="FLAGSHIP · 90 DAYS" color={colors.accentLight} bg="rgba(8,9,12,0.6)" />
+        <LinearGradient colors={[colors.bgSurface, colors.bgElevated]} style={{ borderRadius: radius.xxl, padding: 20, gap: 10, borderWidth: 1, borderColor: colors.borderSubtle }}>
+          <Pill label="FLAGSHIP · 90 DAYS" color={colors.accentLight} bg={colors.accentSoft} />
           <Txt v="displayL">Winter Arc</Txt>
           <Txt v="bodyM" color={colors.textSecondary}>{flagship.blurb}</Txt>
           <Row between>

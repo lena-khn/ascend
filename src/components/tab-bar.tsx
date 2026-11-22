@@ -1,3 +1,4 @@
+import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
@@ -5,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { tap, Txt } from '@/components/ui';
-import { colors, glow, radius } from '@/theme';
+import { colors, glow, radius, soft } from '@/theme';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
@@ -26,7 +27,8 @@ export function TabBar({ state, navigateToTab }: Props) {
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingBottom: Math.max(insets.bottom, 14) }}>
       <LinearGradient pointerEvents="none" colors={['transparent', colors.bgBase]} locations={[0, 0.55]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 120 }} />
-      <View style={{ flex: 1, flexDirection: 'row', height: 64, borderRadius: radius.pill, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.borderStrong, paddingHorizontal: 6, alignItems: 'center' }}>
+      <View style={[{ flex: 1, height: 64, borderRadius: radius.pill, overflow: 'hidden', borderWidth: 1, borderColor: colors.glassBorder }, soft]}>
+        <BlurView intensity={40} tint="light" style={{ flex: 1, flexDirection: 'row', paddingHorizontal: 6, alignItems: 'center', backgroundColor: colors.glass }}>
         {state.routes.map((route, i) => {
           const tab = TABS[route.name];
           if (!tab) return null;
@@ -38,12 +40,13 @@ export function TabBar({ state, navigateToTab }: Props) {
               accessibilityState={{ selected: active }}
               accessibilityLabel={tab.label}
               onPress={() => { if (!active) { tap(); navigateToTab(route.key); } }}
-              style={{ flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? colors.bgRaised : 'transparent' }}>
+              style={{ flex: 1, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', gap: 2, backgroundColor: active ? colors.bgSurface : 'transparent' }}>
               <Icon name={tab.icon} size={20} color={active ? colors.textPrimary : colors.textTertiary} strokeWidth={active ? 2.2 : 1.8} />
               <Txt v="caption" color={active ? colors.textPrimary : colors.textTertiary} style={{ fontSize: 10 }}>{tab.label}</Txt>
             </Pressable>
           );
         })}
+        </BlurView>
       </View>
       <Pressable
         accessibilityRole="button"

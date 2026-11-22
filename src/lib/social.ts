@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 // Multiplayer data. Everything comes from the server (real players only) and goes through
 // functions that enforce privacy, blocks and the XP rules. Nothing here is sample data.
 
-export type Crest = { level?: number; rank?: number; rankName?: string; title?: string; frame?: string; achievements?: number; paths?: { id: string; level: number }[]; challenge?: string };
+export type Crest = { streak?: number; level?: number; rank?: number; rankName?: string; title?: string; frame?: string; achievements?: number; paths?: { id: string; level: number }[]; challenge?: string };
 export type LeagueId = 'rookie' | 'bronze' | 'silver' | 'gold' | 'platinum' | 'diamond' | 'master' | 'legend';
 export type BoardRow = { user_id: string; name: string; username: string | null; country: string | null; crest: Crest; league: LeagueId; xp: number; place: number };
 export type GuildRow = { guild_id: string; name: string; emblem: string; color: string; members: number; season_xp: number; level: number; place: number };
@@ -27,14 +27,14 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 
 // ---- Leagues --------------------------------------------------------------------------
 export const LEAGUES: { id: LeagueId; name: string; color: string; min: number }[] = [
-  { id: 'rookie', name: 'Rookie', color: '#8C93A1', min: 0 },
-  { id: 'bronze', name: 'Bronze', color: '#B87333', min: 500 },
-  { id: 'silver', name: 'Silver', color: '#C0C7D1', min: 1500 },
-  { id: 'gold', name: 'Gold', color: '#E3B341', min: 3500 },
-  { id: 'platinum', name: 'Platinum', color: '#7FD1C7', min: 7000 },
-  { id: 'diamond', name: 'Diamond', color: '#7FA4FF', min: 12000 },
-  { id: 'master', name: 'Master', color: '#9B7BFF', min: 20000 },
-  { id: 'legend', name: 'Legend', color: '#E6ECF7', min: 32000 },
+  { id: 'rookie', name: 'Rookie', color: '#8E929A', min: 0 },
+  { id: 'bronze', name: 'Bronze', color: '#A8703F', min: 500 },
+  { id: 'silver', name: 'Silver', color: '#8F969F', min: 1500 },
+  { id: 'gold', name: 'Gold', color: '#C49A35', min: 3500 },
+  { id: 'platinum', name: 'Platinum', color: '#5E9690', min: 7000 },
+  { id: 'diamond', name: 'Diamond', color: '#6C849C', min: 12000 },
+  { id: 'master', name: 'Master', color: '#7A65A3', min: 20000 },
+  { id: 'legend', name: 'Legend', color: '#1F2024', min: 32000 },
 ];
 export const leagueById = (id?: string | null) => LEAGUES.find((l) => l.id === id) ?? LEAGUES[0];
 

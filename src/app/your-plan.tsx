@@ -69,7 +69,7 @@ export default function YourPlan() {
   const start = () => { s.applyPlan(); if (s.assessment) s.setProfile({ name: s.assessment.name.trim() || 'Friend', areas: s.assessment.goals, faith: s.assessment.faith, minutes: s.assessment.minutes }); router.replace('/'); };
 
   return (
-    <Screen orbs={<Orb size={460} color={colors.accent} opacity={0.3} style={{ left: 60, top: -160 }} />} footer={<Button label={s.profile.onboarded ? 'Update my plan' : 'Start day 1'} disabled={!accepted.length} onPress={start} />}>
+    <Screen orbs={<Orb size={460} color="#FFFFFF" opacity={0.95} style={{ left: 60, top: -160 }} />} footer={<Button label={s.profile.onboarded ? 'Update my plan' : 'Start day 1'} disabled={!accepted.length} onPress={start} />}>
       <TopBar title="" />
       <Animated.View entering={FadeInDown.duration(duration.slow)} style={{ gap: 8 }}>
         <Txt v="hudS" color={colors.accentLight}>YOUR TRANSFORMATION PLAN</Txt>

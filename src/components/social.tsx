@@ -7,21 +7,21 @@ import { Icon } from '@/components/icon';
 import { Button, Card, Row, tap, Txt } from '@/components/ui';
 import { isOnline, leagueById, online, type BoardRow, type Crest } from '@/lib/social';
 import { useSession } from '@/lib/sync';
-import { colors, radius, tint } from '@/theme';
+import { colors, radius, soft, tint } from '@/theme';
 
-export const MEDALS = ['#E3B341', '#C0C7D1', '#B87333'] as const; // gold, silver, bronze
+export const MEDALS = ['#C49A35', '#9EA4AD', '#B07A4A'] as const; // gold, silver, bronze
 
 const initials = (name: string) => name.replace(/[^\p{L} ]/gu, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
 /** A player's avatar: initials inside their crest frame colour, with their level. */
-export function PlayerAvatar({ name, crest, size = 44, ring, active }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null }) {
+export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean }) {
   const frame = ring ?? crest?.frame ?? colors.borderStrong;
   return (
     <View style={{ width: size, height: size }}>
       <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: frame, backgroundColor: tint(colors.accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
         <Txt v="headingS" style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>
       </View>
-      {crest?.level ? (
+      {crest?.level && !hideLevel ? (
         <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 5, height: 16, borderRadius: 8, backgroundColor: colors.accent, justifyContent: 'center' }}>
           <Txt v="caption" color={colors.textOnAccent} style={{ fontSize: 9 }}>{crest.level}</Txt>
         </View>
@@ -40,28 +40,50 @@ export function LeagueBadge({ id, size = 28, label }: { id?: string | null; size
         <Path d="M12 2 4 5v7c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5z" fill={tint(l.color, 0.22)} stroke={l.color} strokeWidth={1.6} />
         <Path d="M12 7l1.6 3.3 3.6.5-2.6 2.5.6 3.6L12 15.2l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z" fill={l.color} />
       </Svg>
-      {label && <Txt v="bodyMStrong" color={l.color}>{l.name}</Txt>}
+      {label && <Txt v="bodyMStrong">{l.name}</Txt>}
     </Row>
   );
 }
 
-/** Top three, podium style: 1st in the middle and raised. */
+/** XP with the gold bolt, as in the rankings. */
+export function XpTag({ xp, size = 'hudS' }: { xp: number; size?: 'hudS' | 'hudM' }) {
+  return (
+    <Row gap={4}><Icon name="bolt" size={size === 'hudM' ? 16 : 13} color={colors.gold} filled /><Txt v={size}>{xp.toLocaleString('en-US')}</Txt></Row>
+  );
+}
+
+/** "🔥 6 day streak" chip, only when the player shares a streak. */
+export function StreakChip({ days }: { days?: number }) {
+  if (!days) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', height: 20, paddingHorizontal: 8, borderRadius: radius.pill, backgroundColor: colors.goldSoft }}>
+      <Icon name="flame" size={11} color={colors.gold} /><Txt v="caption" color={colors.textSecondary}>{days} day streak</Txt>
+    </View>
+  );
+}
+
+/** Top three: #1 raised in the middle on a gold-edged glass card with a crown; #2 left, #3 right. */
 export function Podium({ rows, me }: { rows: BoardRow[]; me?: string }) {
   const order = [rows[1], rows[0], rows[2]];
   return (
-    <Row gap={8} style={{ alignItems: 'flex-end' }}>
+    <Row gap={8} style={{ alignItems: 'center' }}>
       {order.map((r, i) => {
         const place = i === 1 ? 1 : i === 0 ? 2 : 3;
         if (!r) return <View key={place} style={{ flex: 1 }} />;
         const medal = MEDALS[place - 1];
+        const first = place === 1;
+        const size = first ? 72 : 54;
         return (
           <Pressable key={r.user_id} accessibilityLabel={`${place}. ${r.name}, ${r.xp} XP`} onPress={() => { tap(); router.push(`/player/${r.user_id}` as never); }}
-            style={{ flex: 1, alignItems: 'center', gap: 6, paddingTop: place === 1 ? 18 : 12, paddingBottom: 14, borderRadius: radius.xl, borderWidth: 1, borderColor: place === 1 ? medal : colors.glassBorder, backgroundColor: place === 1 ? tint(medal, 0.12) : colors.glassCard, marginBottom: place === 1 ? 14 : 0 }}>
-            {place === 1 && <Icon name="crown" size={18} color={medal} />}
-            <PlayerAvatar name={r.name} crest={r.crest} size={place === 1 ? 64 : 50} ring={medal} />
-            <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: medal, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}><Txt v="caption" color="#111">{place}</Txt></View>
-            <Txt v="bodyMStrong" numberOfLines={1} color={r.user_id === me ? colors.accentLight : colors.textPrimary}>{r.name || 'Player'}</Txt>
-            <Txt v="hudS" color={medal}>{r.xp.toLocaleString('en-US')} XP</Txt>
+            style={[{ flex: first ? 1.2 : 1, alignItems: 'center', gap: 4, paddingTop: first ? 14 : 16, paddingBottom: first ? 18 : 14, borderRadius: radius.xl, borderWidth: first ? 1.5 : 1, borderColor: first ? medal : colors.glassBorder, backgroundColor: first ? tint(medal, 0.1) : colors.glassCard, zIndex: first ? 2 : 1 },
+              first ? { shadowColor: medal, shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8 } : soft]}>
+            {first ? <Icon name="crown" size={22} color={medal} filled /> : <View style={{ height: 6 }} />}
+            <View style={{ alignItems: 'center' }}>
+              <PlayerAvatar name={r.name} crest={r.crest} size={size} ring={medal} hideLevel />
+              <View style={{ marginTop: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: medal, borderWidth: 2, borderColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' }}><Txt v="caption" color={colors.textOnAccent}>{place}</Txt></View>
+            </View>
+            <Txt v="bodyMStrong" numberOfLines={1} style={{ maxWidth: '90%' }}>{r.user_id === me ? 'You' : r.name || 'Player'}</Txt>
+            <XpTag xp={r.xp} size={first ? 'hudM' : 'hudS'} />
           </Pressable>
         );
       })}
@@ -69,18 +91,19 @@ export function Podium({ rows, me }: { rows: BoardRow[]; me?: string }) {
   );
 }
 
+/** One leaderboard row. Your own row is highlighted in gold. */
 export function PlayerRow({ r, me }: { r: BoardRow; me?: string }) {
   const mine = r.user_id === me;
   return (
-    <Pressable accessibilityLabel={`${r.place}. ${r.name}`} onPress={() => { tap(); router.push(`/player/${r.user_id}` as never); }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: mine ? colors.accent : colors.glassBorder, backgroundColor: mine ? colors.accentSoft : colors.glassCard }}>
-      <Txt v="hudM" color={mine ? colors.accentLight : colors.textSecondary} style={{ width: 28, textAlign: 'center' }}>{r.place}</Txt>
-      <PlayerAvatar name={r.name} crest={r.crest} size={38} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Txt v="bodyMStrong" numberOfLines={1}>{mine ? 'You' : r.name || 'Player'}</Txt>
-        <Row gap={6}><LeagueBadge id={r.league} size={14} /><Txt v="caption" color={colors.textTertiary}>{r.crest.rankName ?? ''}{r.country ? ` · ${r.country}` : ''}</Txt></Row>
+    <Pressable accessibilityLabel={`${r.place}. ${mine ? 'You' : r.name}`} onPress={() => { tap(); router.push(`/player/${r.user_id}` as never); }}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: mine ? 1.5 : 1, borderColor: mine ? colors.gold : colors.glassBorder, backgroundColor: mine ? colors.goldSoft : colors.glassCard }, soft]}>
+      <Txt v="hudM" color={mine ? colors.gold : colors.textTertiary} style={{ width: 28, textAlign: 'center' }}>{r.place}</Txt>
+      <PlayerAvatar name={r.name} crest={r.crest} size={40} />
+      <View style={{ flex: 1, gap: 4 }}>
+        <Row gap={6}><Txt v="bodyMStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{mine ? 'You' : r.name || 'Player'}</Txt><LeagueBadge id={r.league} size={14} /></Row>
+        {r.crest.streak ? <StreakChip days={r.crest.streak} /> : <Txt v="caption" color={colors.textTertiary}>{[r.crest.level ? `Level ${r.crest.level}` : null, r.crest.rankName, r.country].filter(Boolean).join(' · ')}</Txt>}
       </View>
-      <Txt v="hudS">{r.xp.toLocaleString('en-US')}</Txt>
+      <XpTag xp={r.xp} />
     </Pressable>
   );
 }

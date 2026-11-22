@@ -72,7 +72,7 @@ export function CelebrationHost() {
     const sub = current.type === 'accepted' ? current.title : current.type === 'newDay' ? `${current.count} missions are ready. Let’s go.` : node ? `Unlocked: ${node.title}` : 'Your skill grew from real work.';
     return (
       <Animated.View key={`${current.type}-${top}`} entering={ZoomIn.duration(duration.base).easing(easing.enter)} exiting={FadeOutUp.duration(duration.fast)} pointerEvents="none"
-        style={[{ position: 'absolute', top: insets.top + 8, left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, backgroundColor: '#0B1430', borderWidth: 1, borderColor: colors.accent }, glow]}>
+        style={[{ position: 'absolute', top: insets.top + 8, left: 20, right: 20, flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.xl, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent }, glow]}>
         <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={p ? p.icon : current.type === 'accepted' ? 'swords' : 'sun'} size={20} color={colors.textOnAccent} />
         </View>
@@ -88,7 +88,7 @@ export function CelebrationHost() {
     const pr = current.type === 'pr';
     return (
       <Animated.View key={pr ? current.label : `${current.label}-${current.amount}`} entering={FadeInDown.duration(duration.base).easing(easing.enter)} exiting={FadeOutUp.duration(duration.fast)} pointerEvents="none"
-        style={[{ position: 'absolute', top: insets.top + 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 12, paddingRight: 18, borderRadius: radius.pill, backgroundColor: '#101018', borderWidth: 1, borderColor: colors.accent }, glow]}>
+        style={[{ position: 'absolute', top: insets.top + 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, height: 52, paddingLeft: 12, paddingRight: 18, borderRadius: radius.pill, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.accent }, glow]}>
         <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={pr ? 'trophy' : 'bolt'} size={16} color={colors.textOnAccent} filled={!pr} />
         </View>
@@ -103,7 +103,7 @@ export function CelebrationHost() {
     if (!a) { pop(); return null; }
     return (
       <Animated.View entering={FadeInDown.duration(duration.slow).easing(easing.enter)} exiting={FadeOut.duration(duration.fast)}
-        style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, borderRadius: radius.xl, backgroundColor: '#101018', borderWidth: 1, borderColor: colors.borderStrong }}>
+        style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, borderRadius: radius.xl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderStrong }}>
         <Pressable onPress={pop} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
           <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={24} color={colors.accentLight} /></View>
           <View style={{ flex: 1, gap: 2 }}>
@@ -133,8 +133,8 @@ export function CelebrationHost() {
   const showHero = current.type === 'level' || current.type === 'rank' || current.type === 'boss';
 
   return (
-    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(3,3,5,0.97)' }}>
-      <Orb size={560} color={colors.accent} opacity={0.4} style={{ top: '10%', left: '-20%' }} />
+    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(237,238,241,0.97)' }}>
+      <Orb size={560} color={colors.gold} opacity={0.18} style={{ top: '10%', left: '-20%' }} />
       {showHero && (
         <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Crest stage={r.index} size={190} effect={0.9} /></View>

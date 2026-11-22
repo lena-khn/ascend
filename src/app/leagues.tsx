@@ -20,7 +20,7 @@ export default function Leagues() {
             <Row>
               <LeagueBadge id={l.id} size={34} />
               <View style={{ flex: 1 }}>
-                <Txt v="headingS" color={l.color}>{l.name}</Txt>
+                <Txt v="headingS">{l.name}</Txt>
                 <Txt v="bodyS" color={colors.textTertiary}>Placed from {l.min.toLocaleString('en-US')} lifetime XP · emblem shows on your card</Txt>
               </View>
             </Row>
