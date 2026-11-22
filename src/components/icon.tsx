@@ -51,6 +51,12 @@ const ICONS = {
   ban: <><Circle cx="12" cy="12" r="9" /><Path d="m5.7 5.7 12.6 12.6" /></>,
   logout: <Path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />,
   pen: <Path d="M3 21c3 0 7-1 9-3l8-8a2.8 2.8 0 0 0-4-4l-8 8c-2 2-3 6-3 7z" />,
+  snow: <Path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 3.5l3 2 3-2M9 20.5l3-2 3 2" />,
+  pause: <Path d="M9 5v14M15 5v14" />,
+  play: <Path d="M7 4v16l13-8z" />,
+  archive: <><Rect x="3" y="4" width="18" height="5" rx="1" /><Path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4" /></>,
+  trash: <Path d="M4 7h16M10 11v6M14 11v6M5 7l1 13a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-13M9 7V4h6v3" />,
+  note: <><Path d="M5 3h10l4 4v14H5z" /><Path d="M9 12h6M9 16h4" /></>,
   image: <><Rect x="3" y="3" width="18" height="18" rx="2" /><Circle cx="9" cy="9" r="2" /><Path d="m21 15-5-5L5 21" /></>,
 } as const;
 

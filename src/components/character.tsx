@@ -74,7 +74,7 @@ export function CharacterCard({ onPress, compact }: { onPress?: () => void; comp
           <Crest stage={c.rk.index} size={compact ? 72 : 96} frame={c.frame} effect={c.effect} />
           <View style={{ flex: 1, gap: 4 }}>
             <Txt v="hudS" color={c.rk.rank.color}>{c.rk.rank.name.toUpperCase()} · {c.title.toUpperCase()}</Txt>
-            <Txt v="poster" numberOfLines={1} style={{ fontSize: compact ? 22 : 26 }}>{c.name.toUpperCase()}</Txt>
+            <Txt v="poster" numberOfLines={1} style={{ fontSize: compact ? 22 : 26 }}>{c.name}</Txt>
             <Row gap={6} style={{ alignItems: 'flex-end' }}>
               <Txt v="hudM">LV {c.lv.level}</Txt>
               <Txt v="bodyS" color={colors.textSecondary}>{c.total.toLocaleString('en-US')} XP</Txt>

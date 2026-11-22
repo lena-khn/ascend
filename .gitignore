@@ -47,3 +47,8 @@ example
 
 # Supabase CLI cache
 supabase/.temp/
+
+# Website local data and deps
+website/.data/
+website/node_modules/
+.vercel

@@ -3,11 +3,28 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import type { IconName } from '@/components/icon';
-import type { Faith } from '@/data/content';
+import { ACHIEVEMENTS, type Faith } from '@/data/content';
 import { PILLAR_STAT, STATS, type StatId } from '@/data/goals';
 import { PATH_LEVELS, pathById, pathLevel, pathOfEvent, pathXpOf } from '@/data/paths';
 import type { Assessment, Plan } from '@/lib/plan';
-import { addDays, dateKey, daysBetween, lastDays, weekday } from '@/lib/dates';
+import { addDays, dateKey, daysBetween, lastDays } from '@/lib/dates';
+import {
+  ALL_DONE_XP,
+  bestStreakOf,
+  FREEZE_EVERY,
+  FREEZE_MAX,
+  freezableDay,
+  HABIT_MIN_AGE_MS,
+  HABITS_WITH_XP_PER_DAY,
+  isActiveOn,
+  MILESTONE_XP,
+  MILESTONES,
+  plannedOn,
+  streakOf,
+  totalDone,
+} from '@/lib/habits';
+import { removeMedia } from '@/lib/media';
+import { online, postActivity } from '@/lib/social';
 import {
   capAward,
   consistencyScore,
@@ -42,7 +59,59 @@ export type Habit = {
   order?: number; // user-chosen position in Today's missions
   level?: 'beginner' | 'intermediate' | 'advanced';
   createdAt: number;
+  // Habit tracker
+  freq?: 'daily' | 'days' | 'weekly'; // weekly = flexible "N times a week"
+  perWeek?: number;
+  category?: string; // HABIT_CATEGORIES id
+  color?: string;
+  cue?: string; // when and where
+  pauses?: { from: string; to?: string }[]; // paused ranges (date keys, `to` exclusive)
+  archivedAt?: string; // date key
+  bestStreak?: number; // best ever, kept even if the schedule changes
 };
+
+// ---- Transformation --------------------------------------------------------------------
+/** "The Promise to My Future Self": a voluntary personal commitment, never a legal contract. */
+export type PromiseDoc = {
+  id: string;
+  signedAt: number;
+  startDate: string;
+  days: number; // chosen duration: 30 / 90 / 180 / 365
+  current: string; // my current situation
+  vision: string; // who I want to become
+  reasons: string;
+  commitments: string[];
+  message: string; // to my future self
+  statement: string;
+  name: string;
+  signature: string; // SVG path data drawn with a finger
+  renewalOf?: string;
+};
+export type ProofArea = 'body' | 'mind' | 'skills' | 'other';
+export type PhotoAngle = 'front' | 'side' | 'back' | 'face';
+/** One piece of evidence. Media lives in private app storage; private unless the user chooses. */
+export type Proof = {
+  id: string;
+  date: string;
+  at: number;
+  kind: 'photo' | 'video' | 'note' | 'number' | 'journal';
+  area: ProofArea;
+  uri?: string;
+  text?: string;
+  value?: number;
+  unit?: string;
+  habitId?: string;
+  angle?: PhotoAngle;
+  visibility: 'private' | 'friends';
+};
+export type Measurement = { id: string; date: string; weight?: number; waist?: number; chest?: number; arms?: number; hips?: number; unit: 'metric' | 'imperial' };
+export type Letter = { id: string; writtenAt: number; writtenOn: string; openOn: string; text: string; photos: string[]; openedAt?: number; snapshot: { streak: number; best: number; checkIns: number; books: number; xp: number } };
+export type MorningCheck = { at: number; mood: number; mission: string; keptYesterday: 'yes' | 'partly' | 'no'; grateful?: string };
+export type EveningCheck = { at: number; accomplished: string; improve: string; effort: number };
+export type WeeklyReview = { week: string; at: number; priorities: string[]; note?: string; stats: { habits: number; planned: number; proofs: number; achievements: number; xp: number; best: number } };
+
+/** One check-in record: when it really happened, when it was logged, and an optional note. */
+export type HabitLog = { at: number; loggedAt: number; note?: string; late?: boolean; xp?: number };
 
 export type TaskCategory = 'personal' | 'work' | 'school' | 'shopping' | 'appointment' | 'errand';
 /** Everyday tasks (shopping, appointments…) never earn XP; only goal steps do. */
@@ -60,6 +129,37 @@ export type Post = { id: string; at: number; text: string; kind: 'win' | 'checki
 export type Tone = 'direct' | 'supportive' | 'calm';
 export type Correction = { at: number; ref: string; label: string; reason: string };
 export type DayReflection = { date: string; well: string; stopped: string; differently: string };
+// ---- Notifications -----------------------------------------------------------------------
+export type NotiCat = 'tasks' | 'streaks' | 'motivation' | 'progress' | 'community' | 'rankings' | 'premium';
+/** One entry in the in-app notification centre. `key` de-duplicates; `group` entries count repeats. */
+export type Noti = { id: string; key: string; cat: NotiCat; title: string; body: string; href: string; at: number; read: boolean; count?: number };
+export type NotifSettings = {
+  cats: Record<NotiCat, boolean>;
+  community: { messages: boolean; friends: boolean; milestones: boolean; guild: boolean; challenges: boolean };
+  frequency: 'light' | 'balanced' | 'full';
+  morning: string; // HH:mm
+  tasks: string;
+  evening: string;
+  cutoff: string; // last-call streak reminder
+  commitment: 'off' | 'daily' | 'sometimes';
+  commitmentTime: string;
+  smart: boolean; // learn reminder times from when you actually complete habits
+  pausedUntil: number | null; // ms timestamp
+};
+export const DEFAULT_NOTIF: NotifSettings = {
+  cats: { tasks: true, streaks: true, motivation: true, progress: true, community: true, rankings: true, premium: false },
+  community: { messages: true, friends: true, milestones: true, guild: true, challenges: true },
+  frequency: 'balanced',
+  morning: '07:30',
+  tasks: '15:00',
+  evening: '20:30',
+  cutoff: '21:30',
+  commitment: 'sometimes',
+  commitmentTime: '08:30',
+  smart: true,
+  pausedUntil: null,
+};
+
 export type Prefs = { haptics?: boolean; sound: boolean; reduceCelebrations: boolean; tone: Tone; quotes: boolean; quietStart: string; quietEnd: string; notify: Record<string, boolean>; home: Record<string, boolean> };
 export type CheckIn = { date: string; completed: string; struggled: string; win: string; next: string };
 export type Reflection = { id: string; date: string; kind: 'gratitude' | 'reflection'; text: string };
@@ -77,7 +177,8 @@ export type Celebration =
   | { type: 'boss'; id: string }
   | { type: 'path'; id: string; level: number }
   | { type: 'accepted'; title: string }
-  | { type: 'newDay'; count: number };
+  | { type: 'newDay'; count: number }
+  | { type: 'streak'; habitId: string; title: string; days: number; unit: 'day' | 'week'; xp: number };
 
 export type Profile = {
   name: string;
@@ -132,6 +233,19 @@ type State = {
   character: { title: string; frame: string; background: string; effect: string };
   bosses: Record<string, { start: string; stage: number; wonAt?: number }>;
   lastOpened: string | null; // last day the dashboard was opened (for the daily refresh moment)
+  habitLogs: Record<string, HabitLog>; // `${habitId}:${date}` -> record
+  frozen: Record<string, string[]>; // habitId -> days covered by a streak freeze
+  freezeBank: number;
+  freezeLog: string[]; // refs of freezes earned, so each is earned once
+  promises: PromiseDoc[]; // oldest first; the last one is the active promise
+  proofs: Proof[];
+  measurements: Measurement[];
+  letters: Letter[];
+  daily: Record<string, { morning?: MorningCheck; evening?: EveningCheck }>;
+  reviews: WeeklyReview[];
+  inbox: Noti[]; // newest first
+  notif: NotifSettings;
+  notifMeta: { lastPlace?: number; lastLeague?: string; lastPromo?: number; seen: string[] }; // change detection
 };
 
 type Actions = {
@@ -149,7 +263,35 @@ type Actions = {
   finishOnboarding: (habits: Omit<Habit, 'id' | 'createdAt'>[]) => void;
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
   removeHabit: (id: string) => void;
-  toggleHabit: (id: string, date?: string) => void;
+  toggleHabit: (id: string, date?: string, opts?: { at?: number; note?: string }) => void;
+  /** Edit an existing check-in's time or note (today or yesterday). */
+  editHabitLog: (id: string, date: string, p: { at?: number; note?: string }) => void;
+  pauseHabit: (id: string) => void;
+  resumeHabit: (id: string) => void;
+  archiveHabit: (id: string) => void;
+  unarchiveHabit: (id: string) => void;
+  useFreeze: (id: string, date: string) => boolean;
+  signPromise: (p: Omit<PromiseDoc, 'id' | 'signedAt'>) => void;
+  addProof: (p: Omit<Proof, 'id' | 'at' | 'date'> & { date?: string }) => string;
+  updateProof: (id: string, p: Partial<Pick<Proof, 'text' | 'visibility' | 'area'>>) => void;
+  removeProof: (id: string) => void;
+  addMeasurement: (m: Omit<Measurement, 'id' | 'date'>) => void;
+  removeMeasurement: (id: string) => void;
+  writeLetter: (l: Pick<Letter, 'text' | 'photos' | 'openOn'>) => string;
+  openLetter: (id: string) => void;
+  removeLetter: (id: string) => void;
+  checkMorning: (m: Omit<MorningCheck, 'at'>) => void;
+  checkEvening: (e: Omit<EveningCheck, 'at'>) => void;
+  submitReview: (r: Omit<WeeklyReview, 'at'>) => void;
+  /** Deletes every transformation photo, video, entry, letter and measurement. */
+  wipeTransformation: () => void;
+  /** Add (or group/refresh) a notification-centre entry. Same key = no duplicate. */
+  notify: (n: Omit<Noti, 'id' | 'at' | 'read'> & { group?: boolean; at?: number }) => void;
+  markRead: (id: string) => void;
+  markAllRead: (cat?: NotiCat) => void;
+  clearInbox: () => void;
+  setNotif: (p: Partial<NotifSettings>) => void;
+  setNotifMeta: (p: Partial<State['notifMeta']>) => void;
   addTask: (t: Pick<Task, 'title' | 'priority' | 'time' | 'goalId' | 'category' | 'note'> & { date?: string }) => void;
   editTask: (id: string, p: Partial<Pick<Task, 'title' | 'priority' | 'time' | 'category' | 'note' | 'date'>>) => void;
   skipToday: (habitId: string) => void;
@@ -189,7 +331,7 @@ type Actions = {
   toggleGroup: (id: string) => void;
   setSkill: (skill: string, step: number) => void;
   setPrefs: (p: Partial<Prefs>) => void;
-  correctHabit: (id: string, reason: string) => void;
+  correctHabit: (id: string, reason: string, date?: string) => void;
   correctTask: (id: string, reason: string) => void;
   rescheduleTask: (id: string, date: string) => void;
   updateHabit: (id: string, p: Partial<Habit>) => void;
@@ -237,6 +379,19 @@ const initial: State = {
   character: { title: 't-initiate', frame: 'frame-plain', background: 'bg-night', effect: 'fx-none' },
   bosses: {},
   lastOpened: null,
+  habitLogs: {},
+  frozen: {},
+  freezeBank: 0,
+  freezeLog: [],
+  promises: [],
+  proofs: [],
+  measurements: [],
+  letters: [],
+  daily: {},
+  reviews: [],
+  inbox: [],
+  notif: DEFAULT_NOTIF,
+  notifMeta: { seen: [] },
   prefs: { sound: true, reduceCelebrations: false, tone: 'direct', quotes: true, quietStart: '22:30', quietEnd: '07:00', notify: { missions: true, group: true, level: true, challenge: true, friends: false, reading: true }, home: { missions: true, workout: true, progress: true, goals: true, community: true } },
 };
 
@@ -245,7 +400,8 @@ export const totalXp = (s: Pick<State, 'xp'>) => s.xp.reduce((a, e) => a + e.amo
 /** Rank with all its requirements: XP, achievements unlocked and best streak. */
 export const rankOf = (s: Pick<State, 'xp' | 'achievements' | 'bestStreak'>) => rankFromXp(totalXp(s), Object.keys(s.achievements).length, s.bestStreak);
 export const xpOn = (s: Pick<State, 'xp'>, date: string) => s.xp.filter((e) => e.date === date).reduce((a, e) => a + e.amount, 0);
-export const isScheduled = (h: Habit, date: string) => h.days.includes(weekday(date));
+/** Planned on that date: fixed-day habits that are active (not paused, archived or not yet created). */
+export const isScheduled = (h: Habit, date: string) => plannedOn(h, date);
 export const isDone = (s: Pick<State, 'completions'>, habitId: string, date: string) => (s.completions[habitId] ?? []).includes(date);
 
 export const isSkipped = (s: { skipped?: Record<string, string[]> }, habitId: string, date: string) => (s.skipped?.[habitId] ?? []).includes(date);
@@ -321,12 +477,16 @@ export const useApp = create<State & Actions>()(
         const queue: Celebration[] = [{ type: 'xp', amount: granted, label }];
         const lb = levelFromXp(before).level;
         const la = levelFromXp(after).level;
-        if (la > lb) queue.push({ type: 'level', level: la });
+        if (la > lb) {
+          queue.push({ type: 'level', level: la });
+          setTimeout(() => get().notify({ key: `level:${la}`, cat: 'progress', title: `Level ${la} reached`, body: `${after.toLocaleString('en-US')} XP in total. ${levelFromXp(after).toNext} XP to level ${la + 1}.`, href: '/character' }), 0);
+        }
         const achieved = Object.keys(s.achievements).length;
         const rb = rankFromXp(before, achieved, s.bestStreak).rank;
         const ra = rankFromXp(after, achieved, s.bestStreak).rank;
         if (ra.id !== rb.id) {
           queue.push({ type: 'rank', rank: ra.name });
+          setTimeout(() => get().notify({ key: `rank:${ra.id}`, cat: 'rankings', title: `Promoted to ${ra.name}`, body: 'Your rank went up. See what the next one needs.', href: '/rank' }), 0);
         }
         const ev: XpEvent = { id: uid(), at: Date.now(), date: today, amount: granted, label, source, ref, stat };
         // Skill path level-up: the matching path grows from this real action.
@@ -348,9 +508,12 @@ export const useApp = create<State & Actions>()(
         return granted;
       };
       const revoke = (ref: string) => set((s) => ({ xp: s.xp.filter((e) => e.ref !== ref || e.date !== dateKey()) }));
+      const revokePrefix = (prefix: string) => set((s) => ({ xp: s.xp.filter((e) => !e.ref?.startsWith(prefix) || e.date !== dateKey()) }));
       const unlock = (id: string) => {
         if (get().achievements[id]) return;
         set((s) => ({ achievements: { ...s.achievements, [id]: Date.now() }, celebrations: [...s.celebrations, { type: 'achievement', id }] }));
+        const a = ACHIEVEMENTS.find((x) => x.id === id);
+        if (a) get().notify({ key: `ach:${id}`, cat: 'progress', title: `Achievement unlocked: ${a.name}`, body: a.detail, href: '/achievements' });
       };
 
       /** Completing a workout/reading/focus elsewhere ticks the matching mission for today. */
@@ -379,27 +542,202 @@ export const useApp = create<State & Actions>()(
         addHabit: (h) => { const id = uid(); set((s) => ({ habits: [...s.habits, { ...h, id, createdAt: Date.now() }] })); return id; },
         removeHabit: (id) => set((s) => ({ habits: s.habits.filter((h) => h.id !== id), routines: s.routines.map((r) => ({ ...r, habitIds: r.habitIds.filter((x) => x !== id) })) })),
 
-        toggleHabit: (id, date = dateKey()) => {
+        toggleHabit: (id, date = dateKey(), opts = {}) => {
           const s = get();
           const h = s.habits.find((x) => x.id === id);
           if (!h) return;
-          const ref = `habit:${id}:${date}`;
+          const today = dateKey();
+          const late = date === addDays(today, -1);
           const list = s.completions[id] ?? [];
-          // Completions are locked: no unticking (use correctHabit), and history is never rewritten.
-          if (list.includes(date) || date !== dateKey()) return;
-          set({ completions: { ...s.completions, [id]: [...list, date] }, completedAt: { ...s.completedAt, [`${id}:${date}`]: Date.now() } });
-          award(XP.habit[h.difficulty], h.title, 'habit', ref, false, PILLAR_STAT[h.pillar]);
+          // Completions are locked: no unticking (use correctHabit). Today can be recorded, and
+          // yesterday once ("forgot to log") at half XP. Nothing older: history stays real.
+          if (list.includes(date) || (date !== today && !late) || !isActiveOn(h, date) || s.paused.includes(date)) return;
+          const now = Date.now();
+          const at = Math.min(now, opts.at ?? (late ? new Date(`${date}T${h.time || '12:00'}:00`).getTime() : now));
+          set({ completions: { ...s.completions, [id]: [...list, date] }, completedAt: { ...s.completedAt, [`${id}:${date}`]: at } });
+
+          // XP rewards consistency, not volume: a new habit must exist 10 minutes first, only the
+          // first few check-ins a day pay, late logs pay half, and the daily cap still applies.
+          const rewardedToday = s.xp.filter((e) => e.source === 'habit' && e.date === today && e.amount > 0).length;
+          const fresh = !h.mission && now - h.createdAt < HABIT_MIN_AGE_MS;
+          const base = XP.habit[h.difficulty];
+          const amount = fresh || rewardedToday >= HABITS_WITH_XP_PER_DAY ? 0 : late ? Math.round(base / 2) : base;
+          const granted = amount > 0 ? award(amount, late ? `${h.title} (logged late)` : h.title, 'habit', `habit:${id}:${date}`, false, PILLAR_STAT[h.pillar]) : 0;
+          set((x) => ({ habitLogs: { ...x.habitLogs, [`${id}:${date}`]: { at, loggedAt: now, note: opts.note?.trim() || undefined, late: late || undefined, xp: granted } } }));
           unlock('first-step');
+
           const after = get();
-          const routine = after.routines.find((r) => r.habitIds.includes(id));
-          if (routine && routine.habitIds.every((hid) => isDone(after, hid, date))) award(XP.routineComplete, `${routine.name} complete`, 'routine', `routine:${routine.id}:${date}`);
-          const st = dayStats(after, date);
-          if (st.planned > 0 && st.done === st.planned) { unlock('full-day'); set((x) => ({ celebrations: [...x.celebrations, { type: 'allDone' }] })); }
-          const k = streak(after);
+          if (!late) {
+            const routine = after.routines.find((r) => r.habitIds.includes(id));
+            if (routine && routine.habitIds.every((hid) => isDone(after, hid, date))) award(XP.routineComplete, `${routine.name} complete`, 'routine', `routine:${routine.id}:${date}`);
+            const st = dayStats(after, date);
+            if (st.planned > 0 && st.done === st.planned) {
+              unlock('full-day');
+              // Daily completion reward: needs 2+ scheduled habits so one easy habit can't farm it.
+              if (st.planned >= 2 && !after.xp.some((e) => e.ref === `allhabits:${date}`)) award(ALL_DONE_XP, 'Every habit done today', 'habit-day', `allhabits:${date}`);
+              set((x) => ({ celebrations: [...x.celebrations, { type: 'allDone' }] }));
+            }
+          }
+
+          // Per-habit streak milestones: bonus XP once per streak run, and a moment worth seeing.
+          const hk = streakOf(h, get(), today);
+          const best = bestStreakOf(h, get(), today);
+          const prevBest = h.bestStreak ?? 0;
+          if (best > prevBest) set((x) => ({ habits: x.habits.map((y) => (y.id === id ? { ...y, bestStreak: best } : y)) }));
+          const weekMs = hk.unit === 'week' ? ({ 4: 40, 12: 100, 52: 300 } as Record<number, number>)[hk.count] : undefined;
+          const isMs = hk.unit === 'day' ? (MILESTONES as readonly number[]).includes(hk.count) : !!weekMs;
+          const msRef = `streak:${id}:${hk.unit === 'week' ? 'w' : ''}${hk.count}:${hk.start}`;
+          if (isMs && !get().xp.some((e) => e.ref === msRef) && !get().celebrations.some((c) => c.type === 'streak' && c.habitId === id)) {
+            const bonus = award(hk.unit === 'day' ? MILESTONE_XP[hk.count] : weekMs!, `${hk.count}-${hk.unit} streak: ${h.title}`, 'streak', msRef, true, PILLAR_STAT[h.pillar]);
+            set((x) => ({ celebrations: [...x.celebrations, { type: 'streak', habitId: id, title: h.title, days: hk.count, unit: hk.unit, xp: bonus }] }));
+            const nm = hk.unit === 'day' ? (MILESTONES as readonly number[]).find((m) => m > hk.count) : null;
+            get().notify({ key: msRef, cat: 'streaks', title: `${hk.count}-${hk.unit} streak: ${h.title}`, body: `${bonus ? `+${bonus} bonus XP. ` : ''}${nm ? `Next milestone: ${nm} days.` : 'Keep it going.'}`, href: `/habit/${id}` });
+            if (!h.private && online()) postActivity('streak', `Hit a ${hk.count}-${hk.unit} streak on “${h.title}”.`).catch(() => {});
+          }
+          if (hk.unit === 'day') {
+            if (hk.count === 3 && prevBest >= 3 && totalDone(h, get()) > 3) unlock('back-on-it');
+            if (hk.count >= 3) unlock('streak-3');
+            if (hk.count >= 7) unlock('streak-7');
+            if (hk.count >= 14) unlock('streak-14');
+            if (hk.count >= 21) unlock('streak-21');
+            if (hk.count >= 30) unlock('streak-30');
+            if (hk.count >= 180) unlock('streak-180');
+            if (hk.count >= 60) unlock('streak-60');
+            if (hk.count >= 90) unlock('streak-90');
+            if (hk.count >= 365) unlock('streak-365');
+            // Streak freezes: one earned per 7 days of streak, banked up to 2.
+            if (hk.count > 0 && hk.count % FREEZE_EVERY === 0) {
+              const ref = `${id}:${hk.count}:${hk.start}`;
+              if (!get().freezeLog.includes(ref)) set((x) => ({ freezeLog: [...x.freezeLog, ref], freezeBank: Math.min(FREEZE_MAX, x.freezeBank + 1) }));
+            }
+          }
+          if (totalDone(h, get()) >= 30) unlock('habit-30');
+          if (Object.values(get().completions).reduce((a, l) => a + l.length, 0) >= 100) unlock('habit-100');
+          const wk = lastDays(7).map((d) => dayStats(get(), d));
+          if (wk.filter((x) => x.planned > 0).length >= 5 && wk.every((x) => x.planned === 0 || x.done === x.planned)) unlock('perfect-week');
+
+          const k = streak(get());
           if (k > get().bestStreak) set({ bestStreak: k });
           if (k >= 3) unlock('three-days');
           if (k >= 7) unlock('week-strong');
           if (k >= 30) unlock('month-strong');
+        },
+
+        editHabitLog: (id, date, p) => {
+          const key = `${id}:${date}`;
+          const s = get();
+          if (!isDone(s, id, date) || date < addDays(dateKey(), -1)) return;
+          const cur = s.habitLogs[key] ?? { at: s.completedAt[key] ?? Date.now(), loggedAt: s.completedAt[key] ?? Date.now() };
+          const at = p.at !== undefined ? Math.min(Date.now(), p.at) : cur.at;
+          set({ habitLogs: { ...s.habitLogs, [key]: { ...cur, at, note: p.note !== undefined ? p.note.trim() || undefined : cur.note } }, completedAt: { ...s.completedAt, [key]: at } });
+        },
+        pauseHabit: (id) => set((s) => ({ habits: s.habits.map((h) => (h.id === id && !(h.pauses ?? []).some((p) => !p.to) ? { ...h, pauses: [...(h.pauses ?? []), { from: dateKey() }] } : h)) })),
+        resumeHabit: (id) => set((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, pauses: (h.pauses ?? []).map((p) => (p.to ? p : { ...p, to: dateKey() })).filter((p) => p.from !== p.to) } : h)) })),
+        archiveHabit: (id) => set((s) => ({ habits: s.habits.map((h) => (h.id === id ? { ...h, archivedAt: dateKey() } : h)), routines: s.routines.map((r) => ({ ...r, habitIds: r.habitIds.filter((x) => x !== id) })) })),
+        // The archived stretch becomes a pause, so restoring a habit never creates "missed" days.
+        unarchiveHabit: (id) => set((s) => ({ habits: s.habits.map((h) => (h.id === id && h.archivedAt ? { ...h, archivedAt: undefined, pauses: h.archivedAt < dateKey() ? [...(h.pauses ?? []), { from: h.archivedAt, to: dateKey() }] : h.pauses } : h)) })),
+        // ---- Transformation ----------------------------------------------------------
+        signPromise: (p) => {
+          const first = get().promises.length === 0;
+          set((s) => ({ promises: [...s.promises, { ...p, id: uid(), signedAt: Date.now() }] }));
+          unlock('the-promise');
+          if (first) award(50, 'Signed my promise', 'milestone', 'promise:first', true, 'discipline');
+          else award(30, 'Renewed my promise', 'milestone', `promise:renew:${dateKey()}`, true, 'discipline');
+        },
+        // Proof earns no XP: rewards come from real consistency, not from the number of uploads.
+        addProof: (p) => {
+          const id = uid();
+          const date = p.date ?? dateKey();
+          set((s) => ({ proofs: [{ ...p, id, date, at: Date.now() }, ...s.proofs] }));
+          const h = p.habitId ? get().habits.find((x) => x.id === p.habitId) : undefined;
+          if (p.visibility === 'friends' && online() && !h?.private) {
+            // Only words are shared; photos and videos never leave the device.
+            const what = p.kind === 'number' ? `${p.value} ${p.unit ?? ''}`.trim() : p.text?.slice(0, 80);
+            postActivity('proof', `Showed their work${h ? ` on “${h.title}”` : ''}${what ? `: ${what}` : '.'}`).catch(() => {});
+          }
+          if (get().proofs.length === 1) unlock('first-proof');
+          return id;
+        },
+        updateProof: (id, p) => set((s) => ({ proofs: s.proofs.map((x) => (x.id === id ? { ...x, ...p } : x)) })),
+        removeProof: (id) => {
+          const pr = get().proofs.find((x) => x.id === id);
+          removeMedia(pr?.uri);
+          set((s) => ({ proofs: s.proofs.filter((x) => x.id !== id) }));
+        },
+        addMeasurement: (m) => set((s) => ({ measurements: [{ ...m, id: uid(), date: dateKey() }, ...s.measurements.filter((x) => x.date !== dateKey())] })),
+        removeMeasurement: (id) => set((s) => ({ measurements: s.measurements.filter((x) => x.id !== id) })),
+        writeLetter: (l) => {
+          const s = get();
+          const id = uid();
+          const snapshot = { streak: streak(s), best: s.bestStreak, checkIns: Object.values(s.completions).reduce((a, x) => a + x.length, 0), books: s.reading.filter((r) => r.status === 'done').length, xp: totalXp(s) };
+          set({ letters: [...s.letters, { ...l, id, writtenAt: Date.now(), writtenOn: dateKey(), snapshot }] });
+          return id;
+        },
+        openLetter: (id) => {
+          const l = get().letters.find((x) => x.id === id);
+          if (!l || l.openedAt || l.openOn > dateKey()) return;
+          set((s) => ({ letters: s.letters.map((x) => (x.id === id ? { ...x, openedAt: Date.now() } : x)) }));
+          unlock('letter-opened');
+        },
+        removeLetter: (id) => {
+          const l = get().letters.find((x) => x.id === id);
+          l?.photos.forEach((u) => removeMedia(u));
+          set((s) => ({ letters: s.letters.filter((x) => x.id !== id) }));
+        },
+        checkMorning: (m) => {
+          const today = dateKey();
+          const had = !!get().daily[today]?.morning;
+          set((s) => ({ daily: { ...s.daily, [today]: { ...s.daily[today], morning: { ...m, at: Date.now() } } } }));
+          if (!had) award(5, 'Morning check-in', 'checkin', `morning:${today}`, false, 'discipline');
+        },
+        checkEvening: (e) => {
+          const today = dateKey();
+          const had = !!get().daily[today]?.evening;
+          set((s) => ({ daily: { ...s.daily, [today]: { ...s.daily[today], evening: { ...e, at: Date.now() } } } }));
+          if (!had) award(10, 'Evening check-in', 'checkin', `evening:${today}`, false, 'discipline');
+          // Seven days kept since signing the promise.
+          const p = get().promises.at(-1);
+          if (p) {
+            const days = lastDays(7);
+            if (days[0] >= p.startDate && days.every((d) => get().daily[d]?.evening || dayStats(get(), d).done > 0)) unlock('seven-kept');
+            if (daysBetween(p.startDate, today) + 1 >= p.days && [30, 90, 180, 365].includes(p.days)) unlock(`promise-${p.days}`);
+          }
+        },
+        submitReview: (r) => {
+          const first = !get().reviews.some((x) => x.week === r.week);
+          set((s) => ({ reviews: [...s.reviews.filter((x) => x.week !== r.week), { ...r, at: Date.now() }] }));
+          if (first) { award(30, 'Weekly review', 'reflection', `review:${r.week}`, true, 'discipline'); unlock('weekly-review'); }
+        },
+        notify: (n) => set((s) => {
+          if (s.notif.cats[n.cat] === false) return {};
+          const ex = s.inbox.find((x) => x.key === n.key);
+          if (ex && !n.group) return {};
+          const at = n.at ?? Date.now();
+          const item: Noti = ex
+            ? { ...ex, title: n.title, body: n.body, at, read: false, count: (ex.count ?? 1) + 1 }
+            : { id: uid(), key: n.key, cat: n.cat, title: n.title, body: n.body, href: n.href, at, read: false };
+          return { inbox: [item, ...s.inbox.filter((x) => x.key !== n.key)].slice(0, 150) };
+        }),
+        markRead: (id) => set((s) => ({ inbox: s.inbox.map((x) => (x.id === id ? { ...x, read: true } : x)) })),
+        markAllRead: (cat) => set((s) => ({ inbox: s.inbox.map((x) => (!cat || x.cat === cat ? { ...x, read: true } : x)) })),
+        clearInbox: () => set({ inbox: [] }),
+        setNotif: (p) => set((s) => ({ notif: { ...s.notif, ...p } })),
+        setNotifMeta: (p) => set((s) => ({ notifMeta: { ...s.notifMeta, ...p } })),
+
+        wipeTransformation: () => {
+          const s = get();
+          s.proofs.forEach((p) => removeMedia(p.uri));
+          s.letters.forEach((l) => l.photos.forEach((u) => removeMedia(u)));
+          s.photos.forEach((p) => removeMedia(p.uri));
+          set({ proofs: [], letters: [], measurements: [], photos: [] });
+        },
+
+        useFreeze: (id, date) => {
+          const s = get();
+          const h = s.habits.find((x) => x.id === id);
+          if (!h || s.freezeBank <= 0 || freezableDay(h, s) !== date) return false;
+          set({ freezeBank: s.freezeBank - 1, frozen: { ...s.frozen, [id]: [...(s.frozen[id] ?? []), date] } });
+          return true;
         },
 
         addTask: (t) => set((s) => ({ tasks: [...s.tasks, { id: uid(), title: t.title, priority: t.priority, time: t.time, goalId: t.goalId, category: t.category ?? (t.goalId ? undefined : 'personal'), note: t.note, date: t.date ?? dateKey(), done: false, createdAt: Date.now() }] })),
@@ -425,7 +763,11 @@ export const useApp = create<State & Actions>()(
           const complete = ms.length > 0 && ms.every((x) => x.done);
           set({ goals: s.goals.map((x) => (x.id === goalId ? { ...x, milestones: ms, completedAt: complete ? Date.now() : undefined } : x)) });
           if (m.done) { award(XP.milestone, m.title, 'milestone', `ms:${milestoneId}`, true); unlock('milestone'); } else revoke(`ms:${milestoneId}`);
-          if (complete && !g.completedAt) { award(XP.goalComplete, `Goal: ${g.title}`, 'goal', `goal:${goalId}`, true); unlock('goal-done'); }
+          if (complete && !g.completedAt) {
+            award(XP.goalComplete, `Goal: ${g.title}`, 'goal', `goal:${goalId}`, true);
+            unlock('goal-done');
+            get().notify({ key: `goal:${goalId}`, cat: 'progress', title: 'Goal reached', body: g.title, href: `/goal/${goalId}` });
+          }
         },
 
         addRoutine: (r) => { const id = uid(); set((s) => ({ routines: [...s.routines, { ...r, id }], habits: s.habits.map((h) => (r.habitIds.includes(h.id) ? { ...h, routineId: id } : h)) })); return id; },
@@ -439,7 +781,9 @@ export const useApp = create<State & Actions>()(
 
         claimReward: (ref, amount, label, source) => {
           if (get().xp.some((e) => e.ref === ref)) return false;
-          return award(amount, label, source, ref) > 0;
+          const ok = award(amount, label, source, ref) > 0;
+          if (ok && source === 'quest') get().notify({ key: `quest:${ref}`, cat: 'progress', title: 'Challenge completed', body: `${label} · +${amount} XP`, href: '/quests' });
+          return ok;
         },
 
         addCheckIn: (c) => {
@@ -506,7 +850,10 @@ export const useApp = create<State & Actions>()(
           unlock('first-workout');
           if (newPrs.length) unlock('pr');
           if (!markMission('workout')) award(XP.habit.hard, w.title, 'workout', `workout:${today}`, false, 'physical');
-          if (newPrs.length) set((s) => ({ celebrations: [...s.celebrations, { type: 'pr', label: newPrs[0] }] }));
+          if (newPrs.length) {
+            set((s) => ({ celebrations: [...s.celebrations, { type: 'pr', label: newPrs[0] }] }));
+            for (const ex of newPrs) get().notify({ key: `pr:${ex}:${prs[ex]}`, cat: 'progress', title: 'New personal record', body: `${ex.replace(/-/g, ' ')}: ${prs[ex]}${w.sets.find((x) => x.exercise === ex)?.weight ? ' kg' : ' reps'}`, href: '/training' });
+          }
         },
 
         addBook: (bookId, status = 'want') => set((s) => (s.reading.some((r) => r.bookId === bookId) ? {} : { reading: [...s.reading, { bookId, status, pagesRead: 0, notes: [] }] })),
@@ -582,14 +929,22 @@ export const useApp = create<State & Actions>()(
         endComeback: () => { set({ comebackStart: null }); unlock('comeback-3'); },
         setPrefs: (p) => set((s) => ({ prefs: { ...s.prefs, ...p } })),
 
-        correctHabit: (id, reason) => {
+        correctHabit: (id, reason, date = dateKey()) => {
           const s = get();
           const today = dateKey();
           const h = s.habits.find((x) => x.id === id);
-          if (!h || !isDone(s, id, today)) return;
-          set({ completions: { ...s.completions, [id]: (s.completions[id] ?? []).filter((d) => d !== today) }, corrections: [{ at: Date.now(), ref: `habit:${id}:${today}`, label: h.title, reason }, ...s.corrections] });
-          revoke(`habit:${id}:${today}`);
-          if (h.routineId) revoke(`routine:${h.routineId}:${today}`);
+          const log = s.habitLogs[`${id}:${date}`];
+          // Today's check-ins, or yesterday's if it was logged today (so its XP can be removed too).
+          const allowed = date === today || (date === addDays(today, -1) && !!log && dateKey(new Date(log.loggedAt)) === today);
+          if (!h || !isDone(s, id, date) || !allowed) return;
+          const logs = { ...s.habitLogs };
+          delete logs[`${id}:${date}`];
+          // The completion goes, but the correction stays in history with its reason.
+          set({ completions: { ...s.completions, [id]: (s.completions[id] ?? []).filter((d) => d !== date) }, habitLogs: logs, corrections: [{ at: Date.now(), ref: `habit:${id}:${date}`, label: h.title, reason }, ...s.corrections] });
+          revoke(`habit:${id}:${date}`);
+          revokePrefix(`streak:${id}:`);
+          revoke(`allhabits:${date}`);
+          if (h.routineId) revoke(`routine:${h.routineId}:${date}`);
         },
         correctTask: (id, reason) => {
           const s = get();
@@ -616,7 +971,7 @@ export const useApp = create<State & Actions>()(
     },
     {
       name: 'ascend-v1',
-      version: 2,
+      version: 5,
       migrate: (persisted) => ({ ...initial, ...(persisted as object) }) as unknown as State & Actions,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (s) => {

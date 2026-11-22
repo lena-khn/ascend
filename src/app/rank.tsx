@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Avatar, LevelBadge, ProgressBar, RankBadge } from '@/components/rpg';
-import { Button, Card, Orb, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
+import { Button, Card, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { levelFromXp, RANKS } from '@/lib/xp';
 import { consistency, rankOf, streak, totalXp, useApp } from '@/store/app';
 import { colors } from '@/theme';
@@ -14,7 +14,7 @@ export default function RankProfile() {
   const r = rankOf(s);
   const l = levelFromXp(total);
   return (
-    <Screen orbs={<Orb size={480} color={r.rank.color} opacity={0.28} style={{ left: -60, top: -140 }} />}>
+    <Screen>
       <TopBar title="Rank" />
       <View style={{ alignItems: 'center', gap: 12 }}>
         <Avatar name={s.profile.name || 'You'} size={84} highlight />

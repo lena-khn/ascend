@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Button, Card, Emblem, Orb, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
+import { Button, Card, Emblem, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
 import { TEST_PURCHASES } from '@/lib/flags';
 import { useApp } from '@/store/app';
@@ -13,7 +13,6 @@ const PRICES = { monthly: 9.99, annual: 79.99 } as const;
 const SAVING = Math.round((1 - PRICES.annual / (PRICES.monthly * 12)) * 100); // 33%
 
 const FEATURES = {
-  coach: { title: 'AI personal coach', body: 'Ask anything, and it rewrites your plan when life changes: exams, injuries, travel, missed weeks.', help: 'Saves you planning time and keeps your routine realistic.' },
   programs: { title: 'Training programs', body: 'Structured 4–12 week programs for each hero path, with progression and rest built in.', help: 'Clear next steps instead of guessing.' },
   limits: { title: 'Unlimited habits and goals', body: 'Free includes 5 habits and 3 active goals — plenty to build a solid routine. Premium removes the limits.', help: 'Useful once your first habits are automatic and you want to grow.' },
   insights: { title: 'Deep insights', body: 'Monthly reports, best times of day, what predicts your missed days.', help: 'Understand what actually works for you.' },
@@ -26,7 +25,6 @@ const COMPARE: [string, string, string][] = [
   ['Guilds, servers and rankings', '✓', '✓'],
   ['Challenges & Winter Arc', 'Public ones', '+ Custom & exclusive'],
   ['Progress reports', 'Weekly', 'Weekly, monthly, insights'],
-  ['Coach', 'Preview', 'Full AI coach'],
   ['Training programs', '—', '✓'],
   ['Premium rooms', '—', '✓'],
   ['Themes & profile extras', 'Basic', 'All'],
@@ -41,7 +39,7 @@ export default function Premium() {
 
   if (confirmed) {
     return (
-      <Screen orbs={<Orb size={480} color="#FFFFFF" opacity={0.07} style={{ left: -40, top: 80 }} />} footer={<Button label="Start using Premium" onPress={() => router.replace('/')} />}>
+      <Screen footer={<Button label="Start using Premium" onPress={() => router.replace('/')} />}>
         <View style={{ alignItems: 'center', gap: 14, paddingTop: 120 }}>
           <Emblem size={64} />
           <Txt v="hudS" color={colors.accentLight}>PAYMENT CONFIRMED</Txt>
@@ -55,7 +53,6 @@ export default function Premium() {
 
   return (
     <Screen
-      orbs={<Orb size={480} color="#FFFFFF" opacity={0.07} style={{ left: -80, top: -160 }} />}
       footer={TEST_PURCHASES
         ? <><Button label={`Continue · ${plan === 'annual' ? `$${PRICES.annual}/year` : `$${PRICES.monthly}/month`}`} onPress={() => { s.setPremium(plan); setConfirmed(true); }} /><Button label="Not now" kind="ghost" onPress={() => router.back()} /></>
         : <><Button label="Premium is coming soon" disabled /><Button label="Back" kind="ghost" onPress={() => router.back()} /></>}>

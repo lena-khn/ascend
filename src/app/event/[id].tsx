@@ -36,7 +36,7 @@ function Detail({ id, me }: { id: string; me: string }) {
   return (
     <>
       <Txt v="hudS" color={colors.accentLight}>{today < ev.starts ? 'UPCOMING' : over ? 'FINISHED' : 'LIVE NOW'}{ev.kind === 'guild' ? ' · GUILD VS GUILD' : ''}</Txt>
-      <Txt v="poster">{ev.title.toUpperCase()}</Txt>
+      <Txt v="poster">{ev.title}</Txt>
       <Txt v="bodyM" color={colors.textSecondary}>{ev.description}</Txt>
       <Row gap={10}>
         {[[prettyDate(ev.starts), 'Starts'], [prettyDate(ev.ends), 'Ends'], [String(all.data?.counts[id] ?? 0), 'Joined']].map(([v, k]) => <Card key={k} style={{ flex: 1, alignItems: 'center', paddingVertical: 12 }}><Txt v="bodyMStrong" center>{v}</Txt><Txt v="caption" color={colors.textTertiary}>{k}</Txt></Card>)}

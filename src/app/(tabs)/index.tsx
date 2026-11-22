@@ -1,21 +1,19 @@
-import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Crest } from '@/components/character';
-import { Companion } from '@/components/companion';
+import { Falcon } from '@/components/companion';
+import { DailyCard } from '@/components/daily';
+import { NextMissionCard } from '@/components/mission-card';
 import { Icon } from '@/components/icon';
-import { ProgressBar } from '@/components/rpg';
 import { Button, IconButton, Row, Screen, tap, Txt } from '@/components/ui';
-import { missionInfo } from '@/data/missions';
-import { pathById, pathOfHabit } from '@/data/paths';
 import { missedRun, todaysMissions } from '@/lib/adapt';
 import { falconSays } from '@/lib/companion';
 import { dateKey, daysBetween, greeting } from '@/lib/dates';
-import { levelFromXp, XP } from '@/lib/xp';
+import { levelFromXp } from '@/lib/xp';
 import { isDone, rankOf, recoverableDay, streak, totalXp, useApp, xpOn } from '@/store/app';
-import { colors, fonts, pathColors, radius, tint } from '@/theme';
+import { colors, radius } from '@/theme';
 
 /**
  * Home answers one question: what should I do next?
@@ -47,79 +45,75 @@ export default function Home() {
       : !next ? falconSays('complete', tone)
         : done > 0 ? falconSays('progress', tone, done)
           : falconSays('start', tone);
-  const path = next ? pathById(pathOfHabit(next)) : null;
-  const accent = path ? pathColors[path.id] : colors.accent;
-  const info = next ? missionInfo(next.mission) : null;
   const missed = recoverableDay(s);
+  const cur = streak(s);
+  const best = Math.max(s.bestStreak, cur);
+  const nextM = [3, 7, 14, 21, 30, 60, 90, 180, 365].find((m) => m > cur);
+  const unread = s.inbox.filter((n) => !n.read).length;
 
   return (
     <Screen tabs>
-      {/* Greeting */}
-      <Row between>
-        <View>
-          <Txt v="bodyS" color={colors.textSecondary}>{greeting()},</Txt>
-          <Txt v="headingL">{s.profile.name || 'friend'}</Txt>
+      {/* Header */}
+      <Row between style={{ alignItems: 'flex-start' }}>
+        <View style={{ gap: 2 }}>
+          <Txt v="bodyS" color={colors.textTertiary}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Txt>
+          <Txt v="displayM">{greeting()}, {s.profile.name || 'friend'}</Txt>
         </View>
-        <Row gap={8}>
-          <View accessibilityLabel={`${streak(s)}-day streak`} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-            <Icon name="flame" size={16} color={colors.accentLight} /><Txt v="bodyMStrong">{streak(s)}</Txt>
-          </View>
-          <IconButton icon="bell" label="Notifications" onPress={() => router.push('/notifications')} />
-        </Row>
+        <View>
+          <IconButton icon="bell" label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onPress={() => router.push('/notifications')} />
+          {unread > 0 && (
+            <View pointerEvents="none" style={{ position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.bgBase }}>
+              <Txt v="caption" color={colors.textOnAccent} style={{ fontSize: 10, lineHeight: 12 }}>{unread > 9 ? '9+' : unread}</Txt>
+            </View>
+          )}
+        </View>
       </Row>
 
-      {/* The falcon */}
-      <Companion line={say.line} mood={say.mood} />
+      {/* Summary: streak first, then today, then level — one card */}
+      <View style={{ borderRadius: radius.xxl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle, overflow: 'hidden' }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${cur}-day streak. Open streaks`} onPress={() => { tap(); router.push('/stats' as never); }}
+          style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, opacity: pressed ? 0.8 : 1 })}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: cur > 0 ? colors.accent : colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="flame" size={26} color={cur > 0 ? colors.textOnAccent : colors.textTertiary} filled={cur > 0} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Row gap={6} style={{ alignItems: 'baseline' }}>
+              <Txt v="hudL">{cur}</Txt>
+              <Txt v="bodyM" color={colors.textSecondary}>day streak</Txt>
+            </Row>
+            <Txt v="bodyS" color={colors.textTertiary}>{best > cur ? `Best ${best}` : cur > 0 ? 'Your best yet' : 'Complete a habit to start one'}{nextM ? ` · ${nextM - cur} to ${nextM} days` : ''}</Txt>
+          </View>
+          <Icon name="chevR" size={16} color={colors.textTertiary} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Today: ${done} of ${missions.length} done`} onPress={() => { tap(); router.push('/habits'); }}
+          style={{ paddingHorizontal: 16, paddingVertical: 12, gap: 8, borderTopWidth: 1, borderColor: colors.borderSubtle }}>
+          <Row between><Txt v="bodyMStrong">Today</Txt><Txt v="bodyS" color={colors.textSecondary}>{missions.length ? `${done} of ${missions.length} done` : 'Rest day'}</Txt></Row>
+          <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.bgRaised, overflow: 'hidden' }}>
+            <View style={{ width: `${missions.length ? (done / missions.length) * 100 : 0}%`, height: 6, backgroundColor: colors.accent }} />
+          </View>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Level ${lv.level}, ${rk.rank.name}`} onPress={() => { tap(); router.push('/character'); }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderColor: colors.borderSubtle }}>
+          <Crest stage={rk.index} size={28} />
+          <Txt v="bodyS" style={{ flex: 1 }}>Level {lv.level} · {rk.rank.name}</Txt>
+          <Txt v="bodyS" color={colors.textSecondary}>+{xpOn(s, today)} XP today · {lv.toNext} to next</Txt>
+        </Pressable>
+      </View>
 
-      {/* Character and level */}
-      <Pressable accessibilityRole="button" accessibilityLabel={`Level ${lv.level}, ${rk.rank.name}`} onPress={() => { tap(); router.push('/character'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Crest stage={rk.index} size={44} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Row between><Txt v="bodyMStrong">Level {lv.level} · {rk.rank.name}</Txt><Txt v="bodyS" color={colors.accentLight}>+{xpOn(s, today)} XP today</Txt></Row>
-          <ProgressBar progress={lv.progress} height={8} />
-        </View>
-      </Pressable>
-
-      {/* Today's journey: one dot per mission */}
-      {missions.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Row between><Txt v="headingS">Today’s journey</Txt><Txt v="bodyS" color={colors.textSecondary}>{done} of {missions.length}</Txt></Row>
-          <Row gap={6}>
-            {missions.map((h) => {
-              const ok = isDone(s, h.id, today);
-              const c = pathColors[pathOfHabit(h)];
-              return <View key={h.id} style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: ok ? c : h === next ? tint(c, 0.35) : colors.bgRaised }} />;
-            })}
-          </Row>
-        </View>
-      )}
+      {/* Coach note: one line, no speech bubble */}
+      <Row gap={10}>
+        <Falcon mood={say.mood} size={32} />
+        <Txt v="bodyM" color={colors.textSecondary} style={{ flex: 1 }}>{say.line}</Txt>
+      </Row>
 
       {/* The one big next mission */}
       {next ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Next mission: ${next.title}`} onPress={() => { tap(); router.push(`/mission/${next.id}` as never); }}
-          style={({ pressed }) => [{ borderRadius: radius.xxl, overflow: 'hidden', borderWidth: 1.5, borderColor: accent, transform: [{ scale: pressed ? 0.99 : 1 }] }]}>
-          <LinearGradient colors={[tint(accent, 0.28), colors.heroMid, colors.bgBase]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ padding: 18, gap: 14 }}>
-            <Row between>
-              <Txt v="hudS" color={accent}>{path!.mission.toUpperCase()}</Txt>
-              <Txt v="hudS" color={colors.textSecondary}>{next.useShort ? info?.short.minutes ?? 5 : next.minutes ?? 10} MIN · +{XP.habit[next.difficulty]} XP</Txt>
-            </Row>
-            <View style={{ alignItems: 'center', paddingVertical: 6 }}>
-              <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: tint(accent, 0.2), borderWidth: 2, borderColor: accent, alignItems: 'center', justifyContent: 'center' }}>
-                <Icon name={next.icon} size={44} color={accent} />
-              </View>
-            </View>
-            <Txt v="poster" center>{(next.useShort && info ? info.short.title : next.title).toUpperCase()}</Txt>
-            {info && <Txt v="bodyM" color={colors.textSecondary} center numberOfLines={2}>{info.why}</Txt>}
-            <View style={{ height: 54, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-              <Txt v="bodyMStrong" color={colors.textOnAccent} style={{ fontFamily: fonts.bold, letterSpacing: 0.8 }}>START MISSION</Txt>
-            </View>
-          </LinearGradient>
-        </Pressable>
+        <NextMissionCard habit={next} index={missions.indexOf(next)} total={missions.length} />
       ) : missions.length > 0 ? (
         <View style={{ alignItems: 'center', gap: 10, paddingVertical: 18, borderRadius: radius.xxl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
           <Icon name="check" size={32} color={colors.accentLight} />
-          <Txt v="poster" center>JOURNEY COMPLETE</Txt>
-          <Txt v="bodyM" color={colors.textSecondary} center>All {missions.length} missions done. Come back tomorrow for the next step.</Txt>
+          <Txt v="headingL" center>All done for today</Txt>
+          <Txt v="bodyM" color={colors.textSecondary} center>{missions.length} of {missions.length} missions done. Rest up.</Txt>
         </View>
       ) : (
         <View style={{ alignItems: 'center', gap: 10, paddingVertical: 18, borderRadius: radius.xxl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
@@ -128,6 +122,9 @@ export default function Home() {
           {!s.plan && <Button label="Start" onPress={() => router.push('/about')} style={{ alignSelf: 'stretch', marginHorizontal: 16 }} />}
         </View>
       )}
+
+      {/* Promise, daily check-in and this week's focus */}
+      <DailyCard />
 
       <Button label="Continue journey" kind="secondary" icon="target" onPress={() => router.push('/journey' as never)} />
 

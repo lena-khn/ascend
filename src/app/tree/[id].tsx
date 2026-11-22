@@ -26,7 +26,7 @@ export default function PathDetail() {
         <View style={[{ width: 56, height: 56, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }, p.xp > 0 && glow]}><Icon name={p.icon} size={28} color={colors.accentLight} /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <Txt v="hudS" color={colors.accentLight}>SKILL PATH{p.private ? ' · PRIVATE' : ''}</Txt>
-          <Txt v="poster">{p.name.toUpperCase()}</Txt>
+          <Txt v="poster">{p.name}</Txt>
         </View>
       </Row>
       <Txt v="bodyM" color={colors.textSecondary}>{p.blurb}</Txt>

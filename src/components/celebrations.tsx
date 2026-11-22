@@ -35,6 +35,9 @@ function Sparks() {
   return <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}>{parts.map((p, i) => <Spark key={i} {...p} />)}</View>;
 }
 
+/** 30+ day (or 12+ week) streaks get the full-screen moment; smaller ones a card. */
+const bigStreak = (c: { days: number; unit: 'day' | 'week' }) => (c.unit === 'day' ? c.days >= 30 : c.days >= 12);
+
 /** Shows queued rewards one at a time, above every screen. Big moments only for big milestones. */
 export function CelebrationHost() {
   const current = useApp((s) => s.celebrations[0]);
@@ -53,6 +56,8 @@ export function CelebrationHost() {
 
   useEffect(() => {
     if (!current) return;
+    const smallStreak = current.type === 'streak' && !bigStreak(current);
+    if (smallStreak) { success(); playSound('complete'); const t = setTimeout(pop, 3200); return () => clearTimeout(t); }
     if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr' || current.type === 'path' || current.type === 'accepted' || current.type === 'newDay') {
       if (current.type === 'path' || current.type === 'accepted') success();
       if (current.type === 'achievement' || current.type === 'path') playSound('complete');
@@ -60,7 +65,7 @@ export function CelebrationHost() {
       return () => clearTimeout(t);
     }
     success();
-    if (current.type === 'level' || current.type === 'rank' || current.type === 'boss') playSound('levelup');
+    if (current.type === 'level' || current.type === 'rank' || current.type === 'boss' || current.type === 'streak') playSound('levelup');
   }, [current, pop]);
 
   if (!current) return null;
@@ -94,6 +99,48 @@ export function CelebrationHost() {
         </View>
         <Txt v="hudM" color={colors.accentLight}>{pr ? 'NEW PR' : `+${current.amount} XP`}</Txt>
         <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ maxWidth: 170 }}>{pr ? exerciseById(current.label)?.name ?? current.label : current.label}</Txt>
+      </Animated.View>
+    );
+  }
+
+  if (current.type === 'streak') {
+    const big = bigStreak(current);
+    const label = `${current.days}-${current.unit.toUpperCase()} STREAK`;
+    const body = big ? `${current.days} ${current.unit}s in a row: “${current.title}”.` : current.title;
+    if (!big) {
+      return (
+        <Animated.View entering={FadeInDown.duration(duration.slow).easing(easing.enter)} exiting={FadeOut.duration(duration.fast)}
+          style={[{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, borderRadius: radius.xl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.accent }, glow]}>
+          <Pressable onPress={pop} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="flame" size={22} color={colors.textOnAccent} filled />
+              <Txt v="hudS" color={colors.textOnAccent} style={{ letterSpacing: 0, marginTop: -2 }}>{current.days}</Txt>
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Txt v="hudS" color={colors.accentLight}>{label}</Txt>
+              <Txt v="headingS" numberOfLines={1}>{body}</Txt>
+              {current.xp > 0 && <Txt v="bodyS" color={colors.textSecondary}>Milestone bonus +{current.xp} XP</Txt>}
+            </View>
+          </Pressable>
+        </Animated.View>
+      );
+    }
+    return (
+      <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.96)' }}>
+        <Orb size={560} color="#FFFFFF" opacity={0.08} style={{ top: '10%', left: '-20%' }} />
+        <Sparks />
+        <View style={{ position: 'absolute', left: 24, right: 24, top: '22%', alignItems: 'center', gap: 12 }}>
+          <Animated.View entering={ZoomIn.duration(duration.celebrate).easing(easing.enter)} style={[{ width: 150, height: 150, borderRadius: 75, backgroundColor: colors.accentSoft, borderWidth: 2, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center' }, glow]}>
+            <Icon name="flame" size={44} color={colors.accent} filled />
+            <Txt v="hudXL">{current.days}</Txt>
+          </Animated.View>
+          <Txt v="hudS" color={colors.accentLight} style={{ letterSpacing: 4 }}>{label}</Txt>
+          <Txt v="bodyM" color={colors.textSecondary} center style={{ maxWidth: 300 }}>{body}</Txt>
+          {current.xp > 0 && <Txt v="hudM" color={colors.accentLight}>+{current.xp} XP</Txt>}
+        </View>
+        <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24 }}>
+          <Button label="Keep going" onPress={pop} />
+        </View>
       </Animated.View>
     );
   }

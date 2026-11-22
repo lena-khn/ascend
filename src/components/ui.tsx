@@ -33,10 +33,7 @@ export function Txt({ v = 'bodyM', color = colors.textPrimary, center, style, ..
 
 // ---- Buttons -------------------------------------------------------------------------
 type ButtonProps = { label: string; onPress?: () => void; kind?: 'primary' | 'secondary' | 'ghost'; icon?: IconName; disabled?: boolean; style?: StyleProp<ViewStyle> };
-/**
- * Primary: solid dark-blue pill, bold uppercase label, soft glow.
- * Secondary: grey pill. Ghost: text only.
- */
+/** Primary: solid white pill. Secondary: grey pill. Ghost: text only. Labels in sentence case. */
 export function Button({ label, onPress, kind = 'primary', icon, disabled, style }: ButtonProps) {
   const primary = kind === 'primary';
   const fg = disabled ? colors.textTertiary : kind === 'ghost' ? colors.textSecondary : primary ? colors.textOnAccent : colors.textPrimary;
@@ -54,7 +51,7 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, style
         style,
       ]}>
       {icon && <Icon name={icon} size={16} color={fg} />}
-      <Txt v="bodyMStrong" color={fg} style={{ fontFamily: fonts.bold, fontSize: 14, letterSpacing: 0.8 }}>{label.toUpperCase()}</Txt>
+      <Txt v="bodyMStrong" color={fg} style={{ fontFamily: fonts.semibold, fontSize: 15 }}>{label}</Txt>
     </Pressable>
   );
 }
@@ -153,7 +150,8 @@ export function Screen({ children, scroll = true, tabs, footer, orbs }: { childr
   const bottom = (tabs ? 112 : 24) + (footer ? footerH : 0);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgBase }}>
-      {orbs ?? <><Orb size={560} color="#FFFFFF" opacity={0.07} style={{ top: -240, left: -160 }} /><Orb size={460} color="#FFFFFF" opacity={0.04} style={{ bottom: -180, right: -200 }} /></>}
+      {/* Plain background by default; a screen can still pass its own backdrop. */}
+      {orbs && <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' }}>{orbs}</View>}
       {scroll ? (
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + bottom, gap: 16 }} showsVerticalScrollIndicator={false}>
           {children}

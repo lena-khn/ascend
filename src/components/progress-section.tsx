@@ -6,7 +6,7 @@ import { CategoryChart } from '@/components/category-chart';
 import { CharacterCard } from '@/components/character';
 import { Icon } from '@/components/icon';
 import { ProgressBar, StatTile } from '@/components/rpg';
-import { Card, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
+import { Card, Row, SectionHeader, tap, Txt } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { ACHIEVEMENTS } from '@/data/content';
 import { pathStats } from '@/data/paths';
@@ -15,25 +15,24 @@ import { streak, useApp } from '@/store/app';
 import { colors, pathColors, radius } from '@/theme';
 
 /** Progress, simply: who you're becoming, this week, your skills, your achievements. */
-export default function Progress() {
+export function ProgressSection() {
   const s = useApp();
   const [more, setMore] = useState(false);
   const week = lastDays(7);
   const weekXp = s.xp.filter((e) => week.includes(e.date)).reduce((a, e) => a + e.amount, 0);
-  const weekMissions = Object.values(s.completions).reduce((a, l) => a + l.filter((d) => week.includes(d)).length, 0);
+  const weekDone = Object.values(s.completions).reduce((a, l) => a + l.filter((d) => week.includes(d)).length, 0);
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
   const paths = pathStats(s).filter((p) => !p.private || spiritual).sort((a, b) => b.xp - a.xp).slice(0, 4);
   const got = ACHIEVEMENTS.filter((a) => s.achievements[a.id]).sort((a, b) => s.achievements[b.id] - s.achievements[a.id]);
 
   return (
-    <Screen tabs>
-      <Txt v="displayM">Progress</Txt>
+    <>
+      <SectionHeader title="Your progress" />
       <CharacterCard onPress={() => router.push('/character')} />
 
-      <SectionHeader title="This week" />
       <Row gap={10}>
-        <StatTile value={String(weekMissions)} label="Missions" icon="check" />
-        <StatTile value={weekXp.toLocaleString('en-US')} label="XP" icon="bolt" />
+        <StatTile value={String(weekDone)} label="Check-ins · 7d" icon="check" />
+        <StatTile value={weekXp.toLocaleString('en-US')} label="XP · 7d" icon="bolt" />
         <StatTile value={String(streak(s))} label="Day streak" icon="flame" />
       </Row>
       <Card><WeekBars days={7} /></Card>
@@ -58,7 +57,7 @@ export default function Progress() {
             </View>
           ))}
         </Row>
-      ) : <Txt v="bodyS" color={colors.textTertiary}>Finish your first mission to earn one.</Txt>}
+      ) : <Txt v="bodyS" color={colors.textTertiary}>Finish your first habit to earn one.</Txt>}
 
       <Pressable onPress={() => { tap(); setMore(!more); }} style={{ alignSelf: 'center', padding: 8 }}>
         <Txt v="bodyMStrong" color={colors.accentLight}>{more ? 'Hide stats' : 'More stats'}</Txt>
@@ -73,6 +72,6 @@ export default function Progress() {
           </Row>
         </>
       )}
-    </Screen>
+    </>
   );
 }

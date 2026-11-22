@@ -51,7 +51,7 @@ function Profile({ id, me }: { id: string; me: string }) {
     <>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <Crest stage={d.crest.rank ?? 0} size={120} frame={d.crest.frame} effect={0.6} />
-        <Row gap={8}><Txt v="poster">{(d.name || 'Player').toUpperCase()}</Txt>{isOnline(d.last_active) && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3DDC97' }} />}</Row>
+        <Row gap={8}><Txt v="poster">{(d.name || 'Player')}</Txt>{isOnline(d.last_active) && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3DDC97' }} />}</Row>
         {d.username && <Txt v="bodyS" color={colors.textTertiary}>@{d.username}{d.country ? ` · ${d.country}` : ''}</Txt>}
         <Txt v="hudS" color={colors.accentLight}>{[d.crest.rankName, d.crest.title].filter(Boolean).join(' · ').toUpperCase()}</Txt>
         {d.bio ? <Txt v="bodyM" color={colors.textSecondary} center>{d.bio}</Txt> : null}

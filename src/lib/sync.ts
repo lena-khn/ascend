@@ -42,7 +42,9 @@ function publicCrest() {
 }
 
 function snapshot() {
-  const { celebrations: _c, ...rest } = useApp.getState();
+  // Transformation data (promise, proof, photos, letters, measurements, check-in answers) stays
+  // on this device only and is never part of the cloud backup.
+  const { celebrations: _c, promises: _p, proofs: _pr, photos: _ph, letters: _l, measurements: _m, daily: _d, ...rest } = useApp.getState();
   return JSON.parse(JSON.stringify(rest, (_k, v) => (typeof v === 'function' ? undefined : v)));
 }
 

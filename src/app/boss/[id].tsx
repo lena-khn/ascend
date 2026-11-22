@@ -41,7 +41,7 @@ export default function BossDetail() {
             <View style={[{ width: 56, height: 56, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }, glow]}><Icon name={b.icon} size={28} color={colors.accentLight} /></View>
             <View style={{ flex: 1 }}>
               <Txt v="hudS" color={colors.accentLight}>{run?.wonAt ? 'DEFEATED' : 'BOSS CHALLENGE'}</Txt>
-              <Txt v="poster" style={{ fontSize: 22, lineHeight: 26 }}>{b.name.toUpperCase()}</Txt>
+              <Txt v="poster" style={{ fontSize: 22, lineHeight: 26 }}>{b.name}</Txt>
             </View>
           </Row>
           <Txt v="bodyM" color={colors.textSecondary}>{b.objective}</Txt>

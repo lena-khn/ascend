@@ -22,9 +22,6 @@ function Line({ label, sub, value, onChange }: { label: string; sub?: string; va
 export default function Settings() {
   const s = useApp();
   const session = useSession();
-  const [morning, setMorning] = useState(true);
-  const [evening, setEvening] = useState(true);
-  const [quiet, setQuiet] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
@@ -38,10 +35,8 @@ export default function Settings() {
       </Card>
       <SectionHeader title="Reminders" />
       <Card style={{ gap: 4 }}>
-        <Line label="Morning plan" sub={`At ${s.profile.wake}`} value={morning} onChange={setMorning} />
-        <Line label="Evening review" sub="At 9:00 PM" value={evening} onChange={setEvening} />
-        <Line label="Quiet hours" sub={`No reminders ${s.prefs.quietStart}–${s.prefs.quietEnd}`} value={quiet} onChange={setQuiet} />
-        <Button label="All notification settings" kind="ghost" onPress={() => router.push('/notifications')} />
+        <Txt v="bodyS" color={colors.textSecondary}>Morning plan {s.notif.morning} · evening check-in {s.notif.evening} · streak last call {s.notif.cutoff} · quiet {s.prefs.quietStart}–{s.prefs.quietEnd}</Txt>
+        <Button label="Notification settings" kind="secondary" onPress={() => router.push('/notification-settings' as never)} />
         <Txt v="bodyS" color={colors.textTertiary}>No guilt messages. Ever.</Txt>
       </Card>
       <SectionHeader title="Coach & motivation" />

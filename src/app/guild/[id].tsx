@@ -40,7 +40,7 @@ function Guild({ id, me }: { id: string; me: string }) {
     <>
       <View style={{ alignItems: 'center', gap: 8 }}>
         <View style={{ width: 92, height: 92, borderRadius: 30, backgroundColor: tint(guild.color, 0.2), borderWidth: 2, borderColor: guild.color, alignItems: 'center', justifyContent: 'center' }}><Icon name={guild.emblem as never} size={44} color={guild.color} /></View>
-        <Txt v="poster" center>{guild.name.toUpperCase()}</Txt>
+        <Txt v="poster" center>{guild.name}</Txt>
         <Txt v="hudS" color={colors.textSecondary}>{row ? `LEVEL ${row.level} · #${row.place} THIS SEASON` : 'NEW GUILD'} · {guild.open ? 'OPEN' : 'INVITE ONLY'}</Txt>
         {guild.description ? <Txt v="bodyM" color={colors.textSecondary} center>{guild.description}</Txt> : null}
       </View>

@@ -67,7 +67,7 @@ export function tint(hex: string, alpha: number): string {
 }
 
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32, 40: 40 } as const;
-export const radius = { sm: 8, md: 12, lg: 16, xl: 20, xxl: 24, pill: 999 } as const;
+export const radius = { sm: 6, md: 10, lg: 12, xl: 14, xxl: 18, pill: 999 } as const;
 
 /** Horizontal screen padding used across all screens. */
 export const gutter = 20;
@@ -95,18 +95,20 @@ export const type = {
   bodyMStrong: { fontFamily: fonts.semibold, fontSize: 14, lineHeight: 20 },
   bodyS: { fontFamily: fonts.medium, fontSize: 12, lineHeight: 16 },
   caption: { fontFamily: fonts.medium, fontSize: 11, lineHeight: 14, letterSpacing: 0.2 },
-  poster: { fontFamily: fonts.display, fontSize: 28, lineHeight: 30, letterSpacing: -0.6 }, // big uppercase titles
+  poster: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 33, letterSpacing: -0.8 }, // big titles
   timer: { fontFamily: fonts.display, fontSize: 64, lineHeight: 68, letterSpacing: -2 },
-  hudXL: { fontFamily: fonts.hud, fontSize: 44, lineHeight: 48 },
-  hudL: { fontFamily: fonts.hud, fontSize: 28, lineHeight: 32 },
-  hudM: { fontFamily: fonts.hud, fontSize: 17, lineHeight: 22 },
-  hudS: { fontFamily: fonts.hudSemi, fontSize: 12, lineHeight: 16, letterSpacing: 1 },
+  // Numbers: the body typeface with tabular figures, so stats line up without a "terminal" look.
+  hudXL: { fontFamily: fonts.bold, fontSize: 44, lineHeight: 50, letterSpacing: -1.5, fontVariant: ['tabular-nums'] },
+  hudL: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, letterSpacing: -0.8, fontVariant: ['tabular-nums'] },
+  hudM: { fontFamily: fonts.bold, fontSize: 17, lineHeight: 22, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
+  // Small labels ("eyebrows"): quiet, slightly spaced, never shouty.
+  hudS: { fontFamily: fonts.semibold, fontSize: 11, lineHeight: 15, letterSpacing: 0.6 },
 } as const;
 
 export type TypeVariant = keyof typeof type;
 
-/** Soft white glow for the one thing that matters on a screen (iOS shadow, Android elevation). */
-export const glow = { shadowColor: '#FFFFFF', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 6 } as const;
+/** Lift for the one thing that matters on a screen: a plain drop shadow, no glow. */
+export const glow = { shadowColor: '#000000', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 } as const;
 
 /** Gentle depth for glass cards on black. */
 export const soft = { shadowColor: '#000000', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 } as const;

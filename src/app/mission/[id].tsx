@@ -90,7 +90,7 @@ export default function MissionScreen() {
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(200).duration(duration.slow)} style={{ alignItems: 'center', gap: 6 }}>
             <Txt v="hudS" color={color}>MISSION COMPLETE</Txt>
-            <Txt v="poster" center>{title.toUpperCase()}</Txt>
+            <Txt v="poster" center>{title}</Txt>
             <Txt v="hudL" color={colors.accentLight}>{gain.xp > 0 ? `+${gain.xp} XP` : 'Daily XP cap reached'}</Txt>
           </Animated.View>
           <LevelBar from={before.progress} to={after.level > before.level ? 1 : after.progress} label={after.level > before.level ? `Level ${after.level} reached!` : `${after.toNext} XP to level ${after.level + 1}`} />
@@ -179,7 +179,7 @@ export default function MissionScreen() {
           <Icon name={done ? 'check' : h.icon} size={50} color={color} />
         </View>
         <Txt v="hudS" color={color}>{done ? 'COMPLETED TODAY' : path.mission.toUpperCase()}</Txt>
-        <Txt v="poster" center>{title.toUpperCase()}</Txt>
+        <Txt v="poster" center>{title}</Txt>
         <Row gap={6}><Pill label={`${minutes} MIN`} /><Pill label={DIFF[h.difficulty]} /><Pill label={`+${XP.habit[h.difficulty]} XP`} color={colors.accentLight} /></Row>
       </View>
       {!done && <Companion line={intro.line} mood={intro.mood} size={64} />}

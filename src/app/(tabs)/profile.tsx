@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { Avatar, LevelBadge, RankBadge, XPBar } from '@/components/rpg';
-import { Button, Card, IconTile, Orb, Row, Screen, Txt } from '@/components/ui';
+import { Button, Card, IconTile, Row, Screen, Txt } from '@/components/ui';
 import { PATHS } from '@/data/content';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, streak, totalXp, useApp } from '@/store/app';
@@ -19,6 +19,7 @@ export default function Profile() {
 
   // Profile holds what belongs to you. Missions live in Journey, stats in Progress, people in Community.
   const items: { icon: IconName; title: string; sub: string; href: string }[] = [
+    { icon: 'pen', title: 'My transformation', sub: 'Your promise, proof, photos and letters', href: '/transformation' },
     { icon: 'user', title: 'Character', sub: 'Crest, title, frames and effects', href: '/character' },
     { icon: 'eye', title: 'Public profile', sub: 'Username, sharing, who can message you', href: '/public-profile' },
     { icon: 'target', title: 'My plan', sub: 'Your answers and plan', href: '/your-plan' },
@@ -29,7 +30,7 @@ export default function Profile() {
   ];
 
   return (
-    <Screen tabs orbs={<Orb size={460} color="#FFFFFF" opacity={0.07} style={{ left: -80, top: -160 }} />}>
+    <Screen tabs>
       <View style={{ alignItems: 'center', gap: 10, paddingTop: 8 }}>
         <Avatar name={s.profile.name || 'You'} size={88} highlight />
         <Txt v="displayM">{s.profile.name || 'You'}</Txt>
@@ -61,7 +62,7 @@ export default function Profile() {
           <IconTile icon="crown" color={colors.accent} />
           <View style={{ flex: 1, gap: 2 }}>
             <Txt v="headingS">{s.profile.premium ? 'ASCEND Premium' : 'Unlock your next level'}</Txt>
-            <Txt v="bodyS" color={colors.textSecondary}>{s.profile.premium ? `${s.profile.premium.plan === 'annual' ? 'Annual' : 'Monthly'} · renews ${s.profile.premium.renews}` : 'AI coach, programs, deeper stats'}</Txt>
+            <Txt v="bodyS" color={colors.textSecondary}>{s.profile.premium ? `${s.profile.premium.plan === 'annual' ? 'Annual' : 'Monthly'} · renews ${s.profile.premium.renews}` : 'Programs, unlimited habits, deeper stats'}</Txt>
           </View>
         </Row>
         <Button label={s.profile.premium ? 'Manage subscription' : 'See Premium'} kind={s.profile.premium ? 'secondary' : 'primary'} onPress={() => router.push(s.profile.premium ? '/subscription' : '/premium')} />

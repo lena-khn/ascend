@@ -139,7 +139,7 @@ function MyRow({ place, players, xp, name, streakDays }: { place: number; player
       <PlayerAvatar name={name || 'You'} size={40} ring={colors.gold} />
       <View style={{ flex: 1, gap: 2 }}>
         <Txt v="bodyMStrong">You</Txt>
-        <Txt v="caption" color={colors.textSecondary}>of {players} player{players === 1 ? '' : 's'}{streakDays ? ` · 🔥 ${streakDays} day streak` : ''}</Txt>
+        <Txt v="caption" color={colors.textSecondary}>of {players} player{players === 1 ? '' : 's'}{streakDays ? ` · ${streakDays}-day streak` : ''}</Txt>
       </View>
       <XpTag xp={xp} />
     </View>

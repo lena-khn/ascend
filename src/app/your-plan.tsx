@@ -66,7 +66,7 @@ export default function YourPlan() {
   const toggle = (id: string) => s.setPlan({ ...plan, sections: plan.sections.map((x) => (x.id === id ? { ...x, status: x.status === 'accepted' ? 'rejected' : 'accepted' } : x)) });
   const accepted = plan.sections.filter((x) => x.status === 'accepted');
   const actions = accepted.reduce((n, x) => n + x.actions.length, 0);
-  const start = () => { s.applyPlan(); if (s.assessment) s.setProfile({ name: s.assessment.name.trim() || 'Friend', areas: s.assessment.goals, faith: s.assessment.faith, minutes: s.assessment.minutes }); router.replace('/'); };
+  const start = () => { s.applyPlan(); if (s.assessment) s.setProfile({ name: s.assessment.name.trim() || 'Friend', areas: s.assessment.goals, faith: s.assessment.faith, minutes: s.assessment.minutes }); router.replace(useApp.getState().promises.length ? '/' : '/promise'); };
 
   return (
     <Screen orbs={<Orb size={460} color="#FFFFFF" opacity={0.07} style={{ left: 60, top: -160 }} />} footer={<Button label={s.profile.onboarded ? 'Update my plan' : 'Start day 1'} disabled={!accepted.length} onPress={start} />}>
