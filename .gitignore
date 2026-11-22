@@ -52,3 +52,4 @@ supabase/.temp/
 website/.data/
 website/node_modules/
 .vercel
+dist/
