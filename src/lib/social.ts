@@ -27,14 +27,14 @@ async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T
 
 // ---- Leagues --------------------------------------------------------------------------
 export const LEAGUES: { id: LeagueId; name: string; color: string; min: number }[] = [
-  { id: 'rookie', name: 'Rookie', color: '#8E929A', min: 0 },
+  { id: 'rookie', name: 'Rookie', color: '#8A8A8A', min: 0 },
   { id: 'bronze', name: 'Bronze', color: '#A8703F', min: 500 },
-  { id: 'silver', name: 'Silver', color: '#8F969F', min: 1500 },
+  { id: 'silver', name: 'Silver', color: '#C0C6CE', min: 1500 },
   { id: 'gold', name: 'Gold', color: '#C49A35', min: 3500 },
-  { id: 'platinum', name: 'Platinum', color: '#5E9690', min: 7000 },
-  { id: 'diamond', name: 'Diamond', color: '#6C849C', min: 12000 },
-  { id: 'master', name: 'Master', color: '#7A65A3', min: 20000 },
-  { id: 'legend', name: 'Legend', color: '#1F2024', min: 32000 },
+  { id: 'platinum', name: 'Platinum', color: '#8FCFC7', min: 7000 },
+  { id: 'diamond', name: 'Diamond', color: '#A9C3DD', min: 12000 },
+  { id: 'master', name: 'Master', color: '#B9A6E0', min: 20000 },
+  { id: 'legend', name: 'Legend', color: '#FFFFFF', min: 32000 },
 ];
 export const leagueById = (id?: string | null) => LEAGUES.find((l) => l.id === id) ?? LEAGUES[0];
 

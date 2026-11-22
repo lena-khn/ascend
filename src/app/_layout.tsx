@@ -57,7 +57,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bgBase }}>
       <ThemeProvider value={theme}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <View style={{ flex: 1 }}>
           <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgBase }, animation: 'fade_from_bottom' }}>
             <Stack.Screen name="(tabs)" />

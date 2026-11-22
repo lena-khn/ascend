@@ -42,7 +42,7 @@ export default function Building() {
   }, [i, d, setAssessment, setPlan]);
 
   return (
-    <Screen scroll={false} orbs={<Orb size={460} color="#FFFFFF" opacity={0.95} style={{ left: -40, top: 80 }} />}>
+    <Screen scroll={false} orbs={<Orb size={460} color="#FFFFFF" opacity={0.07} style={{ left: -40, top: 80 }} />}>
       <StepBar step={11} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
         <Ring progress={Math.min(1, i / STEPS.length)} size={160}>

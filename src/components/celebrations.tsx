@@ -133,8 +133,8 @@ export function CelebrationHost() {
   const showHero = current.type === 'level' || current.type === 'rank' || current.type === 'boss';
 
   return (
-    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(237,238,241,0.97)' }}>
-      <Orb size={560} color={colors.gold} opacity={0.18} style={{ top: '10%', left: '-20%' }} />
+    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.96)' }}>
+      <Orb size={560} color="#FFFFFF" opacity={0.08} style={{ top: '10%', left: '-20%' }} />
       {showHero && (
         <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Crest stage={r.index} size={190} effect={0.9} /></View>

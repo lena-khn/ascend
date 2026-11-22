@@ -18,7 +18,7 @@ export default function InsightNow() {
     <OnboardingStep step={10} title="" cta="Continue" onNext={() => router.push(nextStep('insight-now', d.goals) as never)}>
       <Txt v="headingL" center>Where you are <Txt v="headingL" style={{ textShadowColor: colors.textPrimary, textShadowRadius: 10 }}>now</Txt></Txt>
       <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ height: 300, marginHorizontal: -20 }}>
-        <Orb size={320} color="#FFFFFF" opacity={0.95} style={{ left: '50%', marginLeft: -160, top: -10 }} />
+        <Orb size={320} color="#FFFFFF" opacity={0.07} style={{ left: '50%', marginLeft: -160, top: -10 }} />
         <View style={{ alignItems: 'center', paddingTop: 50 }}><Emblem size={130} /></View>
         <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, alignItems: 'center' }}>
           <Txt v="headingM" color={colors.textSecondary}>The Beginning</Txt>

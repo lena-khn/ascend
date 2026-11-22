@@ -43,13 +43,13 @@ export function levelFromXp(total: number) {
 
 // ---- Ranks ---------------------------------------------------------------------------
 export const RANKS = [
-  { id: 'beginner', name: 'Beginner', min: 0, achievements: 0, streak: 0, color: '#9A9EA6' },
-  { id: 'rookie', name: 'Rookie', min: 500, achievements: 2, streak: 3, color: '#7D828C' },
-  { id: 'grinder', name: 'Grinder', min: 1500, achievements: 4, streak: 7, color: '#5E636D' },
-  { id: 'disciplined', name: 'Disciplined', min: 3500, achievements: 6, streak: 14, color: '#3F434B' },
-  { id: 'elite', name: 'Elite', min: 7000, achievements: 9, streak: 21, color: '#A8823A' },
-  { id: 'master', name: 'Master', min: 12000, achievements: 12, streak: 30, color: '#8C6A24' },
-  { id: 'legendary', name: 'Legendary', min: 20000, achievements: 15, streak: 60, color: '#B8892B' },
+  { id: 'beginner', name: 'Beginner', min: 0, achievements: 0, streak: 0, color: '#6B6B6B' },
+  { id: 'rookie', name: 'Rookie', min: 500, achievements: 2, streak: 3, color: '#858585' },
+  { id: 'grinder', name: 'Grinder', min: 1500, achievements: 4, streak: 7, color: '#9E9E9E' },
+  { id: 'disciplined', name: 'Disciplined', min: 3500, achievements: 6, streak: 14, color: '#B8B8B8' },
+  { id: 'elite', name: 'Elite', min: 7000, achievements: 9, streak: 21, color: '#D1D1D1' },
+  { id: 'master', name: 'Master', min: 12000, achievements: 12, streak: 30, color: '#E8E8E8' },
+  { id: 'legendary', name: 'Legendary', min: 20000, achievements: 15, streak: 60, color: '#FFFFFF' },
 ] as const;
 
 export type Rank = (typeof RANKS)[number];
@@ -75,13 +75,13 @@ export function rankFromXp(total: number, achievements = Infinity, bestStreak = 
 
 // ---- Communities (unlocked by lifetime XP, never by payment) --------------------------
 export const COMMUNITIES = [
-  { id: 'camp', name: 'Beginner Camp', min: 0, rank: 'Beginner', members: 48210, blurb: 'Start here. No question is too small.', color: '#9A9EA6' },
-  { id: 'rise', name: 'The Rise', min: 500, rank: 'Rookie', members: 21940, blurb: 'Your first 500 XP are behind you. Keep the momentum.', color: '#7D828C' },
-  { id: 'hall', name: 'Grinder Hall', min: 1500, rank: 'Grinder', members: 9820, blurb: 'Weekly accountability pods and study rooms.', color: '#5E636D' },
-  { id: 'den', name: 'Disciplined Den', min: 3500, rank: 'Disciplined', members: 4110, blurb: 'Deep work sprints and 90-day arcs.', color: '#3F434B' },
-  { id: 'circle', name: 'Elite Circle', min: 7000, rank: 'Elite', members: 1620, blurb: 'Mentor newer members, run challenges.', color: '#A8823A' },
-  { id: 'masters', name: 'Masters', min: 12000, rank: 'Master', members: 540, blurb: 'Long-game builders sharing what worked.', color: '#8C6A24' },
-  { id: 'legends', name: 'Legends', min: 20000, rank: 'Legendary', members: 96, blurb: 'The few who kept showing up for a year.', color: '#B8892B' },
+  { id: 'camp', name: 'Beginner Camp', min: 0, rank: 'Beginner', members: 48210, blurb: 'Start here. No question is too small.', color: '#6B6B6B' },
+  { id: 'rise', name: 'The Rise', min: 500, rank: 'Rookie', members: 21940, blurb: 'Your first 500 XP are behind you. Keep the momentum.', color: '#858585' },
+  { id: 'hall', name: 'Grinder Hall', min: 1500, rank: 'Grinder', members: 9820, blurb: 'Weekly accountability pods and study rooms.', color: '#9E9E9E' },
+  { id: 'den', name: 'Disciplined Den', min: 3500, rank: 'Disciplined', members: 4110, blurb: 'Deep work sprints and 90-day arcs.', color: '#B8B8B8' },
+  { id: 'circle', name: 'Elite Circle', min: 7000, rank: 'Elite', members: 1620, blurb: 'Mentor newer members, run challenges.', color: '#D1D1D1' },
+  { id: 'masters', name: 'Masters', min: 12000, rank: 'Master', members: 540, blurb: 'Long-game builders sharing what worked.', color: '#E8E8E8' },
+  { id: 'legends', name: 'Legends', min: 20000, rank: 'Legendary', members: 96, blurb: 'The few who kept showing up for a year.', color: '#FFFFFF' },
 ] as const;
 
 export type Community = (typeof COMMUNITIES)[number];

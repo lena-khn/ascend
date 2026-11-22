@@ -35,19 +35,19 @@ const COMMUNITY: ChannelGroup = { name: 'Community', channels: [
 const topic = (id: string, name: string, t: string): ChannelGroup => ({ name, channels: [{ id, name: id, topic: t }] });
 
 export const SERVERS: Server[] = [
-  { id: 'global', name: 'Global Community', icon: 'globe', color: '#1F2024', blurb: 'Everyone, everywhere, levelling up.', groups: [GENERAL, MISSIONS, FITNESS, COMMUNITY] },
-  { id: 'beginners', name: 'Beginner Community', icon: 'sun', color: '#6B7079', blurb: 'New here? Start here. No question is too small.', groups: [GENERAL, MISSIONS, COMMUNITY] },
-  { id: 'fitness', name: 'Fitness', icon: 'heart', color: '#4F8A74', blurb: 'Getting fit, steadily and safely.', groups: [GENERAL, FITNESS, COMMUNITY] },
-  { id: 'gym', name: 'Gym & Bodybuilding', icon: 'dumbbell', color: '#4A4E58', blurb: 'Programs, progress and form.', groups: [GENERAL, FITNESS, topic('nutrition', 'Nutrition', 'Eating for training — no extreme diets')] },
-  { id: 'calisthenics', name: 'Calisthenics', icon: 'trophy', color: '#6E8F5F', blurb: 'Pull-ups, muscle-ups, handstands.', groups: [GENERAL, FITNESS, topic('skill-progressions', 'Skills', 'Your current step and what’s next')] },
-  { id: 'discipline', name: 'Discipline', icon: 'shield', color: '#3A3D44', blurb: 'Routines, consistency and keeping your word.', groups: [GENERAL, MISSIONS, COMMUNITY] },
-  { id: 'intelligence', name: 'Intelligence & Reading', icon: 'book', color: '#6F67A3', blurb: 'Books, study and learning.', groups: [GENERAL, topic('book-club', 'Reading', 'What are you reading?'), topic('study-room', 'Study', 'Focus sessions and study help'), COMMUNITY] },
-  { id: 'productivity', name: 'Productivity', icon: 'clock', color: '#4E8698', blurb: 'Deep work and getting things done.', groups: [GENERAL, MISSIONS, topic('focus-sessions', 'Focus', 'Start a focus block together')] },
-  { id: 'business', name: 'Business & Money', icon: 'wallet', color: '#A88328', blurb: 'Careers, side projects and money skills.', groups: [GENERAL, topic('projects', 'Projects', 'Ship things, get feedback'), topic('money', 'Money', 'Budgeting and saving — not financial advice')] },
-  { id: 'confidence', name: 'Confidence', icon: 'users', color: '#B27A4E', blurb: 'Social skills and speaking up.', groups: [GENERAL, topic('brave-wins', 'Wins', 'The brave thing you did today'), COMMUNITY] },
-  { id: 'spiritual', name: 'Spiritual Growth', icon: 'sparkles', color: '#7E7A9A', blurb: 'Faith and reflection, respectfully, any tradition.', groups: [GENERAL, topic('reflections', 'Reflection', 'Share only what you’re comfortable sharing')] },
-  { id: 'winter-arc', name: 'Winter Arc', icon: 'flame', color: '#5E636D', blurb: 'The season of quiet work.', groups: [GENERAL, MISSIONS, FITNESS] },
-  { id: 'advanced', name: 'Advanced Players', icon: 'crown', color: '#B8892B', blurb: 'For players past 7,000 XP: mentor, lead, go deeper.', minXp: 7000, groups: [GENERAL, MISSIONS, topic('mentoring', 'Mentoring', 'Help newer players')] },
+  { id: 'global', name: 'Global Community', icon: 'globe', color: '#FFFFFF', blurb: 'Everyone, everywhere, levelling up.', groups: [GENERAL, MISSIONS, FITNESS, COMMUNITY] },
+  { id: 'beginners', name: 'Beginner Community', icon: 'sun', color: '#B0B0B0', blurb: 'New here? Start here. No question is too small.', groups: [GENERAL, MISSIONS, COMMUNITY] },
+  { id: 'fitness', name: 'Fitness', icon: 'heart', color: '#7FB8A3', blurb: 'Getting fit, steadily and safely.', groups: [GENERAL, FITNESS, COMMUNITY] },
+  { id: 'gym', name: 'Gym & Bodybuilding', icon: 'dumbbell', color: '#BDBDBD', blurb: 'Programs, progress and form.', groups: [GENERAL, FITNESS, topic('nutrition', 'Nutrition', 'Eating for training — no extreme diets')] },
+  { id: 'calisthenics', name: 'Calisthenics', icon: 'trophy', color: '#9CC28E', blurb: 'Pull-ups, muscle-ups, handstands.', groups: [GENERAL, FITNESS, topic('skill-progressions', 'Skills', 'Your current step and what’s next')] },
+  { id: 'discipline', name: 'Discipline', icon: 'shield', color: '#D6D6D6', blurb: 'Routines, consistency and keeping your word.', groups: [GENERAL, MISSIONS, COMMUNITY] },
+  { id: 'intelligence', name: 'Intelligence & Reading', icon: 'book', color: '#A69CD6', blurb: 'Books, study and learning.', groups: [GENERAL, topic('book-club', 'Reading', 'What are you reading?'), topic('study-room', 'Study', 'Focus sessions and study help'), COMMUNITY] },
+  { id: 'productivity', name: 'Productivity', icon: 'clock', color: '#7FB8CC', blurb: 'Deep work and getting things done.', groups: [GENERAL, MISSIONS, topic('focus-sessions', 'Focus', 'Start a focus block together')] },
+  { id: 'business', name: 'Business & Money', icon: 'wallet', color: '#D6B56A', blurb: 'Careers, side projects and money skills.', groups: [GENERAL, topic('projects', 'Projects', 'Ship things, get feedback'), topic('money', 'Money', 'Budgeting and saving — not financial advice')] },
+  { id: 'confidence', name: 'Confidence', icon: 'users', color: '#D9A07A', blurb: 'Social skills and speaking up.', groups: [GENERAL, topic('brave-wins', 'Wins', 'The brave thing you did today'), COMMUNITY] },
+  { id: 'spiritual', name: 'Spiritual Growth', icon: 'sparkles', color: '#B0B4D6', blurb: 'Faith and reflection, respectfully, any tradition.', groups: [GENERAL, topic('reflections', 'Reflection', 'Share only what you’re comfortable sharing')] },
+  { id: 'winter-arc', name: 'Winter Arc', icon: 'flame', color: '#9E9E9E', blurb: 'The season of quiet work.', groups: [GENERAL, MISSIONS, FITNESS] },
+  { id: 'advanced', name: 'Advanced Players', icon: 'crown', color: '#E8E8E8', blurb: 'For players past 7,000 XP: mentor, lead, go deeper.', minXp: 7000, groups: [GENERAL, MISSIONS, topic('mentoring', 'Mentoring', 'Help newer players')] },
 ];
 
 export const serverById = (id: string) => SERVERS.find((s) => s.id === id);

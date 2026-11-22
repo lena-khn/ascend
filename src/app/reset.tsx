@@ -32,7 +32,7 @@ export default function Reset() {
     setStage('done');
   };
 
-  const orbs = <Orb size={520} color="#FFFFFF" opacity={0.95} style={{ left: -100, top: -120 }} />;
+  const orbs = <Orb size={520} color="#FFFFFF" opacity={0.07} style={{ left: -100, top: -120 }} />;
 
   if (stage === 'support') {
     return (

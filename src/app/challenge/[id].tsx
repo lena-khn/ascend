@@ -18,7 +18,7 @@ export default function ChallengeDetail() {
 
   if (!mine) {
     return (
-      <Screen orbs={<Orb size={480} color="#FFFFFF" opacity={0.95} style={{ left: -80, top: -120 }} />} footer={<Button label={s.arc ? 'Switch to this challenge' : 'Write my contract'} onPress={() => router.push(`/contract?id=${c.id}`)} />}>
+      <Screen orbs={<Orb size={480} color="#FFFFFF" opacity={0.07} style={{ left: -80, top: -120 }} />} footer={<Button label={s.arc ? 'Switch to this challenge' : 'Write my contract'} onPress={() => router.push(`/contract?id=${c.id}`)} />}>
         <TopBar title="" />
         <Txt v="hudS" color={colors.accentLight}>{c.tag}</Txt>
         <Txt v="displayL">{c.name}</Txt>
@@ -46,7 +46,7 @@ export default function ChallengeDetail() {
   const done = day >= mine.days;
 
   return (
-    <Screen orbs={<Orb size={460} color="#FFFFFF" opacity={0.95} style={{ left: 60, top: -160 }} />}>
+    <Screen orbs={<Orb size={460} color="#FFFFFF" opacity={0.07} style={{ left: 60, top: -160 }} />}>
       <TopBar title={c.name} />
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
         <Ring progress={day / mine.days} size={104}><Txt v="hudL">{day}</Txt><Txt v="caption" color={colors.textTertiary}>OF {mine.days}</Txt></Ring>

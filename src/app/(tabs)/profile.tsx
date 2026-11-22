@@ -29,7 +29,7 @@ export default function Profile() {
   ];
 
   return (
-    <Screen tabs orbs={<Orb size={460} color="#FFFFFF" opacity={0.95} style={{ left: -80, top: -160 }} />}>
+    <Screen tabs orbs={<Orb size={460} color="#FFFFFF" opacity={0.07} style={{ left: -80, top: -160 }} />}>
       <View style={{ alignItems: 'center', gap: 10, paddingTop: 8 }}>
         <Avatar name={s.profile.name || 'You'} size={88} highlight />
         <Txt v="displayM">{s.profile.name || 'You'}</Txt>

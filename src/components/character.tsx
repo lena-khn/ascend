@@ -21,8 +21,8 @@ export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 
       <Svg width={size} height={size} viewBox="0 0 100 100">
         <Defs>
           <SvgGradient id="crestFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor="#4A4D55" />
-            <Stop offset="1" stopColor={colors.accent} />
+            <Stop offset="0" stopColor="#FFFFFF" />
+            <Stop offset="1" stopColor="#9C9C9C" />
           </SvgGradient>
         </Defs>
         {stage >= 4 && <Polygon points="50,4 90,27 90,73 50,96 10,73 10,27" fill={tint(light, 0.08)} stroke={light} strokeWidth={1.5} />}
@@ -39,8 +39,8 @@ export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 
         <G transform="translate(25 24) scale(0.78)">
           <Path d={FALCON_PATHS.leftWing} fill="url(#crestFill)" />
           <Path d={FALCON_PATHS.rightWing} fill="url(#crestFill)" />
-          <Path d={FALCON_PATHS.tail} fill={colors.accent} />
-          <Path d={FALCON_PATHS.head} fill={colors.gold} />
+          <Path d={FALCON_PATHS.tail} fill="#BDBDBD" />
+          <Path d={FALCON_PATHS.head} fill="#000000" stroke="#FFFFFF" strokeWidth={0.6} />
         </G>
       </Svg>
     </View>
@@ -55,7 +55,7 @@ export function useCharacter() {
   const rk = rankOf(s);
   const pick = (id: string) => COSMETICS.find((c) => c.id === id);
   const frame = pick(s.character.frame)?.value ?? colors.borderStrong;
-  const bg = (pick(s.character.background)?.value ?? '#FFFFFF,#F1F2F4').split(',') as [string, string];
+  const bg = (pick(s.character.background)?.value ?? '#161616,#050505').split(',') as [string, string];
   const effect = Number(pick(s.character.effect)?.value ?? 0);
   const title = pick(s.character.title)?.name ?? 'The Initiate';
   const paths = pathStats(s).filter((p) => !p.private).sort((a, b) => b.xp - a.xp);

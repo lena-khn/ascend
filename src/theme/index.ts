@@ -1,60 +1,60 @@
-// ASCEND design tokens. Light, calm, premium: whitish-grey surfaces, graphite text and
-// actions, one warm gold accent for rewards and top ranks, and selective frosted glass.
+// ASCEND design tokens. Black and dark grey surfaces; white is the accent and the button
+// colour. Frosted glass is used sparingly for depth.
 
 export const colors = {
-  bgBase: '#EDEEF1', // soft whitish grey
-  bgSurface: '#FFFFFF',
-  bgElevated: '#E5E7EA',
-  bgRaised: '#D9DCE0',
-  borderSubtle: '#E1E3E7',
-  borderStrong: '#CBCED4',
-  textPrimary: '#17181B',
-  textSecondary: '#555962',
-  textTertiary: '#868A93',
-  textOnAccent: '#FFFFFF',
-  accent: '#1F2024', // graphite: primary actions and active states
-  accentLight: '#3A3D44', // emphasis text and icons
-  accentSoft: 'rgba(31, 32, 36, 0.07)',
-  gold: '#B8892B', // the one warm accent: rewards, XP, top ranks
-  goldSoft: 'rgba(184, 137, 43, 0.14)',
-  success: '#3E8E6A',
-  danger: '#C24848', // only for missed items
-  rare: '#7A7F88',
-  epic: '#555A66',
-  legendary: '#B8892B',
-  overlay: 'rgba(237, 238, 241, 0.86)',
-  heroTop: '#FFFFFF', // hero card gradient: white into soft grey
-  heroMid: '#F4F5F7',
-  glass: 'rgba(255, 255, 255, 0.72)',
-  glassCard: 'rgba(255, 255, 255, 0.68)', // frosted card
-  glassBorder: 'rgba(255, 255, 255, 0.95)',
+  bgBase: '#000000',
+  bgSurface: '#121212',
+  bgElevated: '#1B1B1B',
+  bgRaised: '#2A2A2A',
+  borderSubtle: '#202020',
+  borderStrong: '#343434',
+  textPrimary: '#F5F5F5',
+  textSecondary: '#A3A3A3',
+  textTertiary: '#6B6B6B',
+  textOnAccent: '#000000', // black text on white buttons
+  accent: '#FFFFFF', // white: buttons, active states, highlights
+  accentLight: '#E6E6E6',
+  accentSoft: 'rgba(255, 255, 255, 0.08)',
+  gold: '#FFFFFF', // reward highlight (kept as a separate token so it can change later)
+  goldSoft: 'rgba(255, 255, 255, 0.10)',
+  success: '#7FC79C',
+  danger: '#FF6B6B', // only for missed items
+  rare: '#9A9A9A',
+  epic: '#C8C8C8',
+  legendary: '#FFFFFF',
+  overlay: 'rgba(0, 0, 0, 0.82)',
+  heroTop: '#1E1E1E', // hero card gradient: dark grey into black
+  heroMid: '#101010',
+  glass: 'rgba(24, 24, 24, 0.72)',
+  glassCard: 'rgba(255, 255, 255, 0.05)', // frosted card on black
+  glassBorder: 'rgba(255, 255, 255, 0.09)',
 } as const;
 
-// Life areas share one calm grey family so screens stay quiet.
+// Life areas share one grey family so screens stay quiet.
 export const pillarColors = {
-  body: '#4F7F6E',
-  mind: '#6D6896',
-  discipline: '#3A3D44',
-  spirit: '#8A8170',
-  wellness: '#6E8B67',
-  social: '#9A7457',
-  growth: '#6B7079',
+  body: '#BDBDBD',
+  mind: '#D6D6D6',
+  discipline: '#FFFFFF',
+  spirit: '#C9C9C9',
+  wellness: '#B0B0B0',
+  social: '#A3A3A3',
+  growth: '#8F8F8F',
 } as const;
 
 export type Pillar = keyof typeof pillarColors;
 
-// Soft accents for skill paths. Used only on journey nodes and badges; the app stays grey.
+// Soft accents for skill paths. Used only on journey nodes and badges; the app stays black and white.
 export const pathColors = {
-  strength: '#4F8A74',
-  discipline: '#4A4E58',
-  intelligence: '#6F67A3',
-  confidence: '#B27A4E',
-  appearance: '#A8687F',
-  productivity: '#4E8698',
-  wealth: '#A88328',
-  spirituality: '#7E7A9A',
-  resilience: '#6E8F5F',
-  creativity: '#8E6BAA',
+  strength: '#7FB8A3',
+  discipline: '#FFFFFF',
+  intelligence: '#A69CD6',
+  confidence: '#D9A07A',
+  appearance: '#D495AD',
+  productivity: '#7FB8CC',
+  wealth: '#D6B56A',
+  spirituality: '#B0B4D6',
+  resilience: '#9CC28E',
+  creativity: '#BE9CD9',
 } as const;
 
 /** Hex colour with alpha, e.g. tint('#2F6BFF', 0.16). */
@@ -105,8 +105,8 @@ export const type = {
 
 export type TypeVariant = keyof typeof type;
 
-/** Soft lift for the one thing that matters on a screen (iOS shadow, Android elevation). */
-export const glow = { shadowColor: '#14161C', shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 6 } as const;
+/** Soft white glow for the one thing that matters on a screen (iOS shadow, Android elevation). */
+export const glow = { shadowColor: '#FFFFFF', shadowOpacity: 0.18, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, elevation: 6 } as const;
 
-/** Gentle shadow for glass cards. */
-export const soft = { shadowColor: '#14161C', shadowOpacity: 0.07, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 } as const;
+/** Gentle depth for glass cards on black. */
+export const soft = { shadowColor: '#000000', shadowOpacity: 0.5, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 } as const;

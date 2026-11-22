@@ -9,7 +9,7 @@ import { createGuild } from '@/lib/social';
 import { colors, tint } from '@/theme';
 
 const EMBLEMS: IconName[] = ['shield', 'swords', 'crown', 'flame', 'bolt', 'star', 'trophy', 'dumbbell', 'book', 'globe'];
-const COLORS = ['#1F2024', '#4A4E58', '#4F8A74', '#6F67A3', '#B27A4E', '#B8892B', '#8E6BAA', '#A8687F'];
+const COLORS = ['#FFFFFF', '#BDBDBD', '#7FB8A3', '#A69CD6', '#D9A07A', '#D6B56A', '#BE9CD9', '#D495AD'];
 
 /** Found a guild: name, emblem, colour, description, open or invite-only. */
 export default function NewGuild() {

@@ -21,7 +21,7 @@ export default function Recover() {
   const recoverDay = useApp((s) => s.recoverDay);
   const [pick, setPick] = useState<number | null>(null);
   return (
-    <Screen orbs={<Orb size={420} color="#FFFFFF" opacity={0.95} style={{ left: 40, top: -120 }} />} footer={<Button label="I did it — recover the day" disabled={pick === null} onPress={() => { if (date) recoverDay(date); router.back(); }} />}>
+    <Screen orbs={<Orb size={420} color="#FFFFFF" opacity={0.07} style={{ left: 40, top: -120 }} />} footer={<Button label="I did it — recover the day" disabled={pick === null} onPress={() => { if (date) recoverDay(date); router.back(); }} />}>
       <TopBar title="Comeback" />
       <View style={{ alignItems: 'center', gap: 12 }}>
         <Emblem size={48} />

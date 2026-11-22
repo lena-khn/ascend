@@ -41,7 +41,7 @@ export default function Premium() {
 
   if (confirmed) {
     return (
-      <Screen orbs={<Orb size={480} color="#FFFFFF" opacity={0.95} style={{ left: -40, top: 80 }} />} footer={<Button label="Start using Premium" onPress={() => router.replace('/')} />}>
+      <Screen orbs={<Orb size={480} color="#FFFFFF" opacity={0.07} style={{ left: -40, top: 80 }} />} footer={<Button label="Start using Premium" onPress={() => router.replace('/')} />}>
         <View style={{ alignItems: 'center', gap: 14, paddingTop: 120 }}>
           <Emblem size={64} />
           <Txt v="hudS" color={colors.accentLight}>PAYMENT CONFIRMED</Txt>
@@ -55,7 +55,7 @@ export default function Premium() {
 
   return (
     <Screen
-      orbs={<Orb size={480} color="#FFFFFF" opacity={0.95} style={{ left: -80, top: -160 }} />}
+      orbs={<Orb size={480} color="#FFFFFF" opacity={0.07} style={{ left: -80, top: -160 }} />}
       footer={TEST_PURCHASES
         ? <><Button label={`Continue · ${plan === 'annual' ? `$${PRICES.annual}/year` : `$${PRICES.monthly}/month`}`} onPress={() => { s.setPremium(plan); setConfirmed(true); }} /><Button label="Not now" kind="ghost" onPress={() => router.back()} /></>
         : <><Button label="Premium is coming soon" disabled /><Button label="Back" kind="ghost" onPress={() => router.back()} /></>}>

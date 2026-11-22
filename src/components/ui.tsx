@@ -153,7 +153,7 @@ export function Screen({ children, scroll = true, tabs, footer, orbs }: { childr
   const bottom = (tabs ? 112 : 24) + (footer ? footerH : 0);
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgBase }}>
-      {orbs ?? <><Orb size={560} color="#FFFFFF" opacity={0.95} style={{ top: -240, left: -160 }} /><Orb size={460} color="#D3D6DC" opacity={0.55} style={{ bottom: -180, right: -200 }} /></>}
+      {orbs ?? <><Orb size={560} color="#FFFFFF" opacity={0.07} style={{ top: -240, left: -160 }} /><Orb size={460} color="#FFFFFF" opacity={0.04} style={{ bottom: -180, right: -200 }} /></>}
       {scroll ? (
         <ScrollView contentContainerStyle={{ paddingTop: insets.top + 8, paddingHorizontal: gutter, paddingBottom: insets.bottom + bottom, gap: 16 }} showsVerticalScrollIndicator={false}>
           {children}
@@ -198,14 +198,14 @@ export function Emblem({ size = 56 }: { size?: number }) {
     <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityLabel="ASCEND falcon">
       <Defs>
         <LinearGradient id="emb" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#4A4D55" />
-          <Stop offset="1" stopColor={colors.accent} />
+          <Stop offset="0" stopColor="#FFFFFF" />
+          <Stop offset="1" stopColor="#9C9C9C" />
         </LinearGradient>
       </Defs>
       <Path d={FALCON_PATHS.leftWing} fill="url(#emb)" />
       <Path d={FALCON_PATHS.rightWing} fill="url(#emb)" />
-      <Path d={FALCON_PATHS.tail} fill={colors.accent} />
-      <Path d={FALCON_PATHS.head} fill={colors.gold} />
+      <Path d={FALCON_PATHS.tail} fill="#BDBDBD" />
+      <Path d={FALCON_PATHS.head} fill="#000000" stroke="#FFFFFF" strokeWidth={0.6} />
     </Svg>
   );
 }
