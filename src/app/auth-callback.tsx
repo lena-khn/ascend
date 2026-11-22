@@ -44,7 +44,7 @@ export default function AuthCallback() {
       <View style={{ flex: 1, alignItems: 'center', gap: 14, paddingTop: 80 }}>
         <Falcon mood={state === 'done' ? 'proud' : state === 'error' ? 'calm' : 'happy'} size={110} />
         <Txt v="displayM" center>{state === 'done' ? 'Email confirmed!' : state === 'error' ? 'That link didn’t work' : 'Signing you in…'}</Txt>
-        <Txt v="bodyM" color={colors.textSecondary} center>{state === 'done' ? 'You’re signed in. Let’s go.' : state === 'error' ? `${msg.replace(/.?$/, ".")} Links expire after a while — log in to get a new one.` : 'One moment.'}</Txt>
+        <Txt v="bodyM" color={colors.textSecondary} center>{state === 'done' ? 'You’re signed in. Let’s go.' : state === 'error' ? `${msg.endsWith('.') ? msg : `${msg}.`} Links expire after a while — log in to get a new one.` : 'One moment.'}</Txt>
       </View>
     </Screen>
   );
