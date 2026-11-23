@@ -61,9 +61,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs",
+    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs",
     "test:e2ee": "node --test tests/e2ee.test.ts tests/backup.test.ts",
-    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs",
+    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "private": true

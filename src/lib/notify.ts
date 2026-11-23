@@ -7,6 +7,7 @@ import { missedRun } from '@/lib/adapt';
 import { addDays, dateKey, fromKey, weekday } from '@/lib/dates';
 import { doneInWeek, isActiveOn, isFlexible, MILESTONES, plannedOn, streakOf, target, weekStart } from '@/lib/habits';
 import { inbox as fetchInbox } from '@/lib/chat';
+import { history as challengeHistory, me as challengeMe } from '@/lib/challenges';
 import { openFromPush } from '@/lib/push';
 import { fetchEvents, fetchFeed, fetchFriends, fetchMyLeague, fetchMyPlace, fetchNotes, leagueById, markNotesRead, noteText, online } from '@/lib/social';
 import { levelFromXp } from '@/lib/xp';
@@ -294,6 +295,26 @@ export async function syncCommunity(me: string, s: S = useApp.getState()) {
   }));
   if (s.notif.cats.community && c.challenges) tasks.push(fetchEvents().then(({ events }) => {
     for (const e of events.filter((x) => x.ends >= new Date().toISOString())) s.notify({ key: `event:${e.id}`, cat: 'community', title: `New challenge: ${e.title}`, body: e.description.slice(0, 100), href: `/event/${e.id}` });
+  }));
+  // Your own challenges: starting tomorrow, ending soon, and a gentle evening reminder if today is still open.
+  if (s.notif.cats.community && c.challenges) tasks.push(challengeHistory().then(async (mine) => {
+    const today = dateKey(); const tomorrow = addDays(today, 1);
+    const now = new Date();
+    const quiet = inQuiet(now, s.prefs.quietStart, s.prefs.quietEnd);
+    for (const h of mine.filter((x) => x.state === 'upcoming' && x.starts === tomorrow)) {
+      s.notify({ key: `ch-start:${h.id}`, cat: 'community', title: `${h.title} starts tomorrow`, body: 'Your group starts together. Day one is the easiest one to win.', href: `/event/${h.id}` });
+    }
+    const active = mine.filter((x) => x.state === 'active');
+    for (const h of active.filter((x) => x.ends <= addDays(today, 2) && x.done < x.required)) {
+      s.notify({ key: `ch-end:${h.id}`, cat: 'community', title: `${h.title} ends soon`, body: `You’re at ${h.done} of ${h.required}. Every completion still counts.`, href: `/event/${h.id}` });
+    }
+    if (quiet || now.getHours() < 18) return;
+    for (const h of active.slice(0, 5)) {
+      const m = await challengeMe(h.id).catch(() => null);
+      if (m && !m.today_done && m.today_status !== 'pending') {
+        s.notify({ key: `ch-today:${h.id}:${today}`, cat: 'community', title: `${h.title}: today is still open`, body: 'If you have a few minutes, today can still count. If not, tomorrow is fine.', href: `/event/${h.id}` });
+      }
+    }
   }));
   if (s.notif.cats.rankings) tasks.push(fetchMyPlace('league', 'week').then((p) => {
     if (!p) return;

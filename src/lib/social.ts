@@ -191,6 +191,14 @@ export function noteText(n: Note): { title: string; href: string } {
     case 'group_added': return { title: `${who} added you to ${d.name ?? 'a group'}`, href: `/dm/${d.conversation_id}` };
     case 'challenge_invite': return { title: `${who} invited you to ${d.title ?? 'a challenge'}`, href: `/event/${d.event_id}` };
     case 'challenge_complete': return { title: 'Challenge complete — badge earned', href: `/event/${d.event_id}` };
+    case 'challenge_milestone': return { title: `Day ${d.milestone} in ${d.title ?? 'your challenge'} — milestone reached`, href: `/event/${d.event_id}` };
+    case 'challenge_update': return { title: `${who} finished ${d.title ?? 'the challenge'}`, href: `/event/${d.event_id}` };
+    case 'challenge_overtaken': return { title: `${who} moved ahead of you in ${d.title ?? 'a challenge'}`, href: `/event/${d.event_id}` };
+    case 'challenge_streak': return { title: `Your group hit a ${d.milestone}-day shared streak in ${d.title ?? 'a challenge'}`, href: `/event/${d.event_id}` };
+    case 'challenge_nudge': return { title: `One more completion keeps the ${d.title ?? 'group'} streak going today`, href: `/event/${d.event_id}` };
+    case 'challenge_joined': return { title: `${who} joined ${d.title ?? 'your challenge'}`, href: `/event/${d.event_id}` };
+    case 'challenge_review': return { title: `${who} sent proof for ${d.title ?? 'your challenge'}`, href: `/event/manage/${d.event_id}` };
+    case 'challenge_cancelled': return { title: `${d.title ?? 'A challenge'} was cancelled — your progress stays in your history`, href: `/event/${d.event_id}` };
     case 'follow': return { title: `${who} started following you`, href: `/player/${n.actor_id}` };
     case 'moderation': return { title: d.action === 'removed' ? 'A moderator removed something you posted' : `Your account was restricted (${d.action})`, href: '/safety' };
     case 'server_request': return { title: `${who} asked to join ${d.name ?? 'your server'}`, href: `/server/${d.server_id}` };
@@ -211,7 +219,7 @@ export const fetchRoomMembers = (room: string) => rpc<RoomMember[]>('room_member
 
 // ---- My settings ---------------------------------------------------------------------------------
 export type MyProfile = { id: string; name: string; username: string | null; country: string | null; bio: string; private_profile: boolean; share_stats: boolean; dm_policy: 'everyone' | 'friends' | 'nobody';
-  show_online: boolean; read_receipts: boolean; typing_indicators: boolean; interests: string[]; notify_prefs: Record<string, boolean>; role: 'member' | 'moderator' | 'admin'; push_enabled: boolean; push_messages: boolean; avatar_path: string | null };
+  show_online: boolean; read_receipts: boolean; typing_indicators: boolean; interests: string[]; notify_prefs: Record<string, boolean>; role: 'member' | 'moderator' | 'admin'; push_enabled: boolean; push_messages: boolean; avatar_path: string | null; share_achievements?: boolean };
 export const fetchMyProfile = async () => (await rpc<MyProfile[]>('my_profile'))[0] ?? null;
 let myProfileCache: Promise<MyProfile | null> | null = null;
 /** Cached own settings (typing indicator / read receipt switches used by chat screens). */
@@ -229,7 +237,7 @@ export const unblockPlayer = (id: string) => rpc('unblock_player', { target: id 
 export const fetchBlocks = () => rpc<{ id: string; name: string | null }[]>('my_blocks');
 
 // ---- Moderation ------------------------------------------------------------------------------------
-export type QueueItem = { server_id: string | null; id: number; created_at: string; reporter_id: string; reporter_name: string; reported_user: string | null; reported_name: string | null; kind: string; ref: number | null; reason: string; content: string | null; public_body: string | null; status: string; resolution: string | null; reports_on_user: number };
+export type QueueItem = { server_id: string | null; id: number; created_at: string; reporter_id: string; reporter_name: string; reported_user: string | null; reported_name: string | null; kind: string; ref: number | null; reason: string; content: string | null; public_body: string | null; status: string; resolution: string | null; reports_on_user: number; event_id?: string | null };
 export const modQueue = (status = 'open') => rpc<QueueItem[]>('mod_queue', { p_status: status });
 export const modResolve = (id: number, action: 'remove' | 'dismiss', note: string) => rpc('mod_resolve', { p_report: id, p_action: action, p_note: note });
 export const modRestrict = (user: string, kind: 'mute' | 'suspend', hours: number, reason: string) => rpc('mod_restrict', { p_user: user, p_kind: kind, p_hours: hours, p_reason: reason });
@@ -276,6 +284,7 @@ export const kickFromServer = (id: string, user: string, ban: boolean) => rpc('s
 export const deleteServer = (id: string) => rpc('server_delete', { p_server: id });
 export const reportServer = (id: string, reason: string) => rpc('report_server', { p_server: id, p_reason: reason });
 export const modHideServer = (id: string, hidden: boolean) => rpc('mod_hide_server', { p_server: id, p_hidden: hidden });
+export const modHideChallenge = (id: string, hidden: boolean) => rpc('mod_hide_challenge', { p_event: id, p_hidden: hidden });
 export const modClearAvatar = (user: string) => rpc('mod_clear_avatar', { p_user: user });
 
 // ---- Events ---------------------------------------------------------------------------------------

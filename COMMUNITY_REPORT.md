@@ -134,6 +134,21 @@ simulated messages. Security design and threat model: [SECURITY.md](SECURITY.md)
 
 Tests now: **77 passing** (`npm test`) — adds 16 database tests for the features above and 4 backup-crypto tests. Typecheck, lint and the web build are clean; every new screen opens at 375 px without crashes. A web crash from the notification-tap hook was found in the browser check and fixed.
 
+## Community challenges (third pass, applied live 2026-11-23)
+
+Migration `20261128000000_challenges.sql`, screens `app/events.tsx` (Discover / My challenges), `app/event/new.tsx` (create, 10 templates), `app/event/[id].tsx` (challenge page), `app/event/manage/[id].tsx` (creator dashboard).
+
+- **Anyone can create** (free): 7/14/21/30/60/90 days or custom, daily or N times a week, rest days, check-in / habit / workout / timed / photo-video proof / reflection, participant limit, public / friends / invite-only, solo or teams, rules, milestones. Limits: 5 new challenges a day, 30 active, duplicate titles blocked, public text goes through the content filter.
+- **Scoring is server-side.** One completion per person per day (or week); the local date must be within a day of server time. Habit/workout completions are marked *verified* only if the app's activity log has a matching entry; proof stays *pending* until the creator (or a moderator) approves it, and creators can't review themselves. Proof files are visible only to the owner, the creator and moderators.
+- **Shared streaks**: rule is everyone, a percentage, or a total number of completions. Rest days and the still-open current day never break a streak. Shown as "Day 18 of 30 · 4 of 5 done today".
+- **Leaderboards**: overall, today, friends, teams. Teams rank by consistency (completions ÷ members ÷ days), so size doesn't win.
+- **Rewards**: milestone badges, completion badge, capped XP (≤ 300 per challenge, ≤ 10 per required day, ≤ 300 a week, only with 3+ participants). Check-ins pay no XP. Nothing is erased if you miss days or leave.
+- **Announcements** for milestones, completion, first place and group streaks — public challenges only, at most 6 a day per person, off if "Share challenge achievements" (Public profile) is off or the profile is private. Notes and proof are never posted.
+- **Notifications**: invites, milestones, group streaks, "one more needed today", overtaken, someone finished, someone joined, proof to review, cancelled — each switchable in notification settings. Local reminders: starting tomorrow, ending soon, and one gentle evening reminder (respects quiet hours).
+- **Moderation**: report challenge, moderators can remove a challenge from the queue; creators can remove participants, edit text/visibility/limit, and cancel (dates and scoring lock once started).
+- **Tests**: `tests/db/challenges.test.mjs`, 19 tests incl. 50 concurrent users; full suite 99/99. Checked live: tables, 25 functions, proof storage policy, realtime, and that internal reward functions aren't callable by clients.
+- **Not verified on a device**: proof photo/video upload and review end to end, and team challenges with real people — create one with 2–3 test accounts before launch.
+
 ## Push setup (once)
 
 1. **Credentials:** `npx eas-cli@latest credentials` — add an APNs key (iOS) and FCM v1 service account (Android). Push needs a development or store build, not Expo Go on Android.

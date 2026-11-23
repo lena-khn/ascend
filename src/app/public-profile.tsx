@@ -39,12 +39,12 @@ function Form({ me }: { me: string }) {
     if (c && !/^[A-Z]{2}$/.test(c)) { setMsg('Country: two-letter code, e.g. PK, US, GB'); return; }
     try {
       await saveMyProfile(me, { username: u || null, country: c || null, bio: f.bio.trim().slice(0, 160), share_stats: f.share_stats, private_profile: f.private_profile, dm_policy: f.dm_policy,
-        show_online: f.show_online, read_receipts: f.read_receipts, typing_indicators: f.typing_indicators, interests: f.interests });
+        show_online: f.show_online, read_receipts: f.read_receipts, typing_indicators: f.typing_indicators, interests: f.interests, share_achievements: f.share_achievements !== false });
       setMsg('Saved.');
     } catch (e) { setMsg((e as Error).message); }
   };
-  const toggle = (label: string, sub: string, k: 'share_stats' | 'private_profile' | 'show_online' | 'read_receipts' | 'typing_indicators') => (
-    <Row between><View style={{ flex: 1, paddingRight: 10 }}><Txt v="bodyMStrong">{label}</Txt><Txt v="bodyS" color={colors.textTertiary}>{sub}</Txt></View><Toggle label={label} value={f[k]} onChange={(v) => set(k, v)} /></Row>
+  const toggle = (label: string, sub: string, k: 'share_stats' | 'private_profile' | 'show_online' | 'read_receipts' | 'typing_indicators' | 'share_achievements') => (
+    <Row between><View style={{ flex: 1, paddingRight: 10 }}><Txt v="bodyMStrong">{label}</Txt><Txt v="bodyS" color={colors.textTertiary}>{sub}</Txt></View><Toggle label={label} value={f[k] !== false} onChange={(v) => set(k, v)} /></Row>
   );
 
   return (
@@ -63,6 +63,7 @@ function Form({ me }: { me: string }) {
       <SectionHeader title="Visibility" />
       <Card style={{ gap: 14 }}>
         {toggle('Share my stats', 'Level, crest, skills and season XP on your card', 'share_stats')}
+        {toggle('Share challenge achievements', 'Post milestones, completions and first place in public challenges to the feed. Notes and proof are never shared.', 'share_achievements')}
         {toggle('Private profile', 'Hide me from rankings, search, feeds and member lists', 'private_profile')}
       </Card>
 

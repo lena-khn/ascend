@@ -4,13 +4,14 @@ import { Pressable, ScrollView, View } from 'react-native';
 
 import { PostCard, PostComposer } from '@/components/feed';
 import { Icon, type IconName } from '@/components/icon';
+import { ChallengeCardView, SharedStreak } from '@/components/challenges';
 import { LeagueBadge, Loading, PlayerAvatar, Podium, SignedIn } from '@/components/social';
 import { Card, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
 import { recommendServers, serverById } from '@/data/servers';
+import * as ch from '@/lib/challenges';
 import * as chat from '@/lib/chat';
-import { prettyDate } from '@/lib/dates';
 import {
-  fetchBoard, fetchEvents, fetchFeed, fetchFriends, fetchGuildBoard, fetchMyLeague, fetchMyPlace, fetchMyProfile, fetchNotes, fetchOnlineFriends, fetchServerStats,
+  fetchBoard, fetchFeed, fetchFriends, fetchGuildBoard, fetchMyLeague, fetchMyPlace, fetchMyProfile, fetchNotes, fetchOnlineFriends, fetchServerStats,
   leagueById, myServers, season, subscribeNotes, useLoad,
 } from '@/lib/social';
 import { levelFromXp } from '@/lib/xp';
@@ -44,7 +45,7 @@ function Hub({ me }: { me: string }) {
   const online = useLoad(fetchOnlineFriends, [me]);
   const inbox = useLoad(() => chat.inbox(me), [me]);
   const notes = useLoad(() => fetchNotes(60), [me]);
-  const events = useLoad(fetchEvents, []);
+  const popular = useLoad(() => ch.directory('', '', 'trending'), [me]);
   const guilds = useLoad(fetchGuildBoard, []);
   const joined = useLoad(() => myServers(me), [me]);
   const stats = useLoad(fetchServerStats, []);
@@ -59,8 +60,6 @@ function Hub({ me }: { me: string }) {
   const l = leagueById(league.data);
   const unreadDm = (inbox.data ?? []).reduce((a, r) => a + (r.muted ? 0 : r.unread), 0) + (inbox.data ?? []).filter((r) => r.status === 'request').length;
   const pending = (friends.data ?? []).filter((f) => f.status === 'pending' && f.incoming).length;
-  const today = new Date().toISOString().slice(0, 10);
-  const liveEvents = (events.data?.events ?? []).filter((e) => e.ends >= today).slice(0, 3);
   const accepted = (friends.data ?? []).filter((f) => f.status === 'accepted');
   const newcomer = !friends.loading && !joined.loading && accepted.length === 0 && (joined.data ?? []).length === 0;
   const recs = recommendServers([...(profile.data?.interests ?? []), ...paths], joined.data ?? [], levelFromXp(xp).level);
@@ -68,12 +67,15 @@ function Hub({ me }: { me: string }) {
   const wins = (live.data ?? []).filter((a) => ['achievement', 'level', 'rank', 'boss', 'habit', 'missions_done'].includes(a.kind));
 
   const tiles: { icon: IconName; label: string; href: string; badge?: number }[] = [
+    { icon: 'globe', label: 'Discover', href: '/feed' },
     { icon: 'message', label: 'Messages', href: '/messages', badge: unreadDm },
-    { icon: 'globe', label: 'Servers', href: '/servers' },
     { icon: 'flag', label: 'Challenges', href: '/events' },
-    { icon: 'users', label: 'Friends', href: '/friends', badge: pending },
     { icon: 'trophy', label: 'Rankings', href: '/leaderboard' },
+  ];
+  const more: { icon: IconName; label: string; href: string; badge?: number }[] = [
+    { icon: 'users', label: 'Friends', href: '/friends', badge: pending },
     { icon: 'shield', label: 'Guilds', href: '/guilds' },
+    { icon: 'globe', label: 'Servers', href: '/servers' },
   ];
 
   return (
@@ -110,12 +112,21 @@ function Hub({ me }: { me: string }) {
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
         {tiles.map((t) => (
-          <Pressable key={t.label} accessibilityRole="button" accessibilityLabel={t.label} onPress={() => { tap(); router.push(t.href as never); }} style={{ width: '31.5%', paddingVertical: 14, alignItems: 'center', gap: 6, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+          <Pressable key={t.label} accessibilityRole="button" accessibilityLabel={t.label} onPress={() => { tap(); router.push(t.href as never); }} style={{ width: '23.5%', paddingVertical: 14, alignItems: 'center', gap: 6, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
             <View><Icon name={t.icon} size={22} color={colors.accentLight} /><Badge n={t.badge ?? 0} /></View>
             <Txt v="bodyS">{t.label}</Txt>
           </Pressable>
         ))}
       </View>
+      <Row gap={8}>
+        {more.map((t) => (
+          <Pressable key={t.label} accessibilityRole="button" accessibilityLabel={t.label} onPress={() => { tap(); router.push(t.href as never); }} style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 6, height: 36, borderRadius: radius.pill, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle }}>
+            <Icon name={t.icon} size={14} color={colors.textSecondary} /><Txt v="bodyS" color={colors.textSecondary}>{t.label}</Txt>{!!t.badge && <Txt v="caption" color={colors.accentLight}>{t.badge}</Txt>}
+          </Pressable>
+        ))}
+      </Row>
+
+      <MyChallenges />
 
       {/* Friends online */}
       <SectionHeader title="Friends online" action="All friends" onAction={() => router.push('/friends')} />
@@ -152,14 +163,11 @@ function Hub({ me }: { me: string }) {
       )}
 
       {/* Challenges */}
-      <SectionHeader title="Community challenges" action="All" onAction={() => router.push('/events' as never)} />
-      {liveEvents.map((e) => (
-        <Card key={e.id} onPress={() => router.push(`/event/${e.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <Icon name={e.kind === 'guild' ? 'swords' : 'flag'} size={20} color={colors.accentLight} />
-          <View style={{ flex: 1 }}><Txt v="headingS">{e.title}</Txt><Txt v="caption" color={colors.textTertiary}>{today < e.starts ? `Starts ${prettyDate(e.starts)}` : `Live · ends ${prettyDate(e.ends)}`} · {events.data?.counts[e.id] ?? 0} joined</Txt></View>
-          <Icon name="chevR" size={16} color={colors.textTertiary} />
-        </Card>
-      ))}
+      <SectionHeader title="Trending challenges" action="Discover" onAction={() => router.push('/events' as never)} />
+      {(popular.data ?? []).slice(0, 3).map((c) => <ChallengeCardView key={c.id} c={c} onJoined={popular.reload} />)}
+      {popular.data && popular.data.length === 0 && (
+        <Card onPress={() => router.push('/event/new' as never)} style={{ gap: 4 }}><Txt v="headingS">Start the first challenge</Txt><Txt v="bodyS" color={colors.textSecondary}>Pick a template, invite friends, keep a shared streak.</Txt></Card>
+      )}
 
       {/* Recent achievements */}
       {wins.length > 0 && (
@@ -209,6 +217,28 @@ function Hub({ me }: { me: string }) {
         </>
       )}
       <Txt v="caption" color={colors.textTertiary} center>Only real players appear here. Private tasks, journals and spiritual activity are never shared. Premium never affects rankings or reach.</Txt>
+    </>
+  );
+}
+
+/** Your active challenges with their shared streaks, right on the community home. */
+function MyChallenges() {
+  const mine = useLoad(async () => {
+    const active = (await ch.history()).filter((x) => x.state === 'active').slice(0, 3);
+    return Promise.all(active.map(async (h) => ({ h, info: await ch.info(h.id).catch(() => null), g: await ch.group(h.id).catch(() => null) })));
+  }, []);
+  useFocusEffect(useCallback(() => { mine.reload(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!(mine.data ?? []).length) return null;
+  return (
+    <>
+      <SectionHeader title="Your challenges" action="All" onAction={() => router.push('/events' as never)} />
+      {mine.data!.map(({ h, info, g }) => (
+        <Pressable key={h.id} accessibilityRole="button" accessibilityLabel={h.title} onPress={() => router.push(`/event/${h.id}` as never)}>
+          {g && info && info.track !== 'xp' && g.members > 1 ? <SharedStreak g={g} title={h.title} rule={ch.ruleText(info)} /> : (
+            <Card style={{ gap: 4 }}><Txt v="headingS">{h.title}</Txt><Txt v="caption" color={colors.textTertiary}>{h.done} of {h.required} · streak {h.streak}</Txt></Card>
+          )}
+        </Pressable>
+      ))}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { Loading, Segmented, SignedIn } from '@/components/social';
 import { Button, Card, Chip, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
-import { ago, modAppeals, modClearAvatar, modDecideAppeal, modHideServer, modQueue, modResolve, modRestrict, useLoad, type QueueItem } from '@/lib/social';
+import { ago, modAppeals, modClearAvatar, modDecideAppeal, modHideChallenge, modHideServer, modQueue, modResolve, modRestrict, useLoad, type QueueItem } from '@/lib/social';
 import { colors } from '@/theme';
 
 /** Moderator console: report queue, restrictions, appeals. The server rejects non-moderators. */
@@ -47,6 +47,12 @@ function ReportCard({ r, open, onDone }: { r: QueueItem; open: boolean; onDone: 
         <Row gap={8}>
           <Button label="Remove server" style={{ flex: 1 }} onPress={() => run(() => modHideServer(r.server_id!, true))} />
           <Button label="Dismiss" kind="secondary" style={{ flex: 1 }} onPress={() => run(() => modResolve(r.id, 'dismiss', note))} />
+        </Row>
+      )}
+      {r.kind === 'challenge' && r.event_id && (
+        <Row gap={8}>
+          <Button label="Open challenge" kind="ghost" style={{ flex: 1 }} onPress={() => router.push(`/event/${r.event_id}` as never)} />
+          {open && <Button label="Remove challenge" style={{ flex: 1 }} onPress={() => run(() => modHideChallenge(r.event_id!, true))} />}
         </Row>
       )}
       {r.kind === 'user' && r.reported_user && open && <Button label="Remove profile picture" kind="ghost" onPress={() => run(() => modClearAvatar(r.reported_user!))} />}
