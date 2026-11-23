@@ -28,7 +28,7 @@ export default function QuickAdd() {
   const save = () => {
     if (!title.trim()) return;
     addTask({ title: title.trim(), priority, time, category, date: tomorrow ? addDays(dateKey(), 1) : dateKey() });
-    router.back();
+    if (router.canGoBack()) router.back(); else router.replace('/');
   };
 
   return (
@@ -36,7 +36,7 @@ export default function QuickAdd() {
       <Txt v="headingL">Quick add</Txt>
       <Row gap={8}>
         {KINDS.map((k) => (
-          <Pressable key={k.id} onPress={() => { tap(); if (k.href) { router.back(); router.push(k.href as never); } }}
+          <Pressable key={k.id} onPress={() => { tap(); if (k.href) router.replace(k.href as never); }}
             style={{ flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.lg, backgroundColor: k.id === 'task' ? colors.accentSoft : colors.bgElevated, borderWidth: 1, borderColor: k.id === 'task' ? colors.accent : colors.borderSubtle }}>
             <Icon name={k.icon} size={20} color={k.id === 'task' ? colors.accent : colors.textPrimary} />
             <Txt v="bodyS">{k.label}</Txt>

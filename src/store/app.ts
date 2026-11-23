@@ -828,7 +828,7 @@ export const useApp = create<State & Actions>()(
           const made: Habit[] = plan.sections.filter((x) => x.status === 'accepted').flatMap((sec) => sec.actions.map((a) => ({
             ...old.get(a.id), id: old.get(a.id)?.id ?? uid(), title: a.title, detail: a.detail, minutes: a.minutes, mission: a.id, pillar: a.pillar, icon: a.icon, difficulty: a.difficulty, days: a.days, time: a.time, kind: 'build' as const, private: a.private, createdAt: old.get(a.id)?.createdAt ?? now,
           })));
-          const books = plan.sections.flatMap((x) => (x.status === 'accepted' ? x.books : [])).map((b, i) => ({ bookId: b.id, status: (i === 0 ? 'reading' : 'want') as ReadingItem['status'], pagesRead: 0, notes: [] as string[] }));
+          const books = plan.sections.flatMap((x) => (x.status === 'accepted' ? x.books : [])).filter((b, i, all) => all.findIndex((y) => y.id === b.id) === i).map((b, i) => ({ bookId: b.id, status: (i === 0 ? 'reading' : 'want') as ReadingItem['status'], pagesRead: 0, notes: [] as string[] }));
           const morning = made.filter((h) => h.time < '09:00').map((h) => h.id);
           const night = made.filter((h) => h.time >= '20:30').map((h) => h.id);
           const routines: Routine[] = [];
