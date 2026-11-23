@@ -10,7 +10,7 @@
     {
       "name": "website",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["website/scripts/dev-server.mjs"],
+      "runtimeArgs": ["--env-file-if-exists=website/.env.local", "website/scripts/dev-server.mjs"],
       "port": 4173
     }
   ]
