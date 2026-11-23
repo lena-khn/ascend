@@ -16,6 +16,7 @@ The live project (`pjboihymcwdunfifnwcb`) already has all migrations below appli
 | `migrations/20261126000000_realtime_private.sql` | Private per-user realtime topics |
 | `migrations/20261127000000_auth_profiles.sql` | One profile per account (email or Google), `ensure_profile()` |
 | `migrations/20261128000000_challenges.sql` | Member-created challenges: check-ins, shared streaks, leaderboards, teams, proof review, rewards with caps, announcements, reports |
+| `migrations/20261129000000_launch_hardening.sql` | Spam checks, automatic temporary mute, quiet hours for pushes, faster leaderboards, access tightening |
 | `functions/push/` | Edge Function that sends queued push notifications through Expo |
 
 Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test report: [`../COMMUNITY_REPORT.md`](../COMMUNITY_REPORT.md).

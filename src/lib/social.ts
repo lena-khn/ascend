@@ -219,7 +219,8 @@ export const fetchRoomMembers = (room: string) => rpc<RoomMember[]>('room_member
 
 // ---- My settings ---------------------------------------------------------------------------------
 export type MyProfile = { id: string; name: string; username: string | null; country: string | null; bio: string; private_profile: boolean; share_stats: boolean; dm_policy: 'everyone' | 'friends' | 'nobody';
-  show_online: boolean; read_receipts: boolean; typing_indicators: boolean; interests: string[]; notify_prefs: Record<string, boolean>; role: 'member' | 'moderator' | 'admin'; push_enabled: boolean; push_messages: boolean; avatar_path: string | null; share_achievements?: boolean };
+  show_online: boolean; read_receipts: boolean; typing_indicators: boolean; interests: string[]; notify_prefs: Record<string, boolean>; role: 'member' | 'moderator' | 'admin'; push_enabled: boolean; push_messages: boolean; avatar_path: string | null; share_achievements?: boolean;
+  quiet_start?: string | null; quiet_end?: string | null; time_zone?: string | null };
 export const fetchMyProfile = async () => (await rpc<MyProfile[]>('my_profile'))[0] ?? null;
 let myProfileCache: Promise<MyProfile | null> | null = null;
 /** Cached own settings (typing indicator / read receipt switches used by chat screens). */

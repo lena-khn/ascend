@@ -9,7 +9,7 @@ import { doneInWeek, isActiveOn, isFlexible, MILESTONES, plannedOn, streakOf, ta
 import { inbox as fetchInbox } from '@/lib/chat';
 import { history as challengeHistory, me as challengeMe } from '@/lib/challenges';
 import { openFromPush } from '@/lib/push';
-import { fetchEvents, fetchFeed, fetchFriends, fetchMyLeague, fetchMyPlace, fetchNotes, leagueById, markNotesRead, noteText, online } from '@/lib/social';
+import { fetchEvents, fetchFeed, fetchFriends, fetchMyLeague, fetchMyPlace, fetchNotes, leagueById, markNotesRead, noteText, online, saveMyProfile } from '@/lib/social';
 import { levelFromXp } from '@/lib/xp';
 import { dayStats, isDone, isSkipped, totalXp, useApp, type Habit, type NotiCat } from '@/store/app';
 
@@ -267,6 +267,7 @@ export function syncInbox(s: S = useApp.getState()) {
 /** Friend requests, messages, friends' milestones, leaderboard and league changes. Online only. */
 export async function syncCommunity(me: string, s: S = useApp.getState()) {
   if (!online()) return;
+  syncQuietHours(me, s);
   const c = s.notif.community;
   const tasks: Promise<void>[] = [];
   // Server notifications (mentions, replies, invites, ranking alerts…) land in the same centre.
@@ -328,6 +329,17 @@ export async function syncCommunity(me: string, s: S = useApp.getState()) {
     if (l) useApp.getState().setNotifMeta({ lastLeague: l });
   }));
   await Promise.allSettled(tasks);
+}
+
+/** The server holds back pushes during your quiet hours, so it needs them (and your time zone). */
+let sentQuiet = '';
+function syncQuietHours(me: string, s: S) {
+  let tz = 'UTC';
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { /* keep UTC */ }
+  const key = `${me}|${s.prefs.quietStart}|${s.prefs.quietEnd}|${tz}`;
+  if (key === sentQuiet) return;
+  sentQuiet = key;
+  saveMyProfile(me, { quiet_start: s.prefs.quietStart, quiet_end: s.prefs.quietEnd, time_zone: tz }).catch(() => { sentQuiet = ''; });
 }
 
 // ---- Tapping a notification ----------------------------------------------------------------

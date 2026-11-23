@@ -49,7 +49,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "ASCEND uses only the photos you choose: progress photos stay on your device; photos you attach to a post or an encrypted chat are shared with the people you choose.",
+          "photosPermission": "ASCEND uses only the photos and videos you choose: progress photos stay on your device; ones you attach to a post, an encrypted chat or a challenge proof are shared only with the people you choose.",
           "cameraPermission": "ASCEND uses the camera only when you take a progress or proof photo. Photos stay on your device.",
           "microphonePermission": false
         }

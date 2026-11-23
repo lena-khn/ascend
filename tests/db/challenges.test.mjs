@@ -21,6 +21,8 @@ before(async () => {
   db = await freshDb();
   A = await user(db, 'Alex'); B = await user(db, 'Bea'); C = await user(db, 'Cal'); D = await user(db, 'Dee'); E = await user(db, 'Eve');
   await friends(A, B); await friends(A, C);
+  // "Someone joined" and "someone moved ahead" are opt-in; these people switched them on.
+  await db.query(`update public.profiles set notify_prefs = '{"challenge_joined": true, "challenge_overtaken": true}' where id = any($1)`, [[A, C]]);
 });
 
 describe('creating and discovering challenges', () => {

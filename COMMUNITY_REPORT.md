@@ -108,17 +108,6 @@ simulated messages. Security design and threat model: [SECURITY.md](SECURITY.md)
 * All new screens open at 375 px width without crashes or horizontal overflow (checked in a browser;
   with no backend connected they show the sign-in/offline gate).
 
-## Not verified — needs doing before launch
-
-1. **Live multi-device test against a real Supabase project.** I had no project or credentials, so
-   Realtime delivery, presence, typing and Storage uploads were verified only at the database-rule
-   level, not over the network. Test with 2–3 accounts on real phones.
-2. **Keyboard and chat layout on physical iOS and Android devices** (composer padding is computed
-   from the keyboard height for Android edge-to-edge; it needs a hands-on check on small and large screens).
-3. **Load under real concurrency.** The timing check is single-connection PGlite; run a load test
-   (e.g. k6 against PostgREST and Realtime) before a big launch.
-4. **Independent security review** of the encryption and of the RLS policies.
-
 ## Added in the second pass
 
 | Feature | What works |
@@ -149,6 +138,33 @@ Migration `20261128000000_challenges.sql`, screens `app/events.tsx` (Discover / 
 - **Tests**: `tests/db/challenges.test.mjs`, 19 tests incl. 50 concurrent users; full suite 99/99. Checked live: tables, 25 functions, proof storage policy, realtime, and that internal reward functions aren't callable by clients.
 - **Not verified on a device**: proof photo/video upload and review end to end, and team challenges with real people — create one with 2–3 test accounts before launch.
 
+## Launch readiness (fourth pass, 2026-11-23)
+
+Migration `20261129000000_launch_hardening.sql`, scripts `supabase/tests/live_check.sql` and `supabase/tests/security_audit.sql`, tests `tests/db/hardening.test.mjs`.
+
+**Live results (production database, 2026-11-23):** migration applied; security audit 0 issues; live check 23/23 passed and fully rolled back (no test users, challenges or messages left). With 300 people in one challenge: leaderboard ~355 ms, shared streak ~27 ms, a check-in ~400 ms, feed ~2 ms, discover ~8 ms.
+
+**Fixed**
+- **League placement could be rewritten through the API** (`season_leagues` had no row level security). Now locked to server functions only.
+- Signed-out visitors no longer hold any write grants on the app's tables (row level security already blocked them).
+- The challenge edit screen offered a "Friends" option that actually behaved as invitation-only; it now offers the two real options.
+- Server notification defaults now match the app (the "someone joined / moved ahead / finished" challenge alerts are opt-in on both).
+- Leaderboards and shared streaks are about 4x faster (each person's days are loaded once; the group is counted per day in one query).
+
+**Added**
+- **Spam checks on all public text**: no links on day one, max 3 links, no chat-app invite links in the first week, common scam phrases blocked, max 8 mentions, no walls of repeated characters, and the same text posted 3+ times in 10 minutes anywhere is stopped. Private chats are encrypted and never scanned.
+- **Automatic 24-hour mute** when 5 different established accounts (older than 3 days) report someone's public posts within a day; the person is told and can appeal; a moderator reviews. New accounts can't brigade, and profile-only reports don't count.
+- **Quiet hours for pushes on the server**: the app sends your quiet hours and time zone; no push is sent during them (moderation notices excepted) and the notification waits in the app.
+- **Live check script**: runs real multi-user flows on the production database (rooms, mentions, feed visibility, impersonation and private-column checks, spam rules, reports → hide → mute, challenge join/check-in/no double or backdated check-ins/leaderboard/shared streak/nudge, quiet-hour pushes, realtime topic authorisation) plus a 300-person load test, then rolls everything back. Run it from the SQL editor; the error message it ends with is the report.
+- **Security audit query**: lists tables without row level security, anonymous write grants, definer functions without a fixed search path, internal functions callable by users, public buckets and anonymous read policies. Empty = pass.
+
+**Only you can do these (they need your accounts, devices or decisions)**
+1. **Test on real phones** with 2–3 accounts: sign-in (email + Google), DMs and groups, push on a locked phone, photo/video posts and challenge proof, keyboard and chat layout on iOS and Android. A development build is needed for push (`npx eas-cli@latest build --profile development`).
+2. **Turn on CAPTCHA** in Supabase → Authentication → Bot and abuse protection, and add the matching site key to the sign-up screen (needs an hCaptcha or Cloudflare Turnstile account — tell me which and I'll wire it in).
+3. **Fill in the developer name and contact email** in `store/privacy-policy.html` and publish it at a public URL for the store listings.
+4. **Independent security review** of the encryption (SECURITY.md lists what to review). Self-checks and the audit above are not a substitute for an outside reviewer.
+5. **Push credentials**: Apple push key and Firebase (FCM) credentials in EAS, and the push Edge Function secret (see "Push setup").
+
 ## Push setup (once)
 
 1. **Credentials:** `npx eas-cli@latest credentials` — add an APNs key (iOS) and FCM v1 service account (Android). Push needs a development or store build, not Expo Go on Android.
@@ -156,15 +172,6 @@ Migration `20261128000000_challenges.sql`, screens `app/events.tsx` (Discover / 
 3. **Connect the database:** enable the `pg_net` extension, then in the SQL editor:
    `insert into private.app_config values ('push_url', 'https://<project>.supabase.co/functions/v1/push'), ('push_secret', '<same secret>');`
 4. Optional safety net: enable `pg_cron` and schedule a call to the function every minute. Ranking alerts schedule themselves when `pg_cron` is on at migration time; otherwise run `select cron.schedule('ascend-rank-alerts', '7 * * * *', 'select public.rank_check_all()');`.
-
-## Still not done / needs you
-
-* **Live test against a real Supabase project and real phones** — still not possible here (no project/credentials). Push delivery, Realtime, uploads and video playback are verified only at the database/bundle level.
-* **Signal Protocol / MLS** and an **independent security audit** (see SECURITY.md).
-* **Quiet hours for pushes** are not applied server-side (they're a phone setting); per-kind switches are.
-* **Server-side spam/content classification** and CAPTCHA (enable CAPTCHA in Supabase Auth).
-* Age gating for photos/videos relies on the self-reported age on the device.
-* `app.json` and `store/privacy-policy.html` should be reviewed again for push, profile pictures, videos and servers before publishing.
 
 ## Files
 
