@@ -2,22 +2,48 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { SignedIn } from '@/components/social';
+import { ProgressBar } from '@/components/rpg';
+import { Loading, SignedIn } from '@/components/social';
 import { Button, Card, Chip, Input, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { DURATIONS, MILESTONE_OPTIONS, TEMPLATES, XP_OPTIONS, type Template } from '@/data/challenge-templates';
-import { CATEGORIES, create, TRACKS, type StreakRule, type Track } from '@/lib/challenges';
+import { CATEGORIES, create, createStatus, TRACKS, type StreakRule, type Track } from '@/lib/challenges';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
+import { useLoad } from '@/lib/social';
 import { colors, radius } from '@/theme';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** Create a community challenge. Free for everyone; the server checks everything again. */
+/** Create a community challenge. Unlocks at 2,500 XP (joining is always free); the server checks everything again. */
 export default function NewChallenge() {
   return (
     <Screen>
       <TopBar title="New challenge" />
-      <SignedIn>{() => <Form />}</SignedIn>
+      <SignedIn>{() => <Gate />}</SignedIn>
     </Screen>
+  );
+}
+
+/** Below the XP threshold, show progress and point to joining instead. */
+function Gate() {
+  const st = useLoad(createStatus, []);
+  if (st.loading && !st.data) return <Loading />;
+  if (st.error || !st.data) return <Loading error={st.error ?? 'Couldn’t check your XP. Try again in a moment.'} />;
+  const { xp, needed, allowed } = st.data;
+  if (allowed) return <Form />;
+  const left = Math.max(0, needed - xp);
+  return (
+    <>
+      <Card style={{ gap: 12 }}>
+        <Txt v="caption" color={colors.textTertiary}>Unlocks at {needed.toLocaleString('en-US')} XP</Txt>
+        <Txt v="headingM">Create your own challenge</Txt>
+        <Txt v="bodyS" color={colors.textSecondary}>Challenge creators have shown up for a while first. You’re {left.toLocaleString('en-US')} XP away — every mission you complete counts.</Txt>
+        <ProgressBar progress={Math.min(1, xp / needed)} height={8} />
+        <Txt v="bodyS" color={colors.textTertiary}>{xp.toLocaleString('en-US')} / {needed.toLocaleString('en-US')} XP</Txt>
+      </Card>
+      <Button label="Join a challenge" icon="flag" onPress={() => router.replace('/events' as never)} />
+      <Button label="Today’s missions" kind="secondary" onPress={() => router.replace('/' as never)} />
+      <Txt v="caption" color={colors.textTertiary} center>Joining challenges is free for everyone. Only XP from real, completed missions counts.</Txt>
+    </>
   );
 }
 

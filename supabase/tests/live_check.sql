@@ -18,6 +18,8 @@ begin
   select '00000000-0000-0000-0000-000000000000', u.id, 'authenticated', 'authenticated', 'livecheck-' || u.id || '@example.invalid', jsonb_build_object('name', u.nm), now(), now()
   from (values (a, 'LC Ana'), (b, 'LC Ben'), (c, 'LC Cal'), (d, 'LC Dee'), (troll, 'LC Troll'), (newbie, 'LC New')) u(id, nm);
   update profiles set created_at = now() - interval '30 days' where id in (a, b, c, d, troll);
+  -- Creating challenges unlocks at 2,500 XP; give the creators past XP (rolled back with everything else).
+  insert into xp_events (user_id, day, amount, label, source, ref) select u, utc_today() - 40, 300, 'Live check', 'habit', 'lc:' || g from unnest(array[a, d]) u, generate_series(1, 9) g;
   update profiles set username = 'lcben' || substr(replace(b::text, '-', ''), 1, 8) where id = b;
   r := r || jsonb_build_object('profiles_created', (select count(*) = 6 from profiles where id in (a, b, c, d, troll, newbie)));
 

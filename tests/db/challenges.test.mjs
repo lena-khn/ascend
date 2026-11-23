@@ -21,8 +21,28 @@ before(async () => {
   db = await freshDb();
   A = await user(db, 'Alex'); B = await user(db, 'Bea'); C = await user(db, 'Cal'); D = await user(db, 'Dee'); E = await user(db, 'Eve');
   await friends(A, B); await friends(A, C);
+  // Creating a challenge unlocks at 2,500 XP: these people earned 2,700 last month (old enough not to touch this week's caps).
+  for (const u of [A, B, C, D, E]) for (let i = 0; i < 9; i++) {
+    await db.query(`insert into public.xp_events (user_id, day, amount, label, source, ref) values ($1, public.utc_today() - 30 - $2::int, 300, 'Past missions', 'habit', 'seed:' || $2::text)`, [u, i]);
+  }
   // "Someone joined" and "someone moved ahead" are opt-in; these people switched them on.
   await db.query(`update public.profiles set notify_prefs = '{"challenge_joined": true, "challenge_overtaken": true}' where id = any($1)`, [[A, C]]);
+});
+
+describe('unlocking challenge creation', () => {
+  test('below 2,500 XP you can join but not create; the app sees your progress; moderators are exempt', async () => {
+    const newbie = await user(db, 'Gate tester', { username: 'gatetester' });
+    await db.query(`insert into public.xp_events (user_id, amount, label, source, ref) values ($1, 300, 'Missions', 'habit', 'n1')`, [newbie]);
+    const [st] = await as(db, newbie, 'select * from public.challenge_create_status()');
+    assert.deepEqual([st.xp, st.needed, st.allowed], [300, 2500, false]);
+    assert.match(await fails(db, newbie, 'select public.challenge_create($1)', [JSON.stringify({ title: 'Too early' })]), /unlocks at 2,500 XP\. You have 300/);
+    for (let i = 0; i < 8; i++) await db.query(`insert into public.xp_events (user_id, day, amount, label, source, ref) values ($1, public.utc_today() - 40, 300, 'Missions', 'habit', 'm' || $2::text)`, [newbie, i]);
+    assert.equal((await as(db, newbie, 'select * from public.challenge_create_status()'))[0].allowed, true);
+    assert.ok(await create(newbie, { title: 'Now unlocked' }));
+    const mod = await user(db, 'Gate mod', { username: 'gatemod' });
+    await db.query(`update public.profiles set role = 'moderator' where id = $1`, [mod]);
+    assert.ok(await create(mod, { title: 'Moderator challenge' }));
+  });
 });
 
 describe('creating and discovering challenges', () => {

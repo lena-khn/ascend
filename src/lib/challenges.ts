@@ -43,6 +43,9 @@ export const group = async (id: string, team: string | null = null) => (await rp
 export const board = (id: string, scope: 'overall' | 'daily' | 'friends' = 'overall') => rpc<BoardRow[]>('challenge_board', { p_event: id, p_scope: scope });
 export const teamBoard = (id: string) => rpc<TeamRow[]>('challenge_team_board', { p_event: id });
 export const history = () => rpc<History[]>('my_challenges');
+/** Creating a challenge unlocks at a server-checked XP total (joining is always free). */
+export type CreateStatus = { xp: number; needed: number; allowed: boolean };
+export const createStatus = async () => (await rpc<CreateStatus[]>('challenge_create_status'))[0] ?? null;
 export const dashboard = async (id: string) => (await rpc<Dashboard[]>('challenge_dashboard', { p_event: id }))[0] ?? null;
 export const reviewQueue = (id: string) => rpc<ReviewItem[]>('challenge_review_queue', { p_event: id });
 export const announcements = (id: string) => rpc<number[]>('challenge_feed', { p_event: id, p_limit: 20 });
