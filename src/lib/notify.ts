@@ -295,7 +295,9 @@ export async function syncCommunity(me: string, s: S = useApp.getState()) {
     }
   }));
   if (s.notif.cats.community && c.challenges) tasks.push(fetchEvents().then(({ events }) => {
-    for (const e of events.filter((x) => x.ends >= new Date().toISOString())) s.notify({ key: `event:${e.id}`, cat: 'community', title: `New challenge: ${e.title}`, body: e.description.slice(0, 100), href: `/event/${e.id}` });
+    // Only challenges starting soon or that just started, so a new account isn't flooded with every past one.
+    const today = dateKey();
+    for (const e of events.filter((x) => x.starts >= addDays(today, -2) && x.starts <= addDays(today, 3))) s.notify({ key: `event:${e.id}`, cat: 'community', title: `New challenge: ${e.title}`, body: e.description.slice(0, 100), href: `/event/${e.id}` });
   }));
   // Your own challenges: starting tomorrow, ending soon, and a gentle evening reminder if today is still open.
   if (s.notif.cats.community && c.challenges) tasks.push(challengeHistory().then(async (mine) => {

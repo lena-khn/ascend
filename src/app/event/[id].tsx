@@ -110,7 +110,7 @@ function Rules({ c }: { c: ch.ChallengeInfo }) {
     `Shared streak: ${ch.ruleText(c).toLowerCase()}`,
     ...(c.requires_proof ? [`Proof: ${c.proof_rule || 'a photo or video'} — reviewed by the creator; it counts once approved`] : []),
     c.xp_reward ? `Reward: up to ${c.xp_reward} XP and a completion badge` : 'Reward: completion badge',
-    ...(c.milestones.length ? [`Milestone badges at day ${c.milestones.filter((m) => m < c.required).join(', ')}`] : []),
+    ...(c.milestones.some((m) => m < c.required) ? [`Milestone badges at day ${c.milestones.filter((m) => m < c.required).join(', ')}`] : []),
   ];
   return (
     <Card style={{ gap: 8 }}>
