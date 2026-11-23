@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 import Svg, { Circle, Defs, G, LinearGradient as SvgGradient, Path, Polygon, Stop } from 'react-native-svg';
 
 import { ProgressBar } from '@/components/rpg';
-import { FALCON_PATHS, Row, tap, Txt } from '@/components/ui';
+import { EaglePaths } from '@/components/eagle';
+import { Row, tap, Txt } from '@/components/ui';
 import { COSMETICS } from '@/data/cosmetics';
 import { pathStats } from '@/data/paths';
 import { levelFromXp, RANKS } from '@/lib/xp';
@@ -12,7 +13,7 @@ import { colors, glow, radius, tint } from '@/theme';
 
 /**
  * The character's crest: the falcon inside a frame that evolves with rank.
- * Stage 0 is the bare falcon; each rank adds a ring, wings, a shield, points and light.
+ * Stage 0 is the bare eagle; each rank adds a ring, wings, a shield, points and light.
  */
 export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 0 }: { stage: number; size?: number; frame?: string; effect?: number }) {
   const light = RANKS[Math.min(stage, RANKS.length - 1)].color;
@@ -36,11 +37,8 @@ export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 
         )}
         {stage >= 5 && <Path d="M38 14 L42 6 L46 12 L50 3 L54 12 L58 6 L62 14 Z" fill={light} />}
         {stage >= 6 && <Circle cx="50" cy="50" r="46" fill="none" stroke={colors.legendary} strokeWidth={0.8} opacity={0.8} />}
-        <G transform="translate(25 24) scale(0.78)">
-          <Path d={FALCON_PATHS.leftWing} fill="url(#crestFill)" />
-          <Path d={FALCON_PATHS.rightWing} fill="url(#crestFill)" />
-          <Path d={FALCON_PATHS.tail} fill="#BDBDBD" />
-          <Path d={FALCON_PATHS.head} fill="#000000" stroke="#FFFFFF" strokeWidth={0.6} />
+        <G transform="translate(23 23) scale(0.2455) translate(-147 -84)">
+          <EaglePaths />
         </G>
       </Svg>
     </View>

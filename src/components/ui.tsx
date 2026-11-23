@@ -15,8 +15,9 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 
+import { EagleMark } from '@/components/eagle';
 import { Icon, type IconName } from '@/components/icon';
 import { useApp } from '@/store/app';
 import { colors, fonts, glow, gutter, radius, soft, tint, type, type TypeVariant } from '@/theme';
@@ -183,29 +184,9 @@ export function Orb({ size, color, opacity = 0.5, style }: { size: number; color
   );
 }
 
-/** The ASCEND falcon: wings raised in a V (rising), white head, diamond tail. */
-export const FALCON_PATHS = {
-  leftWing: 'M32 31 3 12l9 21 15 6z',
-  rightWing: 'M32 31 61 12l-9 21-15 6z',
-  tail: 'M27 39 32 59l5-20-5-8z',
-  head: 'M32 17l4.5 7.5L32 31l-4.5-6.5z',
-} as const;
-
+/** The ASCEND logo (the eagle). */
 export function Emblem({ size = 56 }: { size?: number }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 64 64" accessibilityLabel="ASCEND falcon">
-      <Defs>
-        <LinearGradient id="emb" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" />
-          <Stop offset="1" stopColor="#9C9C9C" />
-        </LinearGradient>
-      </Defs>
-      <Path d={FALCON_PATHS.leftWing} fill="url(#emb)" />
-      <Path d={FALCON_PATHS.rightWing} fill="url(#emb)" />
-      <Path d={FALCON_PATHS.tail} fill="#BDBDBD" />
-      <Path d={FALCON_PATHS.head} fill="#000000" stroke="#FFFFFF" strokeWidth={0.6} />
-    </Svg>
-  );
+  return <EagleMark size={size} />;
 }
 
 export function Pill({ label, color = colors.textSecondary, bg }: { label: string; color?: string; bg?: string }) {

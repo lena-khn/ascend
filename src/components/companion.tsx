@@ -3,8 +3,16 @@ import { View } from 'react-native';
 import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, G, LinearGradient, Path, Stop } from 'react-native-svg';
 
-import { FALCON_PATHS, Txt } from '@/components/ui';
+import { Txt } from '@/components/ui';
 import { colors, radius } from '@/theme';
+
+// The companion's body shapes (its own character design; the app logo is the eagle in eagle.tsx).
+const FALCON_PATHS = {
+  leftWing: 'M32 31 3 12l9 21 15 6z',
+  rightWing: 'M32 31 61 12l-9 21-15 6z',
+  tail: 'M27 39 32 59l5-20-5-8z',
+  head: 'M32 17l4.5 7.5L32 31l-4.5-6.5z',
+} as const;
 
 export type Mood = 'happy' | 'proud' | 'cheer' | 'sleepy' | 'calm';
 
