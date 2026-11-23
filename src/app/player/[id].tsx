@@ -4,10 +4,12 @@ import { Pressable, View } from 'react-native';
 
 import { Crest } from '@/components/character';
 import { Icon, type IconName } from '@/components/icon';
-import { LeagueBadge, Loading, SignedIn } from '@/components/social';
+import { LeagueBadge, Loading, PlayerAvatar, SignedIn } from '@/components/social';
 import { Button, Card, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
 import { pathById, type PathId } from '@/data/paths';
-import { addFriend, blockPlayer, fetchPlayer, follow, inviteToGuild, isOnline, ago, leagueById, reportPlayer, respondFriend, sendDm, setPartner, startDm, useLoad } from '@/lib/social';
+import { ReportSheet } from '@/components/chat-ui';
+import { sendTo, startDirect } from '@/lib/chat';
+import { addFriend, blockPlayer, fetchBadges, fetchPlayer, follow, inviteToGuild, isOnline, ago, leagueById, removeFriend, report, respondFriend, setPartner, useLoad } from '@/lib/social';
 import { colors, radius } from '@/theme';
 
 /** Another player's gaming profile and the social actions you can take. */
@@ -25,6 +27,8 @@ function Profile({ id, me }: { id: string; me: string }) {
   const p = useLoad(() => fetchPlayer(id), [id]);
   const [note, setNote] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const badges = useLoad(() => fetchBadges(id), [id]);
   if (p.loading) return <Loading />;
   if (p.error) return <Loading error={p.error} />;
   if (!p.data) return <Card><Txt v="headingS">Profile not available</Txt><Txt v="bodyS" color={colors.textSecondary}>This player is private or not reachable.</Txt></Card>;
@@ -32,9 +36,9 @@ function Profile({ id, me }: { id: string; me: string }) {
   const self = d.id === me;
   const l = leagueById(d.league);
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); setNote(ok); p.reload(); } catch (e) { setNote((e as Error).message); } };
-  const message = async () => { try { const c = await startDm(d.id); router.push(`/dm/${c}` as never); } catch (e) { setNote((e as Error).message); } };
+  const message = async () => { try { const c = await startDirect(d.id); router.push(`/dm/${c}` as never); } catch (e) { setNote((e as Error).message); } };
   const challenge = async () => {
-    try { const c = await startDm(d.id); await sendDm(me, c, `I challenge you: most XP this week. Real missions only — may the most consistent player win.`, 'challenge', { kind: 'week-xp' }); router.push(`/dm/${c}` as never); } catch (e) { setNote((e as Error).message); }
+    try { const c = await sendTo(me, d.id, { t: 'challenge', b: 'I challenge you: most XP this week. Real missions only — may the most consistent player win.', d: { kind: 'week-xp' } }); router.push(`/dm/${c}` as never); } catch (e) { setNote((e as Error).message); }
   };
 
   const actions: { icon: IconName; label: string; onPress: () => void; primary?: boolean }[] = self ? [] : [
@@ -50,7 +54,10 @@ function Profile({ id, me }: { id: string; me: string }) {
   return (
     <>
       <View style={{ alignItems: 'center', gap: 8 }}>
-        <Crest stage={d.crest.rank ?? 0} size={120} frame={d.crest.frame} effect={0.6} />
+        <View>
+          <Crest stage={d.crest.rank ?? 0} size={120} frame={d.crest.frame} effect={0.6} />
+          <View style={{ position: 'absolute', right: -6, bottom: -6 }}><PlayerAvatar name={d.name || 'P'} size={48} hideLevel userId={d.id} /></View>
+        </View>
         <Row gap={8}><Txt v="poster">{(d.name || 'Player')}</Txt>{isOnline(d.last_active) && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3DDC97' }} />}</Row>
         {d.username && <Txt v="bodyS" color={colors.textTertiary}>@{d.username}{d.country ? ` · ${d.country}` : ''}</Txt>}
         <Txt v="hudS" color={colors.accentLight}>{[d.crest.rankName, d.crest.title].filter(Boolean).join(' · ').toUpperCase()}</Txt>
@@ -89,6 +96,14 @@ function Profile({ id, me }: { id: string; me: string }) {
           </Card>
         </>
       )}
+      {(badges.data ?? []).length > 0 && (
+        <>
+          <SectionHeader title="Challenge badges" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {badges.data!.map((b) => <Card key={b.event_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10 }}><Icon name="crown" size={14} color={colors.accentLight} /><Txt v="bodyS">{b.title}</Txt></Card>)}
+          </View>
+        </>
+      )}
       {d.crest.challenge && <Card><Txt v="hudS" color={colors.accentLight}>CURRENT CHALLENGE</Txt><Txt v="headingS">{d.crest.challenge}</Txt></Card>}
 
       {!self && (
@@ -98,13 +113,14 @@ function Profile({ id, me }: { id: string; me: string }) {
             <View style={{ gap: 8 }}>
               {d.is_friend && <Button label={d.partner ? 'Stop being accountability partners' : 'Become accountability partners'} kind="secondary" onPress={() => run(() => setPartner(d.id, !d.partner), d.partner ? 'Partnership ended.' : 'You are now accountability partners.')} />}
               <Button label="Invite to my guild" kind="secondary" onPress={() => run(() => inviteToGuild(d.id), 'Guild invite sent.')} />
-              {d.is_friend && <Button label="Remove friend" kind="ghost" onPress={() => run(() => respondFriend(d.id, false), 'Removed.')} />}
-              <Button label="Report player" kind="ghost" onPress={() => run(() => reportPlayer(me, d.id, 'profile report'), 'Thanks — a moderator will review this.')} />
+              {(d.is_friend || d.friend_status === 'sent') && <Button label={d.is_friend ? 'Remove friend' : 'Cancel friend request'} kind="ghost" onPress={() => run(() => removeFriend(d.id), 'Removed.')} />}
+              <Button label="Report player" kind="ghost" onPress={() => setReporting(true)} />
               <Button label="Block player" kind="ghost" onPress={() => run(async () => { await blockPlayer(d.id); router.back(); }, 'Blocked.')} />
             </View>
           )}
         </>
       )}
+      <ReportSheet visible={reporting} onClose={() => setReporting(false)} onSubmit={(reason) => report('user', null, d.id, reason) as Promise<void>} />
     </>
   );
 }

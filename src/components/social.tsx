@@ -1,12 +1,14 @@
-import { router } from 'expo-router';
+import { Image } from 'expo-image';
+import { Redirect, router, useGlobalSearchParams, usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
-import { Button, Card, Row, tap, Txt } from '@/components/ui';
-import { isOnline, leagueById, online, type BoardRow, type Crest } from '@/lib/social';
-import { useSession } from '@/lib/sync';
+import { Card, Row, tap, Txt } from '@/components/ui';
+import { useAvatarUrl, useGroupPhotoUrl } from '@/lib/avatars';
+import { isOnline, leagueById, type BoardRow, type Crest } from '@/lib/social';
+import { useAuth } from '@/lib/session';
 import { colors, radius, soft, tint } from '@/theme';
 
 export const MEDALS = ['#C49A35', '#9EA4AD', '#B07A4A'] as const; // gold, silver, bronze
@@ -14,12 +16,15 @@ export const MEDALS = ['#C49A35', '#9EA4AD', '#B07A4A'] as const; // gold, silve
 const initials = (name: string) => name.replace(/[^\p{L} ]/gu, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
 /** A player's avatar: initials inside their crest frame colour, with their level. */
-export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean }) {
+export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel, userId, groupPhoto }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean; userId?: string | null; groupPhoto?: string | null }) {
   const frame = ring ?? crest?.frame ?? colors.borderStrong;
+  const person = useAvatarUrl(groupPhoto ? null : userId);
+  const group = useGroupPhotoUrl(groupPhoto);
+  const photo = group ?? person;
   return (
     <View style={{ width: size, height: size }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: frame, backgroundColor: tint(colors.accent, 0.16), alignItems: 'center', justifyContent: 'center' }}>
-        <Txt v="headingS" style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: frame, backgroundColor: tint(colors.accent, 0.16), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessibilityLabel={`${name}'s picture`} /> : <Txt v="headingS" style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>}
       </View>
       {crest?.level && !hideLevel ? (
         <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 5, height: 16, borderRadius: 8, backgroundColor: colors.accent, justifyContent: 'center' }}>
@@ -79,7 +84,7 @@ export function Podium({ rows, me }: { rows: BoardRow[]; me?: string }) {
               first ? { shadowColor: medal, shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8 } : soft]}>
             {first ? <Icon name="crown" size={22} color={medal} filled /> : <View style={{ height: 6 }} />}
             <View style={{ alignItems: 'center' }}>
-              <PlayerAvatar name={r.name} crest={r.crest} size={size} ring={medal} hideLevel />
+              <PlayerAvatar name={r.name} crest={r.crest} size={size} ring={medal} hideLevel userId={r.user_id} />
               <View style={{ marginTop: -11, width: 22, height: 22, borderRadius: 11, backgroundColor: medal, borderWidth: 2, borderColor: colors.bgSurface, alignItems: 'center', justifyContent: 'center' }}><Txt v="caption" color={colors.textOnAccent}>{place}</Txt></View>
             </View>
             <Txt v="bodyMStrong" numberOfLines={1} style={{ maxWidth: '90%' }}>{r.user_id === me ? 'You' : r.name || 'Player'}</Txt>
@@ -98,7 +103,7 @@ export function PlayerRow({ r, me }: { r: BoardRow; me?: string }) {
     <Pressable accessibilityLabel={`${r.place}. ${mine ? 'You' : r.name}`} onPress={() => { tap(); router.push(`/player/${r.user_id}` as never); }}
       style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: mine ? 1.5 : 1, borderColor: mine ? colors.gold : colors.glassBorder, backgroundColor: mine ? colors.goldSoft : colors.glassCard }, soft]}>
       <Txt v="hudM" color={mine ? colors.gold : colors.textTertiary} style={{ width: 28, textAlign: 'center' }}>{r.place}</Txt>
-      <PlayerAvatar name={r.name} crest={r.crest} size={40} />
+      <PlayerAvatar name={r.name} crest={r.crest} size={40} userId={r.user_id} />
       <View style={{ flex: 1, gap: 4 }}>
         <Row gap={6}><Txt v="bodyMStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{mine ? 'You' : r.name || 'Player'}</Txt><LeagueBadge id={r.league} size={14} /></Row>
         {r.crest.streak ? <StreakChip days={r.crest.streak} /> : <Txt v="caption" color={colors.textTertiary}>{[r.crest.level ? `Level ${r.crest.level}` : null, r.crest.rankName, r.country].filter(Boolean).join(' · ')}</Txt>}
@@ -123,26 +128,26 @@ export function Segmented<T extends string>({ items, value, onChange }: { items:
 }
 
 /**
- * Multiplayer needs an account. Shows a clear gate instead of sample players.
- * Children render only when the backend is connected and the user is signed in.
+ * Gate for screens that need an account. Uses the ONE shared session (src/lib/session.tsx):
+ *  - while the saved session is being restored: a spinner (never a login prompt),
+ *  - signed in: renders the screen with the user's id,
+ *  - signed out: sends you to the normal log-in screen and brings you back here afterwards.
  */
 export function SignedIn({ children }: { children: (userId: string) => ReactNode }) {
-  const session = useSession();
-  if (!online()) {
+  const auth = useAuth();
+  const pathname = usePathname();
+  const params = useGlobalSearchParams();
+  if (auth.status === 'offline') {
     return <Card><Txt v="headingS">Multiplayer is offline in this build</Txt><Txt v="bodyS" color={colors.textSecondary}>Your progress still saves on this phone.</Txt></Card>;
   }
-  if (!session) {
-    return (
-      <Card style={{ alignItems: 'center', paddingVertical: 24, gap: 10 }}>
-        <Icon name="users" size={28} color={colors.accentLight} />
-        <Txt v="headingM" center>Enter the multiplayer world</Txt>
-        <Txt v="bodyS" color={colors.textSecondary} center>Sign in to see real rankings, join a guild, add friends and chat. Only real players appear here.</Txt>
-        <Button label="Log in" onPress={() => router.push('/log-in')} style={{ alignSelf: 'stretch' }} />
-        <Button label="Create account" kind="secondary" onPress={() => router.push('/sign-up')} style={{ alignSelf: 'stretch' }} />
-      </Card>
-    );
+  if (auth.status === 'loading') return <ActivityIndicator color={colors.textTertiary} style={{ paddingVertical: 32 }} accessibilityLabel="Loading your account" />;
+  if (auth.status === 'signedOut' || !auth.userId) {
+    // Keep query parameters that aren't already part of the path (e.g. ?guild=…), so we come back to the same place.
+    const extra = Object.entries(params).filter(([, v]) => typeof v === 'string' && !pathname.split('/').includes(v as string));
+    const next = pathname + (extra.length ? '?' + extra.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`).join('&') : '');
+    return <Redirect href={{ pathname: '/log-in', params: { next } } as never} />;
   }
-  return <>{children(session.user.id)}</>;
+  return <>{children(auth.userId)}</>;
 }
 
 export function Loading({ error, empty }: { error?: string | null; empty?: string }) {

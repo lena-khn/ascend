@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { PushSettings } from '@/components/push-settings';
+import { useAuth } from '@/lib/session';
 import { Button, Card, Chip, Row, Screen, SectionHeader, tap, Toggle, TopBar, Txt } from '@/components/ui';
 import { dateKey } from '@/lib/dates';
 import { isArchived, isFlexible } from '@/lib/habits';
@@ -59,6 +61,7 @@ function ToggleRow({ label, sub, value, onChange }: { label: string; sub?: strin
 
 /** Notification settings: what you get, when, and how often. Everything is saved instantly. */
 export default function NotificationSettings() {
+  const auth = useAuth();
   const s = useApp();
   const n = s.notif;
   const [perm, setPerm] = useState<PermissionState>('undetermined');
@@ -161,6 +164,8 @@ export default function NotificationSettings() {
           </View>
         ))}
       </Card>
+
+      {auth.userId && <PushSettings me={auth.userId} />}
 
       {/* Smart timing */}
       <SectionHeader title="Smart timing" />

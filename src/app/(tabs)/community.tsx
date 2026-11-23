@@ -1,131 +1,214 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import { PostCard, PostComposer } from '@/components/feed';
 import { Icon, type IconName } from '@/components/icon';
-import { Card, Input, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
-import { ServerList } from '@/components/server-list';
 import { LeagueBadge, Loading, PlayerAvatar, Podium, SignedIn } from '@/components/social';
+import { Card, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
+import { recommendServers, serverById } from '@/data/servers';
+import * as chat from '@/lib/chat';
 import { prettyDate } from '@/lib/dates';
-import { ago, fetchBoard, fetchEvents, fetchFeed, fetchFriends, fetchInbox, fetchMyLeague, fetchMyPlace, leagueById, postActivity, react, season, useLoad, type Activity } from '@/lib/social';
-import { colors, radius } from '@/theme';
+import {
+  fetchBoard, fetchEvents, fetchFeed, fetchFriends, fetchGuildBoard, fetchMyLeague, fetchMyPlace, fetchMyProfile, fetchNotes, fetchOnlineFriends, fetchServerStats,
+  leagueById, myServers, season, subscribeNotes, useLoad,
+} from '@/lib/social';
+import { levelFromXp } from '@/lib/xp';
+import { totalXp, useApp } from '@/store/app';
+import { colors, radius, tint } from '@/theme';
 
-const REACTIONS = [{ id: 'fire', e: '🔥' }, { id: 'strong', e: '💪' }, { id: 'clap', e: '👏' }, { id: 'heart', e: '❤️' }] as const;
-
-/** The multiplayer world: season, top players, friends, guilds, servers, events, messages. */
+/** Community home: who's online, live activity, discussions, challenges, rankings, groups. */
 export default function Community() {
   return (
     <Screen tabs>
-      <View style={{ alignItems: 'center', gap: 4, paddingVertical: 6 }}>
-        <Txt v="bodyS" color={colors.textSecondary}>Season · {season().name}</Txt>
-        <Txt v="displayL" center style={{ fontSize: 28, lineHeight: 34 }}>Level up together.</Txt>
-      </View>
-      <SignedIn>{(me) => <World me={me} />}</SignedIn>
+      <SignedIn>{(me) => <Hub me={me} />}</SignedIn>
     </Screen>
   );
 }
 
-function World({ me }: { me: string }) {
+function Badge({ n }: { n: number }) {
+  if (!n) return null;
+  return <View style={{ position: 'absolute', top: -4, right: -4, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Txt v="caption" color={colors.textOnAccent} style={{ fontSize: 10 }}>{n > 99 ? '99+' : n}</Txt></View>;
+}
+
+function Hub({ me }: { me: string }) {
   const sz = season();
+  const xp = useApp((s) => totalXp(s));
+  const paths = useApp((s) => s.profile.paths);
   const league = useLoad(() => fetchMyLeague(me), [me]);
   const place = useLoad(() => fetchMyPlace('league', 'season'), [me]);
   const top = useLoad(() => fetchBoard('global', 'week', 3), []);
-  const feed = useLoad(() => fetchFeed(20), []);
+  const live = useLoad(() => fetchFeed('all', null, 4), [me]);
+  const trending = useLoad(() => fetchFeed('discover', null, 3), []);
   const friends = useLoad(fetchFriends, [me]);
-  const inbox = useLoad(fetchInbox, [me]);
+  const online = useLoad(fetchOnlineFriends, [me]);
+  const inbox = useLoad(() => chat.inbox(me), [me]);
+  const notes = useLoad(() => fetchNotes(60), [me]);
   const events = useLoad(fetchEvents, []);
-  const [post, setPost] = useState('');
+  const guilds = useLoad(fetchGuildBoard, []);
+  const joined = useLoad(() => myServers(me), [me]);
+  const stats = useLoad(fetchServerStats, []);
+  const profile = useLoad(fetchMyProfile, [me]);
+  const [liveNotes, setLiveNotes] = useState<number[]>([]);
+  const unreadNotes = (notes.data ?? []).filter((n) => !n.read_at).length + liveNotes.filter((id) => !(notes.data ?? []).some((n) => n.id === id)).length;
+
+  useEffect(() => subscribeNotes(me, (n) => setLiveNotes((l) => [...l, n.id])), [me]);
+  useEffect(() => chat.liveInbox(me, () => inbox.reload()), [me]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFocusEffect(useCallback(() => { notes.reload(); inbox.reload(); online.reload(); }, [])); // eslint-disable-line react-hooks/exhaustive-deps
+
   const l = leagueById(league.data);
-  const unread = (inbox.data ?? []).reduce((a, r) => a + r.unread, 0) + (inbox.data ?? []).filter((r) => r.status === 'request').length;
+  const unreadDm = (inbox.data ?? []).reduce((a, r) => a + (r.muted ? 0 : r.unread), 0) + (inbox.data ?? []).filter((r) => r.status === 'request').length;
   const pending = (friends.data ?? []).filter((f) => f.status === 'pending' && f.incoming).length;
   const today = new Date().toISOString().slice(0, 10);
   const liveEvents = (events.data?.events ?? []).filter((e) => e.ends >= today).slice(0, 3);
+  const accepted = (friends.data ?? []).filter((f) => f.status === 'accepted');
+  const newcomer = !friends.loading && !joined.loading && accepted.length === 0 && (joined.data ?? []).length === 0;
+  const recs = recommendServers([...(profile.data?.interests ?? []), ...paths], joined.data ?? [], levelFromXp(xp).level);
+  const st = (id: string) => stats.data?.find((x) => x.server_id === id);
+  const wins = (live.data ?? []).filter((a) => ['achievement', 'level', 'rank', 'boss', 'habit', 'missions_done'].includes(a.kind));
 
   const tiles: { icon: IconName; label: string; href: string; badge?: number }[] = [
+    { icon: 'message', label: 'Messages', href: '/messages', badge: unreadDm },
+    { icon: 'globe', label: 'Servers', href: '/servers' },
+    { icon: 'flag', label: 'Challenges', href: '/events' },
+    { icon: 'users', label: 'Friends', href: '/friends', badge: pending },
     { icon: 'trophy', label: 'Rankings', href: '/leaderboard' },
     { icon: 'shield', label: 'Guilds', href: '/guilds' },
-    { icon: 'users', label: 'Friends', href: '/friends', badge: pending },
-    { icon: 'message', label: 'Messages', href: '/messages', badge: unread },
-    { icon: 'flag', label: 'Events', href: '/events' },
-    { icon: 'globe', label: 'Servers', href: '/servers' },
   ];
 
   return (
     <>
-      {/* Where you stand */}
+      <Row between style={{ paddingTop: 4 }}>
+        <View><Txt v="bodyS" color={colors.textSecondary}>Season · {sz.name}</Txt><Txt v="displayM">Community</Txt></View>
+        <Row gap={10}>
+          <Pressable accessibilityLabel={`Notifications${unreadNotes ? `, ${unreadNotes} new` : ''}`} onPress={() => { tap(); router.push('/notifications'); }} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}><Icon name="bell" size={20} /><Badge n={unreadNotes} /></Pressable>
+          <Pressable accessibilityLabel={`Messages${unreadDm ? `, ${unreadDm} unread` : ''}`} onPress={() => { tap(); router.push('/messages'); }} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}><Icon name="message" size={20} /><Badge n={unreadDm} /></Pressable>
+        </Row>
+      </Row>
+
+      {newcomer && (
+        <Card accent={colors.accent} style={{ gap: 10 }}>
+          <Txt v="headingM">Welcome — start here</Txt>
+          <Txt v="bodyS" color={colors.textSecondary}>Everyone was new once. Three easy first steps:</Txt>
+          {[{ icon: 'sun' as IconName, t: 'Say hi in the Beginner Community', href: '/server/beginners' }, { icon: 'users' as IconName, t: 'Find a friend or accountability partner', href: '/friends' }, { icon: 'flag' as IconName, t: 'Join a live challenge', href: '/events' }].map((x) => (
+            <Pressable key={x.t} onPress={() => router.push(x.href as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+              <Icon name={x.icon} size={16} color={colors.accentLight} /><Txt v="bodyMStrong" style={{ flex: 1 }}>{x.t}</Txt><Icon name="chevR" size={14} color={colors.textTertiary} />
+            </Pressable>
+          ))}
+        </Card>
+      )}
+
       <Card onPress={() => router.push('/leaderboard')} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, borderColor: l.color }}>
-        <LeagueBadge id={l.id} size={48} />
+        <LeagueBadge id={l.id} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
           <Txt v="headingM">{l.name} League</Txt>
           <Txt v="bodyS" color={colors.textSecondary}>{place.data ? `#${place.data.place} of ${place.data.players} · ${place.data.xp.toLocaleString('en-US')} XP` : 'Complete a mission to get placed'}</Txt>
-          <Txt v="caption" color={colors.textTertiary}>{sz.daysLeft} days {sz.hoursLeft} h left in the season</Txt>
+          <Txt v="caption" color={colors.textTertiary}>{sz.daysLeft} d {sz.hoursLeft} h left · ranks come from verified mission XP only</Txt>
         </View>
         <Icon name="chevR" size={16} color={colors.textTertiary} />
       </Card>
 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
         {tiles.map((t) => (
-          <Pressable key={t.label} onPress={() => { tap(); router.push(t.href as never); }} style={{ width: '31.5%', paddingVertical: 14, alignItems: 'center', gap: 6, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-            <Icon name={t.icon} size={22} color={colors.accentLight} />
+          <Pressable key={t.label} accessibilityRole="button" accessibilityLabel={t.label} onPress={() => { tap(); router.push(t.href as never); }} style={{ width: '31.5%', paddingVertical: 14, alignItems: 'center', gap: 6, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+            <View><Icon name={t.icon} size={22} color={colors.accentLight} /><Badge n={t.badge ?? 0} /></View>
             <Txt v="bodyS">{t.label}</Txt>
-            {!!t.badge && <View style={{ position: 'absolute', top: 8, right: 10, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Txt v="caption" color={colors.textOnAccent}>{t.badge}</Txt></View>}
           </Pressable>
         ))}
       </View>
 
-      <SectionHeader title="Top this week" action="Rankings" onAction={() => router.push('/leaderboard')} />
-      {top.loading ? <Loading /> : (top.data ?? []).length ? <Podium rows={top.data!} me={me} /> : <Txt v="bodyS" color={colors.textTertiary}>No one has earned XP this week yet. Be first.</Txt>}
-
-      <SectionHeader title="Friends activity" action="Friends" onAction={() => router.push('/friends')} />
-      <Card>
-        <Input label="Share an update with friends" value={post} onChangeText={setPost} placeholder="Finished week 2 of my program…" />
-        <Pressable disabled={!post.trim()} onPress={async () => { await postActivity('post', post.trim()); setPost(''); feed.reload(); }} style={{ alignSelf: 'flex-end', paddingHorizontal: 16, height: 36, borderRadius: radius.pill, backgroundColor: post.trim() ? colors.accent : colors.bgElevated, justifyContent: 'center' }}>
-          <Txt v="bodyS" color={post.trim() ? colors.textOnAccent : colors.textTertiary}>Post</Txt>
-        </Pressable>
-      </Card>
-      {feed.loading ? <Loading /> : (feed.data ?? []).length === 0 ? <Txt v="bodyS" color={colors.textTertiary}>Nothing yet. Add friends, and their level-ups, boss wins and achievements show up here.</Txt> : (
-        <View style={{ gap: 8 }}>{feed.data!.map((a) => <FeedItem key={a.id} a={a} me={me} onChange={feed.reload} />)}</View>
+      {/* Friends online */}
+      <SectionHeader title="Friends online" action="All friends" onAction={() => router.push('/friends')} />
+      {online.loading ? <Loading /> : (online.data ?? []).length === 0 ? (
+        <Txt v="bodyS" color={colors.textTertiary}>{accepted.length ? 'None of your friends are online right now.' : 'Add friends to see when they’re around.'}</Txt>
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+          {online.data!.map((f) => (
+            <Pressable key={f.id} accessibilityLabel={`Message ${f.name}`} onPress={async () => { try { router.push(`/dm/${await chat.startDirect(f.id)}` as never); } catch { router.push(`/player/${f.id}` as never); } }} style={{ alignItems: 'center', gap: 6, width: 64 }}>
+              <PlayerAvatar name={f.name} crest={f.crest} size={52} active={f.last_active} userId={f.id} />
+              <Txt v="caption" numberOfLines={1}>{f.name}</Txt>
+            </Pressable>
+          ))}
+        </ScrollView>
       )}
 
-      <SectionHeader title="Events" action="All" onAction={() => router.push('/events' as never)} />
+      {/* Live activity */}
+      <SectionHeader title="Live activity" action="Open feed" onAction={() => router.push('/feed' as never)} />
+      <PostComposer me={me} compact onPosted={() => live.reload()} />
+      {live.loading ? <Loading /> : (live.data ?? []).length === 0 ? <Txt v="bodyS" color={colors.textTertiary}>Quiet so far. Share what you’re working on — it helps others start too.</Txt>
+        : <View style={{ gap: 10 }}>{live.data!.slice(0, 3).map((a) => <PostCard key={a.id} a={a} me={me} onChange={live.reload} />)}</View>}
+
+      {/* Trending discussions */}
+      <SectionHeader title="Trending discussions" action="Discover" onAction={() => router.push('/feed' as never)} />
+      {trending.loading ? <Loading /> : (trending.data ?? []).length === 0 ? <Txt v="bodyS" color={colors.textTertiary}>No public discussions yet. Ask a question — someone has been where you are.</Txt> : (
+        <View style={{ gap: 8 }}>
+          {trending.data!.map((a) => (
+            <Card key={a.id} onPress={() => router.push(`/activity/${a.id}` as never)} style={{ gap: 6 }}>
+              <Row gap={6}><Icon name={a.kind === 'question' ? 'search' : 'flame'} size={13} color={colors.accentLight} /><Txt v="caption" color={colors.textTertiary}>{a.name} · {a.comments} repl{a.comments === 1 ? 'y' : 'ies'}</Txt></Row>
+              <Txt v="bodyMStrong" numberOfLines={2}>{a.body}</Txt>
+            </Card>
+          ))}
+        </View>
+      )}
+
+      {/* Challenges */}
+      <SectionHeader title="Community challenges" action="All" onAction={() => router.push('/events' as never)} />
       {liveEvents.map((e) => (
         <Card key={e.id} onPress={() => router.push(`/event/${e.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name={e.kind === 'guild' ? 'swords' : 'flag'} size={20} color={colors.accentLight} />
-          <View style={{ flex: 1 }}><Txt v="headingS">{e.title}</Txt><Txt v="caption" color={colors.textTertiary}>{today < e.starts ? `Starts ${prettyDate(e.starts)}` : `Ends ${prettyDate(e.ends)}`} · {events.data?.counts[e.id] ?? 0} joined</Txt></View>
+          <View style={{ flex: 1 }}><Txt v="headingS">{e.title}</Txt><Txt v="caption" color={colors.textTertiary}>{today < e.starts ? `Starts ${prettyDate(e.starts)}` : `Live · ends ${prettyDate(e.ends)}`} · {events.data?.counts[e.id] ?? 0} joined</Txt></View>
           <Icon name="chevR" size={16} color={colors.textTertiary} />
         </Card>
       ))}
 
-      <SectionHeader title="Servers" action="All" onAction={() => router.push('/servers' as never)} />
-      <ServerList me={me} limit={4} />
-      <Txt v="caption" color={colors.textTertiary} center>Only real players appear here. Private tasks and spiritual activity are never shared.</Txt>
-    </>
-  );
-}
+      {/* Recent achievements */}
+      {wins.length > 0 && (
+        <>
+          <SectionHeader title="Recent achievements" />
+          <View style={{ gap: 6 }}>
+            {wins.slice(0, 4).map((a) => (
+              <Row key={a.id} gap={10} style={{ padding: 10, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+                <PlayerAvatar name={a.name} crest={a.crest} size={30} hideLevel userId={a.user_id} />
+                <Txt v="bodyS" style={{ flex: 1 }} numberOfLines={2}><Txt v="bodyMStrong">{a.user_id === me ? 'You' : a.name}</Txt> {a.body}</Txt>
+              </Row>
+            ))}
+          </View>
+        </>
+      )}
 
-function FeedItem({ a, me, onChange }: { a: Activity; me: string; onChange: () => void }) {
-  const mine = a.reactions.find((r) => r.user_id === me)?.emoji;
-  const icon: IconName = a.kind === 'level' ? 'bolt' : a.kind === 'rank' ? 'crown' : a.kind === 'boss' ? 'swords' : a.kind === 'achievement' ? 'star' : a.kind === 'missions_done' ? 'check' : 'message';
-  return (
-    <Card>
-      <Row gap={10}>
-        <Pressable onPress={() => router.push(`/player/${a.user_id}` as never)}><PlayerAvatar name={a.name ?? 'P'} size={36} /></Pressable>
-        <View style={{ flex: 1 }}><Txt v="bodyMStrong">{a.user_id === me ? 'You' : a.name}</Txt><Txt v="caption" color={colors.textTertiary}>{ago(a.created_at)}</Txt></View>
-        <Icon name={icon} size={16} color={colors.accentLight} />
-      </Row>
-      <Txt v="bodyM">{a.body}</Txt>
-      <Row gap={14}>
-        {REACTIONS.map((r) => {
-          const n = a.reactions.filter((x) => x.emoji === r.id).length;
-          return (
-            <Pressable key={r.id} hitSlop={6} onPress={async () => { tap(); await react(me, a.id, mine === r.id ? null : r.id); onChange(); }}>
-              <Txt v="bodyS" style={{ opacity: mine === r.id ? 1 : 0.55 }}>{r.e}{n ? ` ${n}` : ''}</Txt>
-            </Pressable>
-          );
-        })}
-        <View style={{ flex: 1 }} />
-        <Pressable onPress={() => router.push(`/activity/${a.id}` as never)}><Row gap={4}><Icon name="message" size={14} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>{a.comments}</Txt></Row></Pressable>
-      </Row>
-    </Card>
+      {/* Rankings */}
+      <SectionHeader title="Top this week" action="Rankings" onAction={() => router.push('/leaderboard')} />
+      {top.loading ? <Loading /> : (top.data ?? []).length ? <Podium rows={top.data!} me={me} /> : <Txt v="bodyS" color={colors.textTertiary}>No one has earned XP this week yet. Be first.</Txt>}
+
+      {/* Groups */}
+      <SectionHeader title="Recommended for you" action="All servers" onAction={() => router.push('/servers' as never)} />
+      <View style={{ gap: 8 }}>
+        {recs.map((sv) => (
+          <Pressable key={sv.id} onPress={() => router.push(`/server/${sv.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+            <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: tint(sv.color, 0.2), alignItems: 'center', justifyContent: 'center' }}><Icon name={sv.icon} size={20} color={sv.color} /></View>
+            <View style={{ flex: 1 }}><Txt v="bodyMStrong">{sv.name}</Txt><Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{st(sv.id)?.active ? `${st(sv.id)!.active} online · ` : ''}{st(sv.id)?.members ?? 0} members · {sv.blurb}</Txt></View>
+            <Icon name="chevR" size={14} color={colors.textTertiary} />
+          </Pressable>
+        ))}
+        {(joined.data ?? []).slice(0, 3).map((id) => serverById(id)).filter(Boolean).map((sv) => (
+          <Pressable key={sv!.id} onPress={() => router.push(`/server/${sv!.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.accent }}>
+            <Icon name={sv!.icon} size={20} color={sv!.color} /><Txt v="bodyMStrong" style={{ flex: 1 }}>{sv!.name}</Txt><Txt v="caption" color={colors.accentLight}>Joined</Txt>
+          </Pressable>
+        ))}
+      </View>
+      {(guilds.data ?? []).length > 0 && (
+        <>
+          <SectionHeader title="Active guilds" action="Guilds" onAction={() => router.push('/guilds')} />
+          {guilds.data!.slice(0, 3).map((g) => (
+            <Card key={g.guild_id} onPress={() => router.push(`/guild/${g.guild_id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: tint(g.color, 0.2), alignItems: 'center', justifyContent: 'center' }}><Icon name={g.emblem as IconName} size={20} color={g.color} /></View>
+              <View style={{ flex: 1 }}><Txt v="bodyMStrong">{g.name}</Txt><Txt v="caption" color={colors.textTertiary}>Level {g.level} · {g.members} members · {g.season_xp.toLocaleString('en-US')} season XP</Txt></View>
+              <Txt v="hudS" color={colors.textSecondary}>#{g.place}</Txt>
+            </Card>
+          ))}
+        </>
+      )}
+      <Txt v="caption" color={colors.textTertiary} center>Only real players appear here. Private tasks, journals and spiritual activity are never shared. Premium never affects rankings or reach.</Txt>
+    </>
   );
 }

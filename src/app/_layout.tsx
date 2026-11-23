@@ -2,7 +2,7 @@ import { SpaceMono_400Regular, SpaceMono_700Bold } from '@expo-google-fonts/spac
 import { PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans';
 import { Unbounded_600SemiBold, Unbounded_700Bold } from '@expo-google-fonts/unbounded';
 import { useFonts } from 'expo-font';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -11,7 +11,12 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
 import { scheduleAll, syncCommunity, syncInbox, useNotificationRouting } from '@/lib/notify';
-import { restoreIfEmpty, startSync, useSession } from '@/lib/sync';
+import { ensureDevice } from '@/lib/e2ee';
+import { registerForPush, unregisterPush } from '@/lib/push';
+import { supabase } from '@/lib/supabase';
+import { heartbeat } from '@/lib/social';
+import { onBeforeSignOut, AuthProvider, useAuth } from '@/lib/session';
+import { restoreOnce, startSync } from '@/lib/sync';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -20,6 +25,11 @@ SplashScreen.preventAutoHideAsync();
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgBase, card: colors.bgSurface, primary: colors.accent, text: colors.textPrimary, border: colors.borderSubtle } };
 
 export default function RootLayout() {
+  // One shared authentication state for every screen.
+  return <AuthProvider><RootApp /></AuthProvider>;
+}
+
+function RootApp() {
   const [fontsLoaded, fontError] = useFonts({
     Unbounded_600SemiBold, Unbounded_700Bold,
     PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold,
@@ -43,8 +53,9 @@ export default function RootLayout() {
     scheduleAll(useApp.getState());
   }, [hydrated, habits, completions, paused, prefs, notif, daily, promises, reviews]);
 
-  const session = useSession();
-  const userId = session?.user.id;
+  // One shared session for every screen (src/lib/session.tsx).
+  const auth = useAuth();
+  const userId = auth.userId;
   useEffect(() => {
     if (!hydrated) return;
     const refresh = () => { syncInbox(useApp.getState()); if (userId) syncCommunity(userId).catch(() => {}); };
@@ -59,11 +70,35 @@ export default function RootLayout() {
   useEffect(() => {
     if (!hydrated || !userId) return;
     let stop = () => {};
-    restoreIfEmpty(userId).finally(() => { stop = startSync(userId); });
-    return () => stop();
+    let alive = true;
+    restoreOnce(userId)
+      .then((r) => { if (r === 'locked') router.push('/backup' as never); }) // encrypted backup: ask for the passphrase
+      .finally(() => { if (alive) stop = startSync(userId); });
+    return () => { alive = false; stop(); };
   }, [hydrated, userId]);
+  // Before an intentional sign-out: stop push to this phone for this account.
+  useEffect(() => onBeforeSignOut(async () => { await unregisterPush(); }), []);
 
-  const ready = (fontsLoaded || !!fontError) && hydrated;
+  // Presence: a heartbeat every minute while the app is in front (the server hides it if you
+  // turned online status off). Also make sure this device has its encryption keys registered.
+  useEffect(() => {
+    if (!userId) return;
+    ensureDevice(userId).catch(() => {});
+    heartbeat();
+    // Re-register the push token if the person already allowed notifications (never prompts here),
+    // and let the server check for ranking changes since last time.
+    supabase?.rpc('my_profile').then(({ data }) => { if ((data as { push_enabled: boolean }[] | null)?.[0]?.push_enabled) registerForPush(false).catch(() => {}); });
+    supabase?.rpc('rank_check').then(() => {}, () => {});
+    let timer: ReturnType<typeof setInterval> | null = setInterval(heartbeat, 60_000);
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active') { heartbeat(); if (!timer) timer = setInterval(heartbeat, 60_000); }
+      else if (timer) { clearInterval(timer); timer = null; }
+    });
+    return () => { sub.remove(); if (timer) clearInterval(timer); };
+  }, [userId]);
+
+  // Keep the splash screen up until the saved session is restored, so nobody sees a login prompt flash.
+  const ready = (fontsLoaded || !!fontError) && hydrated && auth.status !== 'loading';
   useEffect(() => { if (ready) SplashScreen.hideAsync(); }, [ready]);
   if (!ready) return null;
 

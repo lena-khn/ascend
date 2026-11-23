@@ -4,17 +4,9 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Input, Screen, TopBar, Txt } from '@/components/ui';
+import { completeFromUrl } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { colors } from '@/theme';
-
-/** Read the recovery tokens Supabase puts in the link (#access_token=… or ?code=…). */
-function tokensFrom(url: string) {
-  const hash = url.includes('#') ? url.slice(url.indexOf('#') + 1) : '';
-  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
-  const h = new URLSearchParams(hash);
-  const q = new URLSearchParams(query);
-  return { access: h.get('access_token'), refresh: h.get('refresh_token'), code: q.get('code'), error: h.get('error_description') ?? q.get('error_description') };
-}
 
 /** Opened from the "reset your password" email. Sets a new password; progress is never touched. */
 export default function ResetPassword() {
@@ -26,17 +18,8 @@ export default function ResetPassword() {
 
   useEffect(() => {
     if (!url || !supabase) return;
-    const t = tokensFrom(url);
-    const go = async () => {
-      if (t.error) { setError(t.error); return; }
-      const r = t.code
-        ? await supabase!.auth.exchangeCodeForSession(t.code)
-        : t.access && t.refresh ? await supabase!.auth.setSession({ access_token: t.access, refresh_token: t.refresh }) : null;
-      if (!r) { setError('This link is missing its sign-in details. Request a new one from Log in.'); return; }
-      if (r.error) { setError(r.error.message); return; }
-      setReady(true);
-    };
-    void go();
+    // Same one-time link handling as sign-in (exchanged once, PKCE or older #token links).
+    completeFromUrl(url).then(() => setReady(true), (e: Error) => setError(e.message));
   }, [url]);
 
   const save = async () => {

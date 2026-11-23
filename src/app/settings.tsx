@@ -4,8 +4,9 @@ import { View } from 'react-native';
 
 import { Button, Card, Chip, Row, Screen, SectionHeader, Toggle, TopBar, Txt } from '@/components/ui';
 import { FAITHS } from '@/data/content';
+import { forgetDevice } from '@/lib/e2ee';
 import { backendConnected, supabase } from '@/lib/supabase';
-import { useSession } from '@/lib/sync';
+import { useAuth } from '@/lib/session';
 import { useApp } from '@/store/app';
 import { useDraft } from '@/store/onboarding';
 import { colors } from '@/theme';
@@ -21,7 +22,8 @@ function Line({ label, sub, value, onChange }: { label: string; sub?: string; va
 
 export default function Settings() {
   const s = useApp();
-  const session = useSession();
+  const auth = useAuth();
+  const session = auth.session;
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
@@ -58,9 +60,13 @@ export default function Settings() {
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {FAITHS.map((f) => <Chip key={f} label={f} selected={s.profile.faith === f} onPress={() => s.setProfile({ faith: f })} />)}
       </Row>
-      <SectionHeader title="Community safety" />
-      <Card style={{ gap: 6 }}>
-        <Txt v="bodyS" color={colors.textSecondary}>Be kind. No bullying, humiliation, body-shaming or harmful advice. Tap ··· on any message to block or report; moderators review reports.</Txt>
+      <SectionHeader title="Community, privacy & safety" />
+      <Card style={{ gap: 8 }}>
+        <Txt v="bodyS" color={colors.textSecondary}>Be kind. No bullying, humiliation, body-shaming or harmful advice. Long-press any message or tap ··· on a post to report it; moderators review reports.</Txt>
+        <Button label="Profile & privacy" kind="secondary" onPress={() => router.push('/public-profile' as never)} />
+        <Button label="Encryption & devices" kind="secondary" onPress={() => router.push('/security' as never)} />
+        <Button label="Encrypted backup" kind="secondary" onPress={() => router.push('/backup' as never)} />
+        <Button label="Safety, rules & appeals" kind="secondary" onPress={() => router.push('/safety' as never)} />
       </Card>
       <SectionHeader title="Account" />
       <Card style={{ gap: 6 }}>
@@ -68,12 +74,12 @@ export default function Settings() {
         {backendConnected && !session && <Button label="Log in" kind="secondary" onPress={() => router.push('/log-in')} />}
         {s.assessment && <Button label="Update my answers" kind="secondary" onPress={() => { useDraft.getState().load(s.assessment!); router.push('/about'); }} />}
         <Button label="Subscription" kind="secondary" onPress={() => router.push('/subscription')} />
-        {supabase && session && <Button label="Log out" kind="ghost" onPress={() => supabase?.auth.signOut()} />}
+        {supabase && session && <Button label="Log out" kind="ghost" onPress={async () => { await auth.signOut(); }} />}
         {!confirmReset ? <Button label={session ? 'Delete my account' : 'Delete my data'} kind="ghost" onPress={() => setConfirmReset(true)} /> : (
           <Card accent={colors.danger}>
             <Txt v="bodyS">{session ? 'This permanently deletes your account, your cloud backup, XP history and chat messages, and everything on this device. It can’t be undone.' : 'This permanently deletes your habits, goals, XP and journal from this device. It can’t be undone.'}</Txt>
             <Button label="Delete everything" kind="secondary" onPress={async () => {
-              if (supabase && session) { await supabase.rpc('delete_my_account'); await supabase.auth.signOut(); }
+              if (supabase && session) { await forgetDevice(session.user.id).catch(() => {}); await supabase.rpc('delete_my_account'); await auth.signOut(); }
               s.resetAll();
               router.replace('/welcome');
             }} />

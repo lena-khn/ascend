@@ -1,0 +1,48 @@
+# ASCEND backend (Supabase)
+
+Everything the community needs on the server lives here: database schema, security rules (RLS),
+functions, storage buckets, realtime authorization, and the push-notification sender.
+The live project (`pjboihymcwdunfifnwcb`) already has all migrations below applied.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| `migrations/20261121000000_init.sql` | Core tables (habits, XP with daily cap, check-ins…), RLS |
+| `migrations/20261122000000_sync.sql` | Private progress backup, profile trigger, account deletion |
+| `migrations/20261123000000_community.sql` | Leagues, rankings, friends, guilds, feed, servers, events, DMs |
+| `migrations/20261124000000_community_live.sql` | E2EE chat storage + device keys, groups/roles, receipts, notifications, moderation/appeals, rate limits, storage buckets, realtime topics, challenges |
+| `migrations/20261125000000_community_extras.sql` | Push queue, profile/group pictures, video posts, user-created servers, ranking alerts, encrypted backups |
+| `migrations/20261126000000_realtime_private.sql` | Private per-user realtime topics |
+| `migrations/20261127000000_auth_profiles.sql` | One profile per account (email or Google), `ensure_profile()` |
+| `functions/push/` | Edge Function that sends queued push notifications through Expo |
+
+Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test report: [`../COMMUNITY_REPORT.md`](../COMMUNITY_REPORT.md).
+
+## Set up a project from scratch
+
+1. Create a Supabase project. Put its URL and **publishable** key in `.env` (see `.env.example`).
+   Never put the service-role key in the app.
+2. Apply the migrations in order — either paste each file into the SQL editor, or with the CLI:
+   ```bash
+   npx supabase link --project-ref <your-ref>
+   npx supabase db push
+   ```
+3. Dashboard settings:
+   - Realtime → Settings: turn **off** “Allow public access to channels”.
+   - Authentication → URL Configuration → Redirect URLs: `ascend://**`, `exp://**`, `http://localhost:8081/**`
+     and your production web address.
+   - Authentication → Sign In / Providers → Email: minimum password length 8.
+   - Google (optional): create a Google Cloud OAuth *Web* client with redirect URI
+     `https://<your-ref>.supabase.co/auth/v1/callback`, then enable Google in Supabase with its ID and secret.
+4. First admin: `update public.profiles set role = 'admin' where id = '<user id>';`
+5. Optional: enable `pg_cron` for hourly ranking alerts:
+   `select cron.schedule('ascend-rank-alerts', '7 * * * *', 'select public.rank_check_all()');`
+6. Push notifications (optional): `npx supabase functions deploy push --no-verify-jwt`,
+   `npx supabase secrets set PUSH_SECRET=<random>`, enable `pg_net`, then
+   `insert into private.app_config values ('push_url', 'https://<ref>.supabase.co/functions/v1/push'), ('push_secret', '<same>');`
+
+## Tests (no Supabase needed)
+
+`npm test` runs every migration on an in-process Postgres (PGlite) with Supabase-style roles and checks
+the security rules as several different users, plus the encryption and backup crypto.

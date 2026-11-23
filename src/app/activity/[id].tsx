@@ -1,42 +1,67 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionSheet, Composer, ReportSheet } from '@/components/chat-ui';
+import { PostCard } from '@/components/feed';
 import { Loading, PlayerAvatar, SignedIn } from '@/components/social';
-import { Button, Card, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
-import { addComment, ago, fetchComments, useLoad } from '@/lib/social';
-import { colors } from '@/theme';
+import { TopBar, Txt } from '@/components/ui';
+import { addComment, ago, deleteComment, fetchComments, fetchPost, report, useLoad, type Comment } from '@/lib/social';
+import { colors, gutter } from '@/theme';
 
-/** Comments on one activity post. */
-export default function ActivityComments() {
+/** One post with threaded replies. */
+export default function ActivityThread() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
   return (
-    <Screen>
-      <TopBar title="Comments" />
+    <View style={{ flex: 1, backgroundColor: colors.bgBase, paddingTop: insets.top + 8 }}>
+      <View style={{ paddingHorizontal: gutter }}><TopBar title="Discussion" /></View>
       <SignedIn>{(me) => <Thread id={Number(id)} me={me} />}</SignedIn>
-    </Screen>
+    </View>
   );
 }
 
 function Thread({ id, me }: { id: number; me: string }) {
+  const post = useLoad(() => fetchPost(id), [id]);
   const c = useLoad(() => fetchComments(id), [id]);
   const [text, setText] = useState('');
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
+  const [menu, setMenu] = useState<Comment | null>(null);
+  const [reporting, setReporting] = useState<Comment | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const top = (c.data ?? []).filter((x) => !x.parent_id);
+  const kids = (pid: number) => (c.data ?? []).filter((x) => x.parent_id === pid);
+
+  const item = (x: Comment, nested = false) => (
+    <Pressable key={x.id} onLongPress={() => setMenu(x)} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginLeft: nested ? 42 : 0 }}>
+      <PlayerAvatar name={x.name} size={nested ? 26 : 32} hideLevel userId={x.user_id} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt v="bodyMStrong">{x.user_id === me ? 'You' : x.name} <Txt v="caption" color={colors.textTertiary}>{ago(x.created_at)}</Txt></Txt>
+        <Txt v="bodyM" selectable>{x.body}</Txt>
+        <Pressable hitSlop={6} onPress={() => setReplyTo(x.parent_id ? (c.data ?? []).find((p) => p.id === x.parent_id) ?? x : x)}><Txt v="caption" color={colors.textTertiary}>Reply</Txt></Pressable>
+      </View>
+    </Pressable>
+  );
+
   return (
-    <>
-      {c.loading ? <Loading /> : c.error ? <Loading error={c.error} /> : (c.data ?? []).length === 0 ? <Txt v="bodyS" color={colors.textTertiary} center>No comments yet. Be the first to cheer them on.</Txt> : (
-        <View style={{ gap: 10 }}>
-          {c.data!.map((x) => (
-            <Row key={x.id} gap={10} style={{ alignItems: 'flex-start' }}>
-              <PlayerAvatar name={x.name} size={32} />
-              <View style={{ flex: 1 }}><Row gap={6}><Txt v="bodyMStrong">{x.user_id === me ? 'You' : x.name}</Txt><Txt v="caption" color={colors.textTertiary}>{ago(x.created_at)}</Txt></Row><Txt v="bodyM">{x.body}</Txt></View>
-            </Row>
-          ))}
-        </View>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
+        {post.loading ? <Loading /> : post.data ? <PostCard a={post.data} me={me} onChange={post.reload} detail /> : <Loading error="This post isn’t available." />}
+        {c.loading ? <Loading /> : top.length === 0 ? <Txt v="bodyS" color={colors.textTertiary} center>No replies yet. Be the first to help or cheer them on.</Txt> : (
+          <View style={{ gap: 14 }}>{top.map((x) => <View key={x.id} style={{ gap: 10 }}>{item(x)}{kids(x.id).map((k) => item(k, true))}</View>)}</View>
+        )}
+        {err && <Txt v="bodyS" color={colors.danger} center>{err}</Txt>}
+      </ScrollView>
+      {post.data && (
+        <Composer value={text} onChange={setText} placeholder={replyTo ? `Reply to ${replyTo.name}` : 'Add a reply'} maxLength={500}
+          context={replyTo ? `Replying to ${replyTo.user_id === me ? 'yourself' : replyTo.name}` : null} onCancelContext={() => setReplyTo(null)}
+          onSend={async () => { try { setErr(null); await addComment(me, id, text.trim(), replyTo?.id ?? null); setText(''); setReplyTo(null); c.reload(); } catch (e) { setErr((e as Error).message); } }} />
       )}
-      <Card>
-        <Input label="Add a comment" value={text} onChangeText={setText} placeholder="Huge. Keep going!" />
-        <Button label="Comment" disabled={!text.trim()} onPress={async () => { if (await addComment(me, id, text.trim())) { setText(''); c.reload(); } }} />
-      </Card>
-    </>
+      <ActionSheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.body} actions={menu ? (menu.user_id === me
+        ? [{ icon: 'x', label: 'Delete', danger: true, onPress: async () => { await deleteComment(menu.id); c.reload(); } }]
+        : [{ icon: 'message', label: 'Reply', onPress: () => setReplyTo(menu) }, { icon: 'ban', label: 'Report', danger: true, onPress: () => setReporting(menu) }]) : []} />
+      <ReportSheet visible={!!reporting} onClose={() => setReporting(null)} onSubmit={(reason) => report('comment', reporting!.id, null, reason) as Promise<void>} />
+    </View>
   );
 }

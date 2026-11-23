@@ -1,104 +1,342 @@
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, AppState, FlatList, Modal, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ActionSheet, Composer, dayLabel, E2EEBadge, reactionIcon, REACTIONS, ReportSheet, timeOf } from '@/components/chat-ui';
 import { Icon } from '@/components/icon';
-import { SignedIn } from '@/components/social';
-import { Button, Card, IconButton, Row, TopBar, Txt } from '@/components/ui';
-import { ago, blockPlayer, fetchDms, fetchInbox, leaveConversation, markRead, reportPlayer, sendDm, subscribeDms, useLoad, type DM } from '@/lib/social';
-import { supabase } from '@/lib/supabase';
+import { PlayerAvatar, SignedIn } from '@/components/social';
+import { Button, Card, IconButton, Row, tap, TopBar, Txt } from '@/components/ui';
+import * as chat from '@/lib/chat';
+import type { Payload } from '@/lib/e2ee-core';
+import { ago, blockPlayer, isOnline, myProfileCached, useLoad } from '@/lib/social';
+import { useSession } from '@/lib/sync';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, totalXp, useApp } from '@/store/app';
 import { colors, gutter, radius, type } from '@/theme';
 
-const REACTIONS = [{ id: 'fire', e: '🔥' }, { id: 'strong', e: '💪' }, { id: 'clap', e: '👏' }, { id: 'heart', e: '❤️' }] as const;
-
-/** A direct or group chat: messages, reactions, progress cards, requests, block and report. */
-export default function Chat() {
+/** A direct or group chat, end-to-end encrypted. */
+export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const session = useSession();
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bgBase, paddingTop: insets.top + 8 }}>
-      <SignedIn>{(me) => <Thread id={id!} me={me} />}</SignedIn>
+    <View style={{ flex: 1, backgroundColor: colors.bgBase, paddingTop: insets.top }}>
+      {!session && <View style={{ paddingHorizontal: gutter }}><TopBar title="Chat" /></View>}
+      <View style={{ flex: 1, paddingHorizontal: session ? 0 : gutter }}><SignedIn>{(me) => <Thread id={id!} me={me} />}</SignedIn></View>
     </View>
   );
 }
 
+type Row_ = { kind: 'msg'; m: chat.Msg } | { kind: 'day'; label: string; key: string };
+
 function Thread({ id, me }: { id: string; me: string }) {
-  const insets = useSafeAreaInsets();
   const s = useApp();
-  const meta = useLoad(async () => (await fetchInbox()).find((r) => r.conversation_id === id) ?? null, [id]);
-  const [msgs, setMsgs] = useState<DM[]>([]);
+  const meta = useLoad(() => chat.info(id), [id]);
+  const ppl = useLoad(() => chat.people(id), [id]);
+  const [msgs, setMsgs] = useState<chat.Msg[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [older, setOlder] = useState<'idle' | 'loading' | 'end'>('idle');
   const [draft, setDraft] = useState('');
-  const [reactions, setReactions] = useState<Record<number, string>>({});
-  const [menu, setMenu] = useState(false);
+  const [reply, setReply] = useState<chat.Msg | null>(null);
+  const [editing, setEditing] = useState<chat.Msg | null>(null);
+  const [menu, setMenu] = useState<chat.Msg | null>(null);
+  const [reporting, setReporting] = useState<chat.Msg | null>(null);
+  const [receipts, setReceipts] = useState<chat.Receipt[]>([]);
+  const [reactions, setReactions] = useState<{ message_id: number; user_id: string; emoji: string }[]>([]);
+  const [typing, setTyping] = useState<Record<string, number>>({});
+  const [note, setNote] = useState<string | null>(null);
+  const [keyNotice, setKeyNotice] = useState<string[]>([]);
+  const [search, setSearch] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const liveRef = useRef<chat.Live | null>(null);
+  const prefs = useLoad(myProfileCached, []);
+
+  const info = meta.data;
+  const others = (ppl.data ?? []).filter((p) => p.user_id !== me);
+  const nameOf = useCallback((uid: string) => (uid === me ? 'You' : ppl.data?.find((p) => p.user_id === uid)?.name || 'Member'), [me, ppl.data]);
+  const title = info?.is_group ? info.name ?? 'Group' : others[0]?.name || 'Chat';
+  const request = info?.my_status === 'request';
+
+  const refreshReceipts = useCallback(() => { chat.receipts(id).then(setReceipts).catch(() => {}); }, [id]);
+  const refreshReactions = useCallback((list: chat.Msg[]) => { chat.reactionsFor(list.slice(0, 80).map((m) => m.id)).then(setReactions).catch(() => {}); }, []);
+  const markSeen = useCallback(() => {
+    if (AppState.currentState !== 'active' || request) return;
+    chat.mark(id, true).then(() => liveRef.current?.ping()).catch(() => {});
+  }, [id, request]);
 
   useEffect(() => {
-    let live = true;
-    fetchDms(id).then((m) => { if (live) setMsgs(m); });
-    markRead(me, id);
-    const stop = subscribeDms(id, (m) => setMsgs((l) => (l.some((x) => x.id === m.id) ? l : [...l, m])));
-    return () => { live = false; stop(); };
-  }, [id, me]);
+    let alive = true;
+    chat.history(me, id).then((list) => { if (!alive) return; setMsgs(list); setLoading(false); refreshReactions(list); if (list.length < 40) setOlder('end'); })
+      .catch((e: Error) => { if (alive) { setNote(e.message); setLoading(false); } });
+    refreshReceipts();
+    liveRef.current = chat.live(me, id, {
+      onRow: async (row, kind) => {
+        const m = await chat.reveal(me, row);
+        setMsgs((l) => (kind === 'INSERT' ? (l.some((x) => x.id === m.id) ? l : [m, ...l]) : l.map((x) => (x.id === m.id ? m : x))));
+        if (kind === 'INSERT' && row.sender_id !== me) { setTyping((t) => { const n = { ...t }; delete n[row.sender_id]; return n; }); markSeen(); }
+        if (kind === 'INSERT' && row.sender_id === me) refreshReceipts();
+      },
+      onTyping: (u, on) => setTyping((t) => { const n = { ...t }; if (on) n[u] = Date.now(); else delete n[u]; return n; }),
+      onReceipt: refreshReceipts,
+      onReaction: () => setMsgs((l) => { refreshReactions(l); return l; }),
+    });
+    markSeen();
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { markSeen(); refreshReceipts(); } });
+    const tick = setInterval(() => setTyping((t) => Object.fromEntries(Object.entries(t).filter(([, at]) => Date.now() - at < 6000))), 2000);
+    return () => { alive = false; liveRef.current?.stop(); sub.remove(); clearInterval(tick); };
+  }, [id, me, markSeen, refreshReceipts, refreshReactions]);
 
-  const m = meta.data;
-  const title = m ? (m.is_group ? m.name ?? 'Group' : m.other_name || 'Player') : 'Chat';
-  const request = m?.status === 'request';
-  const send = async (body: string, kind: DM['kind'] = 'text', data: Record<string, unknown> = {}) => { if (!body.trim()) return; setDraft(''); await sendDm(me, id, body.trim(), kind, data); };
+  const loadOlder = async () => {
+    if (older !== 'idle' || !msgs.length) return;
+    setOlder('loading');
+    try {
+      const more = await chat.history(me, id, msgs[msgs.length - 1].created_at);
+      setMsgs((l) => [...l, ...more.filter((m) => !l.some((x) => x.id === m.id))]);
+      setOlder(more.length < 40 ? 'end' : 'idle');
+    } catch { setOlder('idle'); }
+  };
+
+  const showTypingOthers = prefs.data?.typing_indicators !== false;
+  const typers = Object.keys(typing).filter((u) => u !== me);
+  const subtitle = typers.length && showTypingOthers ? `${typers.map(nameOf).join(', ')} typing…`
+    : info?.is_group ? `${ppl.data?.length ?? '…'} members` : others[0] ? (isOnline(others[0].last_active) ? 'Online' : others[0].last_active ? `Last seen ${ago(others[0].last_active)} ago` : '') : '';
+
+  const run = async (fn: () => Promise<unknown>) => { try { setNote(null); await fn(); } catch (e) { setNote((e as Error).message); } };
+  const doSend = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    await run(async () => {
+      if (editing) { await chat.edit(me, id, editing.id, { ...(editing.payload ?? { t: 'text' }), b: text }); setEditing(null); }
+      else {
+        const q = reply?.payload ? { id: reply.id, s: chat.previewOf(reply.payload).slice(0, 120) } : undefined;
+        const r = await chat.send(me, id, { t: 'text', b: text, q }, reply?.id);
+        if (r.changed.length) setKeyNotice(r.changed);
+        setReply(null);
+      }
+      setDraft('');
+      liveRef.current?.typing(false);
+    });
+    setSending(false);
+  };
+  const attach = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], base64: true, quality: 0.7, allowsEditing: false, exif: false });
+    const a = res.assets?.[0];
+    if (res.canceled || !a?.base64) return;
+    setSending(true);
+    await run(() => chat.sendFile(me, id, { base64: a.base64!, name: a.fileName ?? 'photo.jpg', mime: a.mimeType ?? 'image/jpeg', w: a.width, h: a.height }, draft.trim()));
+    setDraft('');
+    setSending(false);
+  };
   const shareProgress = () => {
     const lv = levelFromXp(totalXp(s)).level;
-    const rk = rankOf(s).rank.name;
-    send(`Level ${lv} · ${rk} · ${Object.keys(s.achievements).length} achievements`, 'progress', { level: lv, rank: rk });
-  };
-  const react = async (msg: number, emoji: string) => {
-    if (!supabase) return;
-    setReactions((r) => ({ ...r, [msg]: emoji }));
-    await supabase.from('dm_reactions').upsert({ message_id: msg, user_id: me, emoji });
+    run(() => chat.send(me, id, { t: 'progress', b: `Level ${lv} · ${rankOf(s).rank.name} · ${Object.keys(s.achievements).length} achievements`, d: { level: lv } }));
   };
 
+  // Last message of mine that each receipt covers.
+  const mineSorted = msgs.filter((m) => m.sender_id === me && m.kind !== 'system');
+  const tickFor = (m: chat.Msg) => {
+    if (m.sender_id !== me || m.kind === 'system') return null;
+    if (mineSorted[0]?.id !== m.id) return null; // only on my latest message, like most messengers
+    const others_ = receipts;
+    if (!others_.length) return 'sent';
+    if (others_.every((r) => r.last_read && r.last_read >= m.created_at)) return 'read';
+    if (others_.some((r) => r.last_delivered && r.last_delivered >= m.created_at)) return 'delivered';
+    return 'sent';
+  };
+
+  const shown = useMemo(() => {
+    const q = search?.trim().toLowerCase();
+    return q ? msgs.filter((m) => m.payload && chat.previewOf(m.payload).toLowerCase().includes(q)) : msgs;
+  }, [msgs, search]);
+  const rows: Row_[] = useMemo(() => {
+    const out: Row_[] = [];
+    shown.forEach((m, i) => {
+      out.push({ kind: 'msg', m });
+      const next = shown[i + 1];
+      if (!next || dayLabel(next.created_at) !== dayLabel(m.created_at)) out.push({ kind: 'day', label: dayLabel(m.created_at), key: `d-${m.id}` });
+    });
+    return out;
+  }, [shown]);
+
+  const pinned = (info?.pinned ?? []).map((p) => msgs.find((m) => m.id === Number(p))).filter(Boolean) as chat.Msg[];
+  const menuMine = menu?.sender_id === me;
+  const myReaction = (mid: number) => reactions.find((r) => r.message_id === mid && r.user_id === me)?.emoji;
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={{ paddingHorizontal: gutter }}><TopBar title={title} right={<IconButton icon="more" label="Chat options" onPress={() => setMenu(!menu)} />} /></View>
-      {menu && m && !m.is_group && m.other_id && (
-        <Card style={{ marginHorizontal: gutter }}>
-          <Button label="Report" kind="secondary" onPress={() => { reportPlayer(me, m.other_id!, 'direct message', { dm_message_id: msgs.filter((x) => x.sender_id !== me).at(-1)?.id }); setMenu(false); }} />
-          <Button label="Block" kind="ghost" onPress={async () => { await blockPlayer(m.other_id!); setMenu(false); }} />
-          <Button label="Leave chat" kind="ghost" onPress={() => leaveConversation(me, id)} />
-        </Card>
+    <View style={{ flex: 1 }}>
+      {/* Header */}
+      <Row gap={10} style={{ paddingHorizontal: gutter - 6, height: 60 }}>
+        <IconButton icon="chevL" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages' as never))} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Chat info" onPress={() => router.push(`/chat-info/${id}` as never)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <PlayerAvatar name={title} crest={info?.is_group ? undefined : others[0]?.crest} size={38} active={info?.is_group ? null : others[0]?.last_active} hideLevel userId={info?.is_group ? null : others[0]?.user_id} groupPhoto={info?.is_group ? info.avatar_path : null} />
+          <View style={{ flex: 1 }}>
+            <Txt v="headingS" numberOfLines={1}>{title}</Txt>
+            {!!subtitle && <Txt v="caption" color={typers.length ? colors.accentLight : colors.textTertiary} numberOfLines={1}>{subtitle}</Txt>}
+          </View>
+        </Pressable>
+        <IconButton icon="search" label="Search this chat" onPress={() => setSearch(search === null ? '' : null)} />
+      </Row>
+      {search !== null && (
+        <View style={{ paddingHorizontal: gutter, paddingBottom: 8, gap: 4 }}>
+          <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search loaded messages" placeholderTextColor={colors.textTertiary} style={[type.bodyM, { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, color: colors.textPrimary, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
+          <Txt v="caption" color={colors.textTertiary}>Search runs on this device — the server can’t read your messages.{older !== 'end' ? ' Scroll up to load older ones.' : ''}</Txt>
+        </View>
       )}
-      <ScrollView contentContainerStyle={{ padding: gutter, gap: 10 }}>
-        {msgs.length === 0 && <Txt v="bodyS" color={colors.textTertiary} center>Say hi. Be kind and keep it about the journey.</Txt>}
-        {msgs.map((x) => {
-          const mine = x.sender_id === me;
-          const card = x.kind !== 'text';
-          return (
-            <View key={x.id} style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '85%', gap: 4 }}>
-              <View style={{ padding: 12, borderRadius: radius.lg, backgroundColor: mine ? colors.accent : colors.glassCard, borderWidth: card ? 1 : 0, borderColor: colors.accentLight }}>
-                {card && <Row gap={6} style={{ marginBottom: 4 }}><Icon name={x.kind === 'challenge' ? 'swords' : x.kind === 'achievement' ? 'star' : 'chart'} size={14} color={mine ? colors.textOnAccent : colors.accentLight} /><Txt v="caption" color={mine ? colors.textOnAccent : colors.accentLight}>{x.kind === 'challenge' ? 'CHALLENGE' : x.kind === 'achievement' ? 'ACHIEVEMENT' : 'PROGRESS CARD'}</Txt></Row>}
-                <Txt v="bodyM" color={mine ? colors.textOnAccent : colors.textPrimary}>{x.body}</Txt>
-              </View>
-              <Row gap={6} style={{ alignSelf: mine ? 'flex-end' : 'flex-start' }}>
-                <Txt v="caption" color={colors.textTertiary}>{ago(x.created_at)}</Txt>
-                {!mine && REACTIONS.map((r) => <Pressable key={r.id} hitSlop={4} onPress={() => react(x.id, r.id)}><Txt v="caption" style={{ opacity: reactions[x.id] === r.id ? 1 : 0.4 }}>{r.e}</Txt></Pressable>)}
-              </Row>
+      {pinned.length > 0 && (
+        <Pressable onPress={() => setSearch(chat.previewOf(pinned[0].payload).slice(0, 20))} style={{ marginHorizontal: gutter, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.md, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+          <Icon name="flag" size={14} color={colors.accentLight} />
+          <Txt v="bodyS" numberOfLines={1} style={{ flex: 1 }}>Pinned: {chat.previewOf(pinned[0].payload)}</Txt>
+          {pinned.length > 1 && <Txt v="caption" color={colors.textTertiary}>+{pinned.length - 1}</Txt>}
+        </Pressable>
+      )}
+      {keyNotice.length > 0 && (
+        <Pressable onPress={() => router.push(`/chat-info/${id}` as never)} style={{ marginHorizontal: gutter, marginBottom: 6, padding: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentSoft }}>
+          <Txt v="bodyS">{keyNotice.map(nameOf).join(', ')} {keyNotice.length > 1 ? 'have' : 'has'} new security keys (new or reset device). Tap to compare safety numbers.</Txt>
+        </Pressable>
+      )}
+
+      {/* Messages (inverted: newest at the bottom, older load as you scroll up) */}
+      {loading ? <ActivityIndicator color={colors.textSecondary} style={{ flex: 1 }} /> : (
+        <FlatList
+          inverted
+          data={rows}
+          keyExtractor={(r) => (r.kind === 'msg' ? String(r.m.id) : r.key)}
+          contentContainerStyle={{ paddingHorizontal: gutter - 6, paddingVertical: 12, gap: 6 }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          onEndReached={loadOlder}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={
+            <View style={{ gap: 10, paddingBottom: 12 }}>
+              {older === 'loading' && <ActivityIndicator color={colors.textTertiary} />}
+              {older === 'end' && <E2EEBadge onPress={() => router.push('/security' as never)} />}
+              {older === 'end' && msgs.length === 0 && <Txt v="bodyS" color={colors.textTertiary} center>Say hi. Be kind and keep it about the journey.</Txt>}
             </View>
-          );
-        })}
-      </ScrollView>
+          }
+          renderItem={({ item }) => item.kind === 'day'
+            ? <Txt v="caption" color={colors.textTertiary} center style={{ paddingVertical: 8 }}>{item.label}</Txt>
+            : <Bubble m={item.m} me={me} group={!!info?.is_group} nameOf={nameOf} tick={tickFor(item.m)}
+                reactions={reactions.filter((r) => r.message_id === item.m.id)} onLong={() => item.m.kind !== 'system' && !item.m.deleted_at && setMenu(item.m)}
+                onReact={(e) => run(async () => { await chat.react(me, item.m.id, myReaction(item.m.id) === e ? null : e); refreshReactions(msgs); })} />}
+        />
+      )}
+
+      {typers.length > 0 && showTypingOthers && <Txt v="caption" color={colors.textTertiary} style={{ paddingHorizontal: gutter, paddingBottom: 4 }}>{typers.map(nameOf).join(', ')} {typers.length > 1 ? 'are' : 'is'} typing…</Txt>}
+      {note && <Txt v="bodyS" color={colors.danger} center style={{ paddingHorizontal: gutter, paddingBottom: 6 }}>{note}</Txt>}
+
       {request ? (
-        <Card style={{ margin: gutter, marginBottom: insets.bottom + 12 }}>
-          <Txt v="bodyS" color={colors.textSecondary}>This is a message request. They can’t see if you’ve read it until you accept.</Txt>
-          <Button label="Accept" onPress={async () => { await markRead(me, id, true); meta.reload(); }} />
-          <Button label="Block" kind="ghost" onPress={() => m?.other_id && blockPlayer(m.other_id)} />
+        <Card style={{ margin: gutter, gap: 10 }}>
+          <Txt v="bodyS" color={colors.textSecondary}>{others[0]?.name || 'Someone'} wants to message you. They won’t know you’ve seen this until you accept.</Txt>
+          <Button label="Accept" onPress={() => run(async () => { await chat.accept(id); meta.reload(); })} />
+          <Row gap={8}>
+            <Button label="Block" kind="secondary" style={{ flex: 1 }} onPress={() => run(async () => { if (others[0]) await blockPlayer(others[0].user_id); await chat.leave(id); router.back(); })} />
+            <Button label="Delete" kind="ghost" style={{ flex: 1 }} onPress={() => run(async () => { await chat.leave(id); router.back(); })} />
+          </Row>
         </Card>
       ) : (
-        <Row gap={8} style={{ paddingHorizontal: gutter, paddingTop: 8, paddingBottom: insets.bottom + 10, borderTopWidth: 1, borderTopColor: colors.glassBorder }}>
-          <IconButton icon="chart" label="Share progress card" onPress={shareProgress} />
-          <TextInput value={draft} onChangeText={setDraft} placeholder="Message" placeholderTextColor={colors.textTertiary} style={[type.bodyM, { flex: 1, minHeight: 42, color: colors.textPrimary, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
-          <IconButton icon="send" label="Send" onPress={() => send(draft)} />
+        <>
+          {!info?.is_group && (
+            <Row gap={8} style={{ paddingHorizontal: gutter, paddingBottom: 4 }}>
+              <Pressable onPress={shareProgress} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 30, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+                <Icon name="chart" size={13} color={colors.textSecondary} /><Txt v="caption" color={colors.textSecondary}>Share progress</Txt>
+              </Pressable>
+            </Row>
+          )}
+          <Composer value={draft} onChange={setDraft} onSend={doSend} placeholder={editing ? 'Edit message' : 'Message'} onAttach={editing || s.assessment?.age === '13–17' ? undefined : attach} disabled={sending}
+            context={editing ? 'Editing message' : reply ? `Replying to ${nameOf(reply.sender_id)}: ${chat.previewOf(reply.payload)}` : null}
+            onCancelContext={() => { setReply(null); setEditing(null); setDraft(''); }}
+            onTyping={() => { if (prefs.data?.typing_indicators !== false) liveRef.current?.typing(true); }} />
+        </>
+      )}
+
+      <ActionSheet visible={!!menu} onClose={() => setMenu(null)} title={menu?.payload ? chat.previewOf(menu.payload) : undefined}
+        header={menu && !menu.error ? (
+          <Row gap={6} style={{ justifyContent: 'space-around', paddingBottom: 8 }}>
+            {REACTIONS.slice(0, 4).map(({ id: k, icon, label }) => (
+              <Pressable key={k} accessibilityLabel={`React: ${label}`} onPress={() => { const m = menu; setMenu(null); run(async () => { await chat.react(me, m.id, myReaction(m.id) === k ? null : k); refreshReactions(msgs); }); }}
+                style={{ width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', backgroundColor: myReaction(menu.id) === k ? colors.accentSoft : colors.bgElevated }}>
+                <Icon name={icon} size={22} color={myReaction(menu.id) === k ? colors.accent : colors.textSecondary} />
+              </Pressable>
+            ))}
+          </Row>
+        ) : null}
+        actions={menu ? [
+          ...(menu.payload ? [{ icon: 'message' as const, label: 'Reply', onPress: () => { setEditing(null); setReply(menu); } }] : []),
+          ...(menuMine && menu.payload?.t === 'text' && !menu.legacy ? [{ icon: 'edit' as const, label: 'Edit', onPress: () => { setReply(null); setEditing(menu); setDraft(menu.payload!.b); } }] : []),
+          ...((!info?.is_group || info.my_role !== 'member') ? [{ icon: 'flag' as const, label: (info?.pinned ?? []).map(Number).includes(menu.id) ? 'Unpin' : 'Pin', onPress: () => run(async () => { await chat.pin(id, menu.id, !(info?.pinned ?? []).map(Number).includes(menu.id)); meta.reload(); }) }] : []),
+          ...(menuMine ? [{ icon: 'x' as const, label: 'Delete for everyone', danger: true, onPress: () => run(() => chat.remove(menu.id)) }] : []),
+          ...(!menuMine ? [{ icon: 'ban' as const, label: 'Report', danger: true, onPress: () => setReporting(menu) }] : []),
+        ] : []} />
+      <ReportSheet visible={!!reporting} onClose={() => setReporting(null)} encryptedText={reporting?.payload ? chat.previewOf(reporting.payload) : null}
+        onSubmit={(reason, content) => chat.reportMessage(reporting!.id, reason, content) as Promise<void>} />
+    </View>
+  );
+}
+
+function Bubble({ m, me, group, nameOf, tick, reactions, onLong, onReact }: { m: chat.Msg; me: string; group: boolean; nameOf: (u: string) => string; tick: string | null; reactions: { emoji: string; user_id: string }[]; onLong: () => void; onReact: (e: string) => void }) {
+  if (m.kind === 'system') return <Txt v="caption" color={colors.textTertiary} center style={{ paddingVertical: 4 }}>{m.body}</Txt>;
+  const mine = m.sender_id === me;
+  const p = m.payload;
+  const card = p && ['progress', 'achievement', 'challenge'].includes(p.t);
+  const fg = mine ? colors.textOnAccent : colors.textPrimary;
+  const counts = Object.entries(reactions.reduce<Record<string, number>>((a, r) => { a[r.emoji] = (a[r.emoji] ?? 0) + 1; return a; }, {}));
+  return (
+    <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', gap: 3 }}>
+      {group && !mine && <Txt v="caption" color={colors.textTertiary} style={{ marginLeft: 10 }}>{nameOf(m.sender_id)}</Txt>}
+      <Pressable onLongPress={() => { tap(); onLong(); }} delayLongPress={280} accessibilityHint="Long press for options"
+        style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, backgroundColor: m.deleted_at || m.error ? colors.bgElevated : mine ? colors.accent : colors.glassCard, borderWidth: card ? 1 : mine ? 0 : 1, borderColor: card ? colors.accentLight : colors.glassBorder, gap: 6 }}>
+        {m.deleted_at ? <Txt v="bodyM" color={colors.textTertiary} style={{ fontStyle: 'italic' }}>Message deleted</Txt>
+          : m.error ? <Row gap={6}><Icon name="lock" size={13} color={colors.textTertiary} /><Txt v="bodyS" color={colors.textTertiary} style={{ flexShrink: 1 }}>{m.error}</Txt></Row>
+            : p ? (
+              <>
+                {p.q && <View style={{ borderLeftWidth: 3, borderLeftColor: mine ? 'rgba(0,0,0,0.35)' : colors.accent, paddingLeft: 8 }}><Txt v="bodyS" color={mine ? 'rgba(0,0,0,0.6)' : colors.textSecondary} numberOfLines={2}>{p.q.s}</Txt></View>}
+                {card && <Row gap={6}><Icon name={p.t === 'challenge' ? 'swords' : p.t === 'achievement' ? 'star' : 'chart'} size={13} color={mine ? colors.textOnAccent : colors.accentLight} /><Txt v="caption" color={mine ? colors.textOnAccent : colors.accentLight}>{p.t === 'challenge' ? 'Challenge' : p.t === 'achievement' ? 'Achievement' : 'Progress card'}</Txt></Row>}
+                {(p.t === 'image' || p.t === 'file') && p.f && <Attachment f={p.f} mine={mine} />}
+                {!!p.b && <Txt v="bodyL" color={fg} selectable>{p.b}</Txt>}
+              </>
+            ) : null}
+        <Row gap={4} style={{ alignSelf: 'flex-end' }}>
+          {m.legacy && <Txt v="caption" color={mine ? 'rgba(0,0,0,0.5)' : colors.textTertiary}>not encrypted ·</Txt>}
+          {m.edited_at && !m.deleted_at && <Txt v="caption" color={mine ? 'rgba(0,0,0,0.5)' : colors.textTertiary}>edited ·</Txt>}
+          <Txt v="caption" color={mine && !m.deleted_at && !m.error ? 'rgba(0,0,0,0.55)' : colors.textTertiary}>{timeOf(m.created_at)}</Txt>
+          {tick && <Txt v="caption" color={tick === 'read' ? '#2F6BFF' : 'rgba(0,0,0,0.5)'} accessibilityLabel={tick}>{tick === 'sent' ? '✓' : '✓✓'}</Txt>}
+        </Row>
+      </Pressable>
+      {counts.length > 0 && (
+        <Row gap={4} style={{ alignSelf: mine ? 'flex-end' : 'flex-start' }}>
+          {counts.map(([e, n]) => (
+            <Pressable key={e} onPress={() => onReact(e)} style={{ flexDirection: 'row', alignItems: 'center', gap: 2, paddingHorizontal: 7, height: 22, borderRadius: 11, backgroundColor: reactions.some((r) => r.emoji === e && r.user_id === me) ? colors.accentSoft : colors.bgElevated, borderWidth: 1, borderColor: colors.glassBorder }}>
+              <Icon name={reactionIcon(e)} size={12} color={colors.textSecondary} />{n > 1 && <Txt v="caption" color={colors.textSecondary}>{n}</Txt>}
+            </Pressable>
+          ))}
         </Row>
       )}
-    </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+function Attachment({ f, mine }: { f: NonNullable<Payload['f']>; mine: boolean }) {
+  const [uri, setUri] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [full, setFull] = useState(false);
+  const image = f.mime.startsWith('image/');
+  useEffect(() => { if (image) chat.loadFile(f).then(setUri).catch((e: Error) => setErr(e.message)); }, [f, image]);
+  if (!image) return <Row gap={8}><Icon name="share" size={16} color={mine ? colors.textOnAccent : colors.textSecondary} /><Txt v="bodyM" color={mine ? colors.textOnAccent : colors.textPrimary}>{f.name} · {Math.ceil(f.size / 1024)} KB</Txt></Row>;
+  const ratio = f.w && f.h ? Math.max(0.6, Math.min(1.6, f.w / f.h)) : 1.2;
+  return (
+    <>
+      <Pressable accessibilityLabel="Open photo" onPress={() => uri && setFull(true)} style={{ width: 220, aspectRatio: ratio, borderRadius: 12, overflow: 'hidden', backgroundColor: colors.bgRaised, alignItems: 'center', justifyContent: 'center' }}>
+        {uri ? <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : err ? <Txt v="caption" color={colors.textTertiary}>{err}</Txt> : <ActivityIndicator color={colors.textTertiary} />}
+      </Pressable>
+      <Modal visible={full} transparent animationType="fade" onRequestClose={() => setFull(false)}>
+        <Pressable accessibilityLabel="Close photo" onPress={() => setFull(false)} style={{ flex: 1, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}>
+          {uri && <Image source={{ uri }} style={{ width: '100%', height: '80%' }} contentFit="contain" />}
+        </Pressable>
+      </Modal>
+    </>
   );
 }

@@ -5,7 +5,8 @@ import { Pressable, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Loading, PlayerAvatar, Segmented, SignedIn } from '@/components/social';
 import { Card, Input, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
-import { addFriend, ago, fetchFriends, findPlayers, isOnline, respondFriend, sendDm, startDm, useLoad } from '@/lib/social';
+import { sendTo } from '@/lib/chat';
+import { addFriend, ago, fetchFriends, findPlayers, isOnline, respondFriend, useLoad } from '@/lib/social';
 import { lastDays } from '@/lib/dates';
 import { useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
@@ -31,7 +32,7 @@ function List({ me }: { me: string }) {
   const incoming = (f.data ?? []).filter((x) => x.status === 'pending' && x.incoming);
   const sent = (f.data ?? []).filter((x) => x.status === 'pending' && !x.incoming);
   const cheer = async (id: string, name: string) => {
-    try { const c = await startDm(id); await sendDm(me, c, `Keep going, ${name}! 🔥 Proud of your progress this week.`); setNote(`Encouragement sent to ${name}.`); } catch (e) { setNote((e as Error).message); }
+    try { await sendTo(me, id, { t: 'text', b: `Keep going, ${name}. Proud of your progress this week.` }); setNote(`Encouragement sent to ${name} (encrypted).`); } catch (e) { setNote((e as Error).message); }
   };
 
   return (
@@ -46,7 +47,7 @@ function List({ me }: { me: string }) {
             <Txt v="caption" color={colors.textTertiary}>This week: you {myWeek.toLocaleString('en-US')} XP</Txt>
             {friends.map((x) => (
               <Pressable key={x.id} onPress={() => router.push(`/player/${x.id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: x.partner ? colors.accent : colors.glassBorder }}>
-                <PlayerAvatar name={x.name} crest={x.crest} size={42} active={x.last_active} />
+                <PlayerAvatar name={x.name} crest={x.crest} size={42} active={x.last_active} userId={x.id} />
                 <View style={{ flex: 1, gap: 2 }}>
                   <Row gap={6}><Txt v="bodyMStrong">{x.name || 'Player'}</Txt>{x.partner && <Txt v="caption" color={colors.accentLight}>PARTNER</Txt>}</Row>
                   <Txt v="caption" color={colors.textTertiary}>{x.week_xp.toLocaleString('en-US')} XP this week · {x.week_xp > myWeek ? `${(x.week_xp - myWeek).toLocaleString('en-US')} ahead of you` : x.week_xp < myWeek ? 'you’re ahead' : 'tied'}{isOnline(x.last_active) ? ' · online' : x.last_active ? ` · ${ago(x.last_active)}` : ''}</Txt>
@@ -63,7 +64,7 @@ function List({ me }: { me: string }) {
           {incoming.length === 0 && sent.length === 0 && <Txt v="bodyS" color={colors.textTertiary} center>No pending requests.</Txt>}
           {incoming.map((x) => (
             <Card key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <PlayerAvatar name={x.name} crest={x.crest} size={40} />
+              <PlayerAvatar name={x.name} crest={x.crest} size={40} userId={x.id} />
               <Txt v="bodyMStrong" style={{ flex: 1 }}>{x.name || 'Player'}</Txt>
               <Pressable onPress={async () => { await respondFriend(x.id, true); f.reload(); }} style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}><Txt v="bodyS" color={colors.textOnAccent}>Accept</Txt></Pressable>
               <Pressable onPress={async () => { await respondFriend(x.id, false); f.reload(); }}><Icon name="x" size={18} color={colors.textTertiary} /></Pressable>
@@ -80,7 +81,7 @@ function List({ me }: { me: string }) {
             {(found.data ?? []).map((p) => (
               <Card key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable onPress={() => router.push(`/player/${p.id}` as never)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                  <PlayerAvatar name={p.name} crest={p.crest} size={40} />
+                  <PlayerAvatar name={p.name} crest={p.crest} size={40} userId={p.id} />
                   <View><Txt v="bodyMStrong">{p.name || 'Player'}</Txt>{p.username && <Txt v="caption" color={colors.textTertiary}>@{p.username}</Txt>}</View>
                 </Pressable>
                 <Pressable onPress={async () => { try { setNote((await addFriend(p.id)) === 'friends' ? 'You are now friends.' : 'Request sent.'); f.reload(); } catch (e) { setNote((e as Error).message); } }} style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}>

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { Session } from '@supabase/supabase-js';
-import { useEffect, useState } from 'react';
 
+import { backupMode, sealForUpload } from '@/lib/backup';
+import { openSnapshot, type SealedSnapshot } from '@/lib/backup-core';
 import { supabase } from '@/lib/supabase';
 import { BOSSES } from '@/data/bosses';
 import { COSMETICS } from '@/data/cosmetics';
@@ -16,16 +16,8 @@ import { rankOf, streak, totalXp, useApp } from '@/store/app';
 
 const SYNCED_KEY = 'ascend-synced-xp-refs';
 
-export function useSession() {
-  const [session, setSession] = useState<Session | null>(null);
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
-  }, []);
-  return session;
-}
+// Shared auth state lives in src/lib/session.tsx; kept here as a re-export for existing imports.
+export { useSession } from '@/lib/session';
 
 /** The public part of the character: what other players may see on a player card. */
 function publicCrest() {
@@ -41,23 +33,45 @@ function publicCrest() {
   };
 }
 
-function snapshot() {
+export function snapshot() {
   // Transformation data (promise, proof, photos, letters, measurements, check-in answers) stays
   // on this device only and is never part of the cloud backup.
   const { celebrations: _c, promises: _p, proofs: _pr, photos: _ph, letters: _l, measurements: _m, daily: _d, ...rest } = useApp.getState();
   return JSON.parse(JSON.stringify(rest, (_k, v) => (typeof v === 'function' ? undefined : v)));
 }
 
-/** Restore cloud progress if this device has none yet. Returns true if restored. */
-export async function restoreIfEmpty(userId: string): Promise<boolean> {
-  if (!supabase) return false;
-  const s = useApp.getState();
-  if (s.profile.onboarded || s.habits.length) return false;
-  const { data } = await supabase.from('user_snapshots').select('data').eq('user_id', userId).maybeSingle();
-  if (!data?.data) return false;
-  useApp.setState({ ...data.data, celebrations: [] });
-  await AsyncStorage.setItem(SYNCED_KEY, JSON.stringify((data.data.xp ?? []).map((e: { ref?: string }) => e.ref).filter(Boolean)));
-  return true;
+const hasLocalProgress = () => { const s = useApp.getState(); return s.profile.onboarded || s.habits.length > 0; };
+
+/** Put a restored snapshot into the app. */
+export async function applySnapshot(data: Record<string, unknown> & { xp?: { ref?: string }[] }) {
+  useApp.setState({ ...data, celebrations: [] } as never);
+  await AsyncStorage.setItem(SYNCED_KEY, JSON.stringify((data.xp ?? []).map((e) => e.ref).filter(Boolean)));
+}
+
+const restoring = new Map<string, Promise<'restored' | 'none' | 'locked'>>();
+/** restoreIfEmpty, run at most once per account per app start (layout and sign-in screens share it). */
+export function restoreOnce(userId: string) {
+  if (!restoring.has(userId)) restoring.set(userId, restoreIfEmpty(userId).catch(() => 'none' as const));
+  return restoring.get(userId)!;
+}
+
+/**
+ * Restore cloud progress if this device has none yet.
+ * 'locked' = the backup is end-to-end encrypted and this device needs the passphrase first.
+ */
+export async function restoreIfEmpty(userId: string): Promise<'restored' | 'none' | 'locked'> {
+  if (!supabase) return 'none';
+  const mode = await backupMode(userId).catch(() => null);
+  if (hasLocalProgress()) return mode?.kind === 'locked' ? 'locked' : 'none';
+  const { data } = await supabase.from('user_snapshots').select('data, enc').eq('user_id', userId).maybeSingle();
+  if (data?.enc) {
+    if (mode?.kind !== 'encrypted') return 'locked';
+    await applySnapshot(openSnapshot(mode.key, userId, data.enc as SealedSnapshot));
+    return 'restored';
+  }
+  if (!data?.data) return 'none';
+  await applySnapshot(data.data);
+  return 'restored';
 }
 
 async function pushXp() {
@@ -79,8 +93,15 @@ export function startSync(userId: string): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const flush = async () => {
     const s = useApp.getState();
-    await client.from('user_snapshots').upsert({ user_id: userId, data: snapshot(), updated_at: new Date().toISOString() });
-    await client.from('profiles').upsert({ id: userId, name: s.profile.name, private_profile: s.profile.privateProfile, crest: publicCrest(), last_active: new Date().toISOString() });
+    if (hasLocalProgress()) {
+      // Never overwrite the backup with an empty device, and never replace an encrypted backup
+      // from a device that hasn't been unlocked (sealForUpload returns null then).
+      const body = await sealForUpload(userId, snapshot()).catch(() => null);
+      if (body) await client.from('user_snapshots').upsert({ user_id: userId, ...body, updated_at: new Date().toISOString() });
+      // The row always exists (created at sign-up / by ensure_profile), so this is a plain update of your own
+      // public card. Presence comes from heartbeat().
+      await client.from('profiles').update({ name: s.profile.name, private_profile: s.profile.privateProfile, crest: publicCrest() }).eq('id', userId);
+    }
     await pushXp();
   };
   const unsub = useApp.subscribe(() => { if (timer) clearTimeout(timer); timer = setTimeout(flush, 4000); });
@@ -109,14 +130,7 @@ export async function sendMessage(community: string, channel: string, body: stri
   return !error;
 }
 
-export async function reportMessage(messageId: number, reporterId: string, reason: string) {
+export async function reportMessage(messageId: number, _reporterId: string, reason: string) {
   if (!supabase) return;
-  await supabase.from('reports').insert({ message_id: messageId, reporter_id: reporterId, reason });
-}
-
-export function subscribeMessages(community: string, onInsert: (m: ChatMessage) => void): () => void {
-  if (!supabase) return () => {};
-  const client = supabase;
-  const ch = client.channel(`room-${community}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'community_messages', filter: `community_id=eq.${community}` }, (p) => onInsert(p.new as ChatMessage)).subscribe();
-  return () => { client.removeChannel(ch); };
+  await supabase.rpc('report_content', { p_kind: 'room_message', p_ref: messageId, p_user: null, p_reason: reason, p_content: null });
 }

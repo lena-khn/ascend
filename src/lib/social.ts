@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 
-import { supabase } from '@/lib/supabase';
+import { randomUUID } from 'expo-crypto';
+
+import { fromB64 } from '@/lib/e2ee-core';
+import { supabase, userChannel } from '@/lib/supabase';
 
 // Multiplayer data. Everything comes from the server (real players only) and goes through
 // functions that enforce privacy, blocks and the XP rules. Nothing here is sample data.
@@ -11,10 +14,7 @@ export type BoardRow = { user_id: string; name: string; username: string | null;
 export type GuildRow = { guild_id: string; name: string; emblem: string; color: string; members: number; season_xp: number; level: number; place: number };
 export type PlayerCard = { id: string; name: string; username: string | null; country: string | null; bio: string; crest: Crest; league: LeagueId; guild_id: string | null; guild_name: string | null; is_friend: boolean; friend_status: 'friends' | 'sent' | 'received' | null; partner: boolean; following: boolean; season_xp: number | null; last_active: string | null };
 export type Friend = { id: string; name: string; crest: Crest; status: 'pending' | 'accepted'; incoming: boolean; partner: boolean; week_xp: number; last_active: string | null };
-export type Activity = { id: number; user_id: string; kind: string; body: string; data: Record<string, unknown>; created_at: string; name?: string; reactions: { emoji: string; user_id: string }[]; comments: number };
-export type InboxRow = { conversation_id: string; is_group: boolean; name: string | null; other_id: string | null; other_name: string | null; status: 'active' | 'request'; last_body: string | null; last_at: string | null; unread: number };
-export type DM = { id: number; conversation_id: string; sender_id: string; kind: 'text' | 'achievement' | 'challenge' | 'progress'; body: string; data: Record<string, unknown>; created_at: string };
-export type EventRow = { id: string; title: string; description: string; rules: string[]; starts: string; ends: string; kind: 'solo' | 'guild'; reward: string };
+export type EventRow = { id: string; title: string; description: string; rules: string[]; starts: string; ends: string; kind: 'solo' | 'guild'; reward: string; required_days: number; badge: string; category: string };
 
 export const online = () => !!supabase;
 
@@ -67,16 +67,19 @@ export async function follow(me: string, id: string, on: boolean) {
   if (on) await supabase.from('follows').insert({ follower: me, followee: id });
   else await supabase.from('follows').delete().eq('follower', me).eq('followee', id);
 }
-export async function reportPlayer(me: string, id: string, reason: string, extra: { dm_message_id?: number; activity_id?: number } = {}) {
-  if (!supabase) return;
-  await supabase.from('reports').insert({ reporter_id: me, reported_user: id, reason, ...extra });
-}
+/** Report a player, post, comment or room message (moderators review it; 3 reports hide public content until reviewed). */
+export const report = (kind: 'user' | 'room_message' | 'activity' | 'comment', ref: number | null, user: string | null, reason: string, content: string | null = null) =>
+  rpc('report_content', { p_kind: kind, p_ref: ref, p_user: user, p_reason: reason, p_content: content });
+export const reportPlayer = (_me: string, id: string, reason: string) => report('user', null, id, reason);
 
 // ---- Guilds -------------------------------------------------------------------------------
 export const createGuild = (name: string, emblem: string, color: string, description: string, open: boolean) =>
   rpc<string>('guild_create', { p_name: name, p_emblem: emblem, p_color: color, p_description: description, p_open: open });
 export const joinGuild = (id: string) => rpc('guild_join', { g: id });
 export const leaveGuild = () => rpc('guild_leave');
+export const requestGuild = (id: string, message = '') => rpc('guild_request_join', { g: id, p_message: message });
+export const respondGuildRequest = (id: string, user: string, accept: boolean) => rpc('guild_respond_request', { g: id, target: user, accept });
+export const fetchGuildRequests = (id: string) => rpc<{ user_id: string; name: string; message: string; created_at: string }[]>('guild_join_requests', { g: id });
 export const inviteToGuild = (id: string) => rpc('guild_invite', { target: id });
 export async function fetchGuild(id: string) {
   if (!supabase) return null;
@@ -97,33 +100,145 @@ export async function addGuildGoal(guildId: string, me: string, title: string, t
 }
 
 // ---- Activity feed --------------------------------------------------------------------------
+export type FeedFilter = 'all' | 'following' | 'friends' | 'groups' | 'discover' | 'mine';
+export type PostKind = 'post' | 'progress' | 'question' | 'workout' | 'learning' | 'habit' | 'achievement' | 'challenge' | 'share';
+export type Visibility = 'public' | 'friends' | 'private';
+export type Activity = { id: number; user_id: string; name: string; username: string | null; crest: Crest; kind: string; body: string; data: Record<string, unknown>; media: string[]; visibility: Visibility;
+  shared_from: number | null; shared_body: string | null; shared_name: string | null; created_at: string; reactions: Record<string, number>; my_reaction: string | null; comments: number };
+export type Comment = { id: number; user_id: string; name: string; body: string; parent_id: number | null; created_at: string };
+
+/** Automatic posts from the app (level-ups, achievements, boss wins). */
 export const postActivity = (kind: string, body: string, data: Record<string, unknown> = {}, visibility: 'public' | 'friends' = 'friends') =>
   rpc<number | null>('post_activity', { p_kind: kind, p_body: body, p_data: data, p_visibility: visibility });
-export async function fetchFeed(limit = 40): Promise<Activity[]> {
-  if (!supabase) return [];
-  const { data } = await supabase.from('activity').select('id, user_id, kind, body, data, created_at, activity_reactions(emoji, user_id), activity_comments(count)').order('created_at', { ascending: false }).limit(limit);
-  const rows = (data ?? []) as unknown as (Omit<Activity, 'reactions' | 'comments'> & { activity_reactions: { emoji: string; user_id: string }[]; activity_comments: { count: number }[] })[];
-  const ids = [...new Set(rows.map((r) => r.user_id))];
-  const { data: names } = ids.length ? await supabase.from('profiles').select('id, name').in('id', ids) : { data: [] };
-  return rows.map((r) => ({ ...r, name: names?.find((n) => n.id === r.user_id)?.name || 'Player', reactions: r.activity_reactions ?? [], comments: r.activity_comments?.[0]?.count ?? 0 }));
+/** Posts people write. */
+export const createPost = (kind: PostKind, body: string, visibility: Visibility, media: string[] = [], sharedFrom: number | null = null) =>
+  rpc<number>('post_create', { p_kind: kind, p_body: body, p_visibility: visibility, p_media: media, p_shared_from: sharedFrom, p_data: {} });
+export const fetchFeed = (filter: FeedFilter = 'all', before: string | null = null, limit = 30) => rpc<Activity[]>('feed', { p_filter: filter, p_before: before, p_limit: limit, p_item: null });
+export const fetchPost = async (id: number) => (await rpc<Activity[]>('feed', { p_filter: 'item', p_before: null, p_limit: 1, p_item: id }))[0] ?? null;
+export async function deletePost(id: number) {
+  if (!supabase) return;
+  const { error } = await supabase.from('activity').delete().eq('id', id);
+  if (error) throw new Error(error.message);
 }
 export async function react(me: string, activityId: number, emoji: string | null) {
   if (!supabase) return;
   if (emoji) await supabase.from('activity_reactions').upsert({ activity_id: activityId, user_id: me, emoji });
   else await supabase.from('activity_reactions').delete().eq('activity_id', activityId).eq('user_id', me);
 }
-export async function fetchComments(activityId: number) {
-  if (!supabase) return [];
-  const { data } = await supabase.from('activity_comments').select('id, user_id, body, created_at').eq('activity_id', activityId).order('created_at');
-  const ids = [...new Set((data ?? []).map((c) => c.user_id))];
-  const { data: names } = ids.length ? await supabase.from('profiles').select('id, name').in('id', ids) : { data: [] };
-  return (data ?? []).map((c) => ({ ...c, name: names?.find((n) => n.id === c.user_id)?.name || 'Player' }));
-}
-export async function addComment(me: string, activityId: number, body: string) {
+export const fetchComments = (activityId: number) => rpc<Comment[]>('activity_comments_for', { p_activity: activityId });
+export async function addComment(me: string, activityId: number, body: string, parentId: number | null = null) {
   if (!supabase) return false;
-  const { error } = await supabase.from('activity_comments').insert({ activity_id: activityId, user_id: me, body });
-  return !error;
+  const { error } = await supabase.from('activity_comments').insert({ activity_id: activityId, user_id: me, body, parent_id: parentId });
+  if (error) throw new Error(error.message);
+  return true;
 }
+export async function deleteComment(id: number) { await supabase?.from('activity_comments').delete().eq('id', id); }
+
+/** Upload a post photo (JPEG from the picker) to the private post-media bucket. Returns its path. */
+export async function uploadPostPhoto(me: string, base64: string) {
+  if (!supabase) throw new Error('offline');
+  const bytes = fromB64(base64);
+  if (bytes.length > 5 * 1024 * 1024) throw new Error('Photos can be up to 5 MB.');
+  const path = `${me}/${randomUUID().toLowerCase()}.jpg`;
+  const { error } = await supabase.storage.from('post-media').upload(path, bytes, { contentType: 'image/jpeg', upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+/** Upload a short video (≤ 60 s, ≤ 50 MB) for a post. Read from the local file, not base64, to save memory. */
+export async function uploadPostVideo(me: string, uri: string, mime: string) {
+  if (!supabase) throw new Error('offline');
+  const quicktime = /quicktime/.test(mime);
+  const bytes = await (await fetch(uri)).arrayBuffer();
+  if (bytes.byteLength > 50 * 1024 * 1024) throw new Error('Videos can be up to 50 MB.');
+  const path = `${me}/${randomUUID().toLowerCase()}.${quicktime ? 'mov' : 'mp4'}`;
+  const { error } = await supabase.storage.from('post-media').upload(path, bytes, { contentType: quicktime ? 'video/quicktime' : 'video/mp4', upsert: false });
+  if (error) throw new Error(error.message);
+  return path;
+}
+const photoUrls = new Map<string, { url: string; exp: number }>();
+/** Short-lived signed URLs for post photos (the bucket is private). */
+export async function photoUrl(path: string) {
+  const hit = photoUrls.get(path);
+  if (hit && hit.exp > Date.now()) return hit.url;
+  if (!supabase) return null;
+  const { data } = await supabase.storage.from('post-media').createSignedUrl(path, 3600);
+  if (data?.signedUrl) photoUrls.set(path, { url: data.signedUrl, exp: Date.now() + 3_000_000 });
+  return data?.signedUrl ?? null;
+}
+
+// ---- Notifications ------------------------------------------------------------------------------
+export type Note = { id: number; kind: string; actor_id: string | null; actor_name: string | null; data: Record<string, unknown>; created_at: string; read_at: string | null };
+export const fetchNotes = (limit = 60) => rpc<Note[]>('my_notifications', { p_limit: limit });
+export const markNotesRead = (ids: number[] | null = null) => rpc('notifications_mark_read', { p_ids: ids });
+export function subscribeNotes(me: string, onNew: (n: Note) => void) {
+  if (!supabase) return () => {};
+  const client = supabase;
+  const ch = userChannel(me, 'notes').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${me}` }, (p) => onNew(p.new as Note)).subscribe();
+  return () => { client.removeChannel(ch); };
+}
+export function noteText(n: Note): { title: string; href: string } {
+  const who = n.actor_name || 'Someone';
+  const d = n.data as Record<string, string | boolean | undefined>;
+  switch (n.kind) {
+    case 'friend_request': return { title: `${who} sent you a friend request`, href: '/friends' };
+    case 'friend_accept': return { title: `${who} accepted your friend request`, href: `/player/${n.actor_id}` };
+    case 'guild_invite': return { title: d.accepted ? `You joined ${d.guild ?? 'the guild'}` : `${who} invited you to ${d.guild ?? 'their guild'}`, href: `/guild/${d.guild_id}` };
+    case 'guild_request': return { title: `${who} asked to join your guild`, href: `/guild/${d.guild_id}` };
+    case 'comment': return { title: `${who} commented on your post`, href: `/activity/${d.activity_id}` };
+    case 'reply': return { title: `${who} replied to you`, href: d.activity_id ? `/activity/${d.activity_id}` : roomHref(String(d.room ?? 'global')) };
+    case 'reaction': return { title: `${who} reacted to your post`, href: `/activity/${d.activity_id}` };
+    case 'mention': return { title: `${who} mentioned you in #${d.channel ?? 'chat'}`, href: roomHref(String(d.room ?? 'global')) };
+    case 'group_added': return { title: `${who} added you to ${d.name ?? 'a group'}`, href: `/dm/${d.conversation_id}` };
+    case 'challenge_invite': return { title: `${who} invited you to ${d.title ?? 'a challenge'}`, href: `/event/${d.event_id}` };
+    case 'challenge_complete': return { title: 'Challenge complete — badge earned', href: `/event/${d.event_id}` };
+    case 'follow': return { title: `${who} started following you`, href: `/player/${n.actor_id}` };
+    case 'moderation': return { title: d.action === 'removed' ? 'A moderator removed something you posted' : `Your account was restricted (${d.action})`, href: '/safety' };
+    case 'server_request': return { title: `${who} asked to join ${d.name ?? 'your server'}`, href: `/server/${d.server_id}` };
+    case 'server_accept': return { title: `You’re in: ${d.name ?? 'server'}`, href: `/server/${d.server_id}` };
+    case 'rank_up': return { title: d.scope === 'friends' ? `You moved up to #${d.place} among friends this week` : `You’re now #${d.place} this week`, href: '/leaderboard' };
+    case 'rank_passed': return { title: `${who} passed you on the friends board — you’re #${d.place}`, href: '/leaderboard' };
+    case 'appeal': return { title: d.accepted ? 'Your appeal was accepted' : 'Your appeal was reviewed', href: '/safety' };
+    default: return { title: 'Update', href: '/community' };
+  }
+}
+const roomHref = (room: string) => (room.startsWith('event:') ? `/event/${room.slice(6)}` : room.startsWith('guild:') ? `/guild/${room.slice(6)}` : `/server/${room}`);
+
+// ---- Presence -------------------------------------------------------------------------------------
+export const heartbeat = () => rpc('heartbeat').catch(() => {});
+export const fetchOnlineFriends = () => rpc<{ id: string; name: string; crest: Crest; last_active: string }[]>('online_friends');
+export type RoomMember = { user_id: string; name: string; username: string | null; crest: Crest; role: string; last_active: string | null };
+export const fetchRoomMembers = (room: string) => rpc<RoomMember[]>('room_members', { cid: room, p_limit: 200 });
+
+// ---- My settings ---------------------------------------------------------------------------------
+export type MyProfile = { id: string; name: string; username: string | null; country: string | null; bio: string; private_profile: boolean; share_stats: boolean; dm_policy: 'everyone' | 'friends' | 'nobody';
+  show_online: boolean; read_receipts: boolean; typing_indicators: boolean; interests: string[]; notify_prefs: Record<string, boolean>; role: 'member' | 'moderator' | 'admin'; push_enabled: boolean; push_messages: boolean; avatar_path: string | null };
+export const fetchMyProfile = async () => (await rpc<MyProfile[]>('my_profile'))[0] ?? null;
+let myProfileCache: Promise<MyProfile | null> | null = null;
+/** Cached own settings (typing indicator / read receipt switches used by chat screens). */
+export const myProfileCached = () => (myProfileCache ??= fetchMyProfile().catch(() => null));
+export async function saveMyProfile(me: string, patch: Partial<Omit<MyProfile, 'id' | 'role' | 'avatar_path'>>) {
+  if (!supabase) return;
+  const { error } = await supabase.from('profiles').update(patch).eq('id', me);
+  if (error) throw new Error(error.message.includes('duplicate') ? 'That username is taken.' : error.message);
+  myProfileCache = null;
+}
+
+// ---- Friends extras ------------------------------------------------------------------------------
+export const removeFriend = (id: string) => rpc('friend_remove', { other: id });
+export const unblockPlayer = (id: string) => rpc('unblock_player', { target: id });
+export const fetchBlocks = () => rpc<{ id: string; name: string | null }[]>('my_blocks');
+
+// ---- Moderation ------------------------------------------------------------------------------------
+export type QueueItem = { server_id: string | null; id: number; created_at: string; reporter_id: string; reporter_name: string; reported_user: string | null; reported_name: string | null; kind: string; ref: number | null; reason: string; content: string | null; public_body: string | null; status: string; resolution: string | null; reports_on_user: number };
+export const modQueue = (status = 'open') => rpc<QueueItem[]>('mod_queue', { p_status: status });
+export const modResolve = (id: number, action: 'remove' | 'dismiss', note: string) => rpc('mod_resolve', { p_report: id, p_action: action, p_note: note });
+export const modRestrict = (user: string, kind: 'mute' | 'suspend', hours: number, reason: string) => rpc('mod_restrict', { p_user: user, p_kind: kind, p_hours: hours, p_reason: reason });
+export type AppealRow = { id: number; user_id: string; name: string; restriction_kind: string | null; restriction_reason: string | null; report_reason: string | null; body: string; created_at: string };
+export const modAppeals = () => rpc<AppealRow[]>('mod_appeals');
+export const modDecideAppeal = (id: number, accept: boolean, note: string) => rpc('mod_decide_appeal', { p_appeal: id, p_accept: accept, p_note: note });
+export type ModerationItem = { kind: 'restriction' | 'removal'; id: number; detail: string; until: string | null; created_at: string; active: boolean; appeal_status: string | null };
+export const myModeration = () => rpc<ModerationItem[]>('my_moderation');
+export const appeal = (item: ModerationItem, body: string) => rpc('appeal_create', { p_restriction: item.kind === 'restriction' ? item.id : null, p_report: item.kind === 'removal' ? item.id : null, p_body: body });
 
 // ---- Servers ----------------------------------------------------------------------------------
 export const fetchServerStats = () => rpc<{ server_id: string; members: number; active: number; messages_today: number }[]>('server_stats');
@@ -134,9 +249,34 @@ export async function myServers(me: string) {
 }
 export async function setServer(me: string, id: string, join: boolean) {
   if (!supabase) return;
-  if (join) await supabase.from('server_members').upsert({ server_id: id, user_id: me });
+  if (id.startsWith('u-')) { if (join) await rpc('server_join', { p_server: id, p_message: '' }); else await rpc('server_leave', { p_server: id }); return; }
+  if (join) await supabase.from('server_members').upsert({ server_id: id, user_id: me }, { onConflict: 'server_id,user_id', ignoreDuplicates: true });
   else await supabase.from('server_members').delete().eq('server_id', id).eq('user_id', me);
 }
+
+// ---- User-created servers ------------------------------------------------------------------------
+export type ServerRole = 'owner' | 'admin' | 'moderator' | 'member';
+export type CustomServer = { id: string; name: string; description: string; icon: string; color: string; visibility: 'public' | 'private'; owner: string; my_role: ServerRole | null; members: number; channels: { id: string; topic: string }[]; pending: number; can_read: boolean };
+export type DirectoryServer = { id: string; name: string; description: string; icon: string; color: string; visibility: 'public' | 'private'; members: number; active: number; my_role: ServerRole | null };
+export type ServerPerson = { user_id: string; name: string; crest: Crest; role: ServerRole | null; last_active: string | null; requested: boolean; message: string | null };
+export const rankOfRole = (r: string | null | undefined) => ({ owner: 4, admin: 3, moderator: 2, member: 1 } as Record<string, number>)[r ?? ''] ?? 0;
+export const createServer = (name: string, description: string, icon: string, color: string, visibility: 'public' | 'private', channels: string[]) =>
+  rpc<string>('server_create', { p_name: name, p_description: description, p_icon: icon, p_color: color, p_visibility: visibility, p_channels: channels });
+export const fetchServerInfo = async (id: string) => (await rpc<CustomServer[]>('server_info', { p_server: id }))[0] ?? null;
+export const fetchDirectory = (q = '') => rpc<DirectoryServer[]>('server_directory', { p_query: q });
+export const fetchServerPeople = (id: string) => rpc<ServerPerson[]>('server_people', { p_server: id });
+export const joinServer = (id: string, message = '') => rpc<'joined' | 'requested'>('server_join', { p_server: id, p_message: message });
+export const leaveServer = (id: string) => rpc('server_leave', { p_server: id });
+export const updateServer = (id: string, s: { name: string; description: string; icon: string; color: string; visibility: 'public' | 'private' }) =>
+  rpc('server_update', { p_server: id, p_name: s.name, p_description: s.description, p_icon: s.icon, p_color: s.color, p_visibility: s.visibility });
+export const setServerChannel = (id: string, channel: string, topic: string, remove = false) => rpc('server_channel_set', { p_server: id, p_channel: channel, p_topic: topic, p_delete: remove });
+export const respondServer = (id: string, user: string, accept: boolean) => rpc('server_respond', { p_server: id, p_user: user, p_accept: accept });
+export const setServerRole = (id: string, user: string, role: ServerRole) => rpc('server_set_role', { p_server: id, p_user: user, p_role: role });
+export const kickFromServer = (id: string, user: string, ban: boolean) => rpc('server_kick', { p_server: id, p_user: user, p_ban: ban });
+export const deleteServer = (id: string) => rpc('server_delete', { p_server: id });
+export const reportServer = (id: string, reason: string) => rpc('report_server', { p_server: id, p_reason: reason });
+export const modHideServer = (id: string, hidden: boolean) => rpc('mod_hide_server', { p_server: id, p_hidden: hidden });
+export const modClearAvatar = (user: string) => rpc('mod_clear_avatar', { p_user: user });
 
 // ---- Events ---------------------------------------------------------------------------------------
 export async function fetchEvents() {
@@ -144,45 +284,17 @@ export async function fetchEvents() {
   const [{ data }, counts] = await Promise.all([supabase.from('events').select('*').order('starts'), rpc<{ event_id: string; participants: number }[]>('event_counts')]);
   return { events: (data ?? []) as EventRow[], counts: Object.fromEntries(counts.map((c) => [c.event_id, c.participants])) };
 }
+export type EventProgress = { joined: boolean; active_days: number; elapsed_days: number; total_days: number; required_days: number; xp: number; place: number | null; completed: boolean; badge_awarded: boolean };
+export const fetchEventProgress = async (id: string) => (await rpc<EventProgress[]>('event_progress', { p_event: id }))[0] ?? null;
+export const claimEventBadge = (id: string) => rpc<boolean>('event_claim', { p_event: id });
+export const inviteToEvent = (id: string, friend: string) => rpc('event_invite', { p_event: id, target: friend });
+export const fetchBadges = (uid: string | null = null) => rpc<{ event_id: string; title: string; badge: string; reward: string; awarded_at: string }[]>('my_badges', { uid });
 export const fetchEventBoard = (id: string) => rpc<{ user_id: string; name: string; guild_id: string | null; xp: number; place: number; participants: number }[]>('event_board', { p_event: id });
-export async function joinEvent(me: string, id: string, join: boolean) {
-  if (!supabase) return;
-  if (join) await supabase.from('event_participants').upsert({ event_id: id, user_id: me });
-  else await supabase.from('event_participants').delete().eq('event_id', id).eq('user_id', me);
-}
+export const joinEvent = (_me: string, id: string, join: boolean) => rpc('event_join', { p_event: id, p_join: join });
 export async function myEvents(me: string) {
   if (!supabase) return [];
   const { data } = await supabase.from('event_participants').select('event_id').eq('user_id', me);
   return (data ?? []).map((r) => r.event_id as string);
-}
-
-// ---- Direct messages ---------------------------------------------------------------------------------
-export const fetchInbox = () => rpc<InboxRow[]>('dm_inbox');
-export const startDm = (id: string) => rpc<string>('dm_start', { target: id });
-export const startGroup = (name: string, members: string[]) => rpc<string>('dm_group', { p_name: name, members });
-export async function fetchDms(conversation: string): Promise<DM[]> {
-  if (!supabase) return [];
-  const { data } = await supabase.from('direct_messages').select('*').eq('conversation_id', conversation).order('created_at').limit(200);
-  return (data ?? []) as DM[];
-}
-export async function sendDm(me: string, conversation: string, body: string, kind: DM['kind'] = 'text', data: Record<string, unknown> = {}) {
-  if (!supabase) return false;
-  const { error } = await supabase.from('direct_messages').insert({ conversation_id: conversation, sender_id: me, body, kind, data });
-  return !error;
-}
-export async function markRead(me: string, conversation: string, accept = false) {
-  if (!supabase) return;
-  await supabase.from('conversation_members').update({ last_read: new Date().toISOString(), ...(accept ? { status: 'active' } : {}) }).eq('conversation_id', conversation).eq('user_id', me);
-}
-export async function leaveConversation(me: string, conversation: string) {
-  if (!supabase) return;
-  await supabase.from('conversation_members').delete().eq('conversation_id', conversation).eq('user_id', me);
-}
-export function subscribeDms(conversation: string, onInsert: (m: DM) => void): () => void {
-  if (!supabase) return () => {};
-  const client = supabase;
-  const ch = client.channel(`dm-${conversation}`).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages', filter: `conversation_id=eq.${conversation}` }, (p) => onInsert(p.new as DM)).subscribe();
-  return () => { client.removeChannel(ch); };
 }
 
 /** Small hook: load async data, with loading/error and a reload function. */

@@ -6,7 +6,9 @@ import { Linking, Platform } from 'react-native';
 import { missedRun } from '@/lib/adapt';
 import { addDays, dateKey, fromKey, weekday } from '@/lib/dates';
 import { doneInWeek, isActiveOn, isFlexible, MILESTONES, plannedOn, streakOf, target, weekStart } from '@/lib/habits';
-import { fetchEvents, fetchFeed, fetchFriends, fetchInbox, fetchMyLeague, fetchMyPlace, leagueById, online } from '@/lib/social';
+import { inbox as fetchInbox } from '@/lib/chat';
+import { openFromPush } from '@/lib/push';
+import { fetchEvents, fetchFeed, fetchFriends, fetchMyLeague, fetchMyPlace, fetchNotes, leagueById, markNotesRead, noteText, online } from '@/lib/social';
 import { levelFromXp } from '@/lib/xp';
 import { dayStats, isDone, isSkipped, totalXp, useApp, type Habit, type NotiCat } from '@/store/app';
 
@@ -266,13 +268,25 @@ export async function syncCommunity(me: string, s: S = useApp.getState()) {
   if (!online()) return;
   const c = s.notif.community;
   const tasks: Promise<void>[] = [];
+  // Server notifications (mentions, replies, invites, ranking alerts…) land in the same centre.
+  if (s.notif.cats.community || s.notif.cats.rankings) tasks.push(fetchNotes(50).then(async (notes) => {
+    const fresh = notes.filter((n) => !n.read_at);
+    for (const n of fresh) {
+      const ranking = n.kind === 'rank_up' || n.kind === 'rank_passed';
+      if (ranking ? !s.notif.cats.rankings : !s.notif.cats.community) continue;
+      const t = noteText(n);
+      s.notify({ key: `note:${n.id}`, cat: ranking ? 'rankings' : 'community', title: t.title, body: '', href: t.href, at: new Date(n.created_at).getTime() });
+    }
+    if (fresh.length) await markNotesRead(fresh.map((n) => n.id));
+  }));
   if (s.notif.cats.community && c.friends) tasks.push(fetchFriends().then((fs) => {
     for (const f of fs.filter((x) => x.status === 'pending' && x.incoming)) s.notify({ key: `fr:${f.id}`, cat: 'community', title: 'New friend request', body: `${f.name} wants to connect.`, href: '/friends' });
   }));
-  if (s.notif.cats.community && c.messages) tasks.push(fetchInbox().then((rows) => {
-    for (const r of rows.filter((x) => x.unread > 0)) s.notify({ key: `dm:${r.conversation_id}`, cat: 'community', group: true, title: r.is_group ? r.name ?? 'Group' : r.other_name ?? 'New message', body: r.last_body ?? `${r.unread} new message${r.unread > 1 ? 's' : ''}`, href: `/dm/${r.conversation_id}` });
+  // Chats are end-to-end encrypted: the notification names the chat but never shows message text.
+  if (s.notif.cats.community && c.messages) tasks.push(fetchInbox(me).then((rows) => {
+    for (const r of rows.filter((x) => x.unread > 0 && !x.muted)) s.notify({ key: `dm:${r.conversation_id}`, cat: 'community', group: true, title: r.is_group ? r.name ?? 'Group' : r.other_name ?? 'New message', body: `${r.unread} new message${r.unread > 1 ? 's' : ''}`, href: `/dm/${r.conversation_id}` });
   }));
-  if (s.notif.cats.community && c.milestones) tasks.push(fetchFeed(30).then((feed) => {
+  if (s.notif.cats.community && c.milestones) tasks.push(fetchFeed('all', null, 30).then((feed) => {
     const since = Date.now() - 2 * 86_400_000;
     for (const a of feed.filter((x) => x.user_id !== me && new Date(x.created_at).getTime() > since && ['streak', 'level', 'rank', 'achievement', 'boss'].includes(x.kind))) {
       s.notify({ key: `feed:${a.id}`, cat: 'community', title: `${a.name}: ${a.body.slice(0, 60)}`, body: 'Send them some encouragement.', href: '/community', at: new Date(a.created_at).getTime() });
@@ -302,6 +316,7 @@ function open(data: unknown) {
   const item = d.key ? st.inbox.find((x) => x.key === d.key) : undefined;
   if (item) st.markRead(item.id);
   if (d.href) router.push(d.href as never);
+  else openFromPush(data as Record<string, unknown>); // pushes sent by the server (src/lib/push.ts)
 }
 
 /** Wire notification taps (warm and cold start) and foreground deliveries into the app. */

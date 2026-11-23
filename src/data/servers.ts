@@ -45,9 +45,25 @@ export const SERVERS: Server[] = [
   { id: 'productivity', name: 'Productivity', icon: 'clock', color: '#7FB8CC', blurb: 'Deep work and getting things done.', groups: [GENERAL, MISSIONS, topic('focus-sessions', 'Focus', 'Start a focus block together')] },
   { id: 'business', name: 'Business & Money', icon: 'wallet', color: '#D6B56A', blurb: 'Careers, side projects and money skills.', groups: [GENERAL, topic('projects', 'Projects', 'Ship things, get feedback'), topic('money', 'Money', 'Budgeting and saving — not financial advice')] },
   { id: 'confidence', name: 'Confidence', icon: 'users', color: '#D9A07A', blurb: 'Social skills and speaking up.', groups: [GENERAL, topic('brave-wins', 'Wins', 'The brave thing you did today'), COMMUNITY] },
+  { id: 'appearance', name: 'Appearance & Grooming', icon: 'smile', color: '#D495AD', blurb: 'Skincare, grooming, style — kind feedback only.', groups: [GENERAL, topic('routines', 'Routines', 'Your grooming and skincare routine'), topic('style', 'Style', 'Outfits and presentation — no rating people'), COMMUNITY] },
   { id: 'spiritual', name: 'Spiritual Growth', icon: 'sparkles', color: '#B0B4D6', blurb: 'Faith and reflection, respectfully, any tradition.', groups: [GENERAL, topic('reflections', 'Reflection', 'Share only what you’re comfortable sharing')] },
   { id: 'winter-arc', name: 'Winter Arc', icon: 'flame', color: '#9E9E9E', blurb: 'The season of quiet work.', groups: [GENERAL, MISSIONS, FITNESS] },
   { id: 'advanced', name: 'Advanced Players', icon: 'crown', color: '#E8E8E8', blurb: 'For players past 7,000 XP: mentor, lead, go deeper.', minXp: 7000, groups: [GENERAL, MISSIONS, topic('mentoring', 'Mentoring', 'Help newer players')] },
 ];
 
 export const serverById = (id: string) => SERVERS.find((s) => s.id === id);
+
+// Which servers fit which skill paths (used for "Recommended for you"; computed on the device).
+const FIT: Record<string, string[]> = {
+  strength: ['fitness', 'gym', 'calisthenics'], discipline: ['discipline', 'winter-arc'], intelligence: ['intelligence'], confidence: ['confidence'],
+  appearance: ['appearance'], productivity: ['productivity'], wealth: ['business'], spirituality: ['spiritual'], resilience: ['discipline'], creativity: ['productivity'],
+};
+export function recommendServers(interests: string[], joined: string[], level = 1) {
+  const picks = [...new Set(interests.flatMap((i) => FIT[i] ?? []))];
+  const base = level < 5 ? ['beginners', ...picks] : picks.length ? picks : ['global', 'discipline'];
+  return base.filter((id) => !joined.includes(id)).map(serverById).filter(Boolean).slice(0, 4) as Server[];
+}
+
+// Choices for servers people create.
+export const SERVER_ICONS: IconName[] = ['globe', 'dumbbell', 'book', 'brain', 'flame', 'sun', 'moon', 'heart', 'shield', 'trophy', 'clock', 'wallet', 'sparkles', 'users', 'star', 'target'];
+export const SERVER_COLORS = ['#BDBDBD', '#7FB8A3', '#9CC28E', '#7FB8CC', '#A69CD6', '#D6B56A', '#D9A07A', '#D495AD', '#B0B4D6', '#FFFFFF'];

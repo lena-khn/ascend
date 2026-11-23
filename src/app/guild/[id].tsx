@@ -6,7 +6,7 @@ import { Icon } from '@/components/icon';
 import { ProgressBar } from '@/components/rpg';
 import { Loading, PlayerAvatar, SignedIn } from '@/components/social';
 import { Button, Card, Input, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
-import { addGuildGoal, fetchGuild, fetchGuildBoard, joinGuild, leaveGuild, useLoad } from '@/lib/social';
+import { addGuildGoal, fetchGuild, fetchGuildBoard, fetchGuildRequests, joinGuild, leaveGuild, requestGuild, respondGuildRequest, useLoad } from '@/lib/social';
 import { colors, radius, tint } from '@/theme';
 
 /** A guild: emblem, level, rank, members, group goals and the guild chat. */
@@ -26,6 +26,8 @@ function Guild({ id, me }: { id: string; me: string }) {
   const [goal, setGoal] = useState('');
   const [target, setTarget] = useState('5000');
   const [err, setErr] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const requests = useLoad(() => fetchGuildRequests(id).catch(() => []), [id]);
   if (g.loading) return <Loading />;
   if (g.error || !g.data) return <Loading error={g.error ?? 'Guild not found'} />;
   const { guild, members, goals } = g.data;
@@ -49,7 +51,25 @@ function Guild({ id, me }: { id: string; me: string }) {
       </Row>
       {err && <Txt v="bodyS" color={colors.danger} center>{err}</Txt>}
       {isMember ? <Button label="Open guild chat" icon="message" onPress={() => router.push(`/server/${id}?guild=${encodeURIComponent(guild.name)}` as never)} />
-        : <Button label={guild.open ? 'Join guild' : 'Accept invite'} onPress={() => run(() => joinGuild(id))} />}
+        : guild.open ? <Button label="Join guild" onPress={() => run(() => joinGuild(id))} />
+          : (
+            <View style={{ gap: 8 }}>
+              <Button label="Accept invite" onPress={() => run(() => joinGuild(id))} />
+              <Button label={sent ? 'Request sent' : 'Request to join'} kind="secondary" disabled={sent} onPress={() => run(async () => { await requestGuild(id); setSent(true); })} />
+            </View>
+          )}
+      {officer && (requests.data ?? []).length > 0 && (
+        <>
+          <SectionHeader title={`Join requests · ${requests.data!.length}`} />
+          {requests.data!.map((r) => (
+            <Card key={r.user_id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <PlayerAvatar name={r.name} size={32} /><Txt v="bodyMStrong" style={{ flex: 1 }}>{r.name}</Txt>
+              <Pressable onPress={() => run(async () => { await respondGuildRequest(id, r.user_id, true); requests.reload(); })} style={{ paddingHorizontal: 14, height: 32, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}><Txt v="bodyS" color={colors.textOnAccent}>Accept</Txt></Pressable>
+              <Pressable accessibilityLabel="Decline" onPress={() => run(async () => { await respondGuildRequest(id, r.user_id, false); requests.reload(); })}><Icon name="x" size={18} color={colors.textTertiary} /></Pressable>
+            </Card>
+          ))}
+        </>
+      )}
 
       <SectionHeader title="Group missions" />
       {goals.length === 0 && <Txt v="bodyS" color={colors.textTertiary}>No group missions this season.</Txt>}
@@ -71,7 +91,7 @@ function Guild({ id, me }: { id: string; me: string }) {
       <View style={{ gap: 8 }}>
         {members.sort((a, b) => (a.role === 'leader' ? -1 : b.role === 'leader' ? 1 : 0)).map((m) => (
           <Pressable key={m.user_id} onPress={() => router.push(`/player/${m.user_id}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-            <PlayerAvatar name={m.name} crest={m.crest} size={36} />
+            <PlayerAvatar name={m.name} crest={m.crest} size={36} userId={m.user_id} />
             <Txt v="bodyMStrong" style={{ flex: 1 }}>{m.user_id === me ? 'You' : m.name}</Txt>
             {m.role !== 'member' && <Txt v="caption" color={colors.accentLight}>{m.role.toUpperCase()}</Txt>}
           </Pressable>
