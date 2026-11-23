@@ -23,7 +23,7 @@ export function OnboardingStep({ step, title, subtitle, cta, onNext, disabled, s
 }) {
   return (
     <Screen footer={<>{secondary && <Button label={secondary} kind="ghost" onPress={onSecondary} />}<Button label={cta} onPress={onNext} disabled={disabled} /></>}>
-      <StepBar step={step} />
+      {step > 0 && <StepBar step={step} />}
       <Animated.View entering={FadeInDown.duration(duration.slow).easing(easing.enter)} style={{ gap: 8 }}>
         <Txt v="displayM">{title}</Txt>
         {subtitle && <Txt v="bodyM" color={colors.textSecondary}>{subtitle}</Txt>}

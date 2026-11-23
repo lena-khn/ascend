@@ -5,7 +5,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { StepBar } from '@/components/onboarding';
 import { Ring } from '@/components/rpg';
-import { Card, Emblem, Orb, Screen, Txt } from '@/components/ui';
+import { Emblem, Orb, Screen, Txt } from '@/components/ui';
 import { addDays, dateKey } from '@/lib/dates';
 import { generatePlan, horizonGoals } from '@/lib/plan';
 import { useApp } from '@/store/app';
@@ -13,7 +13,7 @@ import { useDraft } from '@/store/onboarding';
 import { colors } from '@/theme';
 import { duration } from '@/theme/motion';
 
-const STEPS = ['Reading your goals', 'Matching your time and level', 'Choosing your training program', 'Picking books for you', 'Building your daily missions'];
+const STEPS = ['Your goals', 'Your level and time', 'Your first missions'];
 
 export default function Building() {
   const d = useDraft();
@@ -22,7 +22,7 @@ export default function Building() {
   const [i, setI] = useState(0);
 
   useEffect(() => {
-    const t = setInterval(() => setI((x) => x + 1), 650);
+    const t = setInterval(() => setI((x) => x + 1), 450);
     return () => clearInterval(t);
   }, []);
   useEffect(() => {
@@ -38,17 +38,17 @@ export default function Building() {
       if (app.goals.some((x) => x.title.toLowerCase() === g.title.toLowerCase())) continue;
       app.addGoal({ title: g.title, pillar: 'growth', term: g.term, deadline: addDays(dateKey(), g.days), why: assessment.futureSelf || undefined, milestones: [] });
     }
-    router.replace('/your-plan');
+    router.replace('/start' as never);
   }, [i, d, setAssessment, setPlan]);
 
   return (
     <Screen scroll={false} orbs={<Orb size={460} color="#FFFFFF" opacity={0.07} style={{ left: -40, top: 80 }} />}>
-      <StepBar step={11} />
+      <StepBar step={5} />
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 28 }}>
         <Ring progress={Math.min(1, i / STEPS.length)} size={160}>
           <Emblem size={64} />
         </Ring>
-        <Txt v="displayM" center>Building your plan{d.name ? `, ${d.name.trim()}` : ''}</Txt>
+        <Txt v="displayM" center>Building your journey</Txt>
         <View style={{ gap: 8, alignSelf: 'stretch' }}>
           {STEPS.slice(0, Math.min(i + 1, STEPS.length)).map((s, k) => (
             <Animated.View key={s} entering={FadeInDown.duration(duration.base)}>
@@ -56,10 +56,6 @@ export default function Building() {
             </Animated.View>
           ))}
         </View>
-        <Card style={{ alignSelf: 'stretch' }}>
-          <Txt v="hudS" color={colors.accentLight}>WHY SMALL STEPS</Txt>
-          <Txt v="bodyM" color={colors.textSecondary}>Planning exactly when and where you’ll act makes you more likely to follow through. Your plan does that for you.</Txt>
-        </Card>
       </View>
     </Screen>
   );

@@ -54,18 +54,27 @@ export const useDraft = create<Draft>()(persist((set, get) => ({
   partialize: ({ set: _s, setIn: _si, toggle: _t, load: _l, ...rest }) => rest,
 }));
 
-/** The order of onboarding questions, skipping assessments the chosen goals don't need. */
-export function nextStep(current: string, goals: string[]): string {
-  const need = (ids: string[]) => ids.some((g) => goals.includes(g));
-  const order = [
-    'about', 'goals',
-    ...(need(['muscle', 'fitness', 'athletic']) ? ['assess-fitness'] : []),
-    ...(need(['academics', 'skills', 'reading', 'thinking', 'money', 'productivity', 'procrastination', 'discipline']) ? ['assess-mind'] : []),
-    ...(need(['spiritual']) ? ['faith'] : []),
-    'ambition', 'horizons', 'time', 'schedule', 'insight-time', 'insight-now', 'building',
-  ];
-  const i = order.indexOf(current);
-  return '/' + (order[i + 1] ?? 'your-plan');
+/** Five short questions, one per screen. Everything else is asked later, when it becomes relevant. */
+export const STEPS = ['about', 'level', 'daily', 'aim', 'style'] as const;
+
+export function nextStep(current: string, _goals: string[] = []): string {
+  const i = (STEPS as readonly string[]).indexOf(current);
+  return '/' + (STEPS[i + 1] ?? 'building');
 }
 
-export const TOTAL_STEPS = 11;
+export const TOTAL_STEPS = STEPS.length;
+
+/** What people pick on the first screen, mapped to the plan's goal areas. */
+export const AREAS: { id: string; label: string; icon: import('@/components/icon').IconName; goals: string[] }[] = [
+  { id: 'fitness', label: 'Fitness', icon: 'dumbbell', goals: ['fitness', 'muscle'] },
+  { id: 'discipline', label: 'Discipline', icon: 'shield', goals: ['discipline'] },
+  { id: 'intelligence', label: 'Intelligence', icon: 'brain', goals: ['thinking', 'reading'] },
+  { id: 'appearance', label: 'Appearance', icon: 'smile', goals: ['grooming'] },
+  { id: 'productivity', label: 'Productivity', icon: 'check', goals: ['productivity'] },
+  { id: 'confidence', label: 'Confidence', icon: 'users', goals: ['confidence'] },
+  { id: 'career', label: 'Career & money', icon: 'trophy', goals: ['career', 'money'] },
+  { id: 'spiritual', label: 'Spiritual growth', icon: 'sparkles', goals: ['spiritual'] },
+  { id: 'overall', label: 'Everything', icon: 'refresh', goals: ['consistency', 'routines'] },
+];
+export const areasFromGoals = (goals: string[]) => AREAS.filter((a) => a.goals.some((g) => goals.includes(g))).map((a) => a.id);
+export const goalsFromAreas = (areas: string[]) => [...new Set(AREAS.filter((a) => areas.includes(a.id)).flatMap((a) => a.goals))];

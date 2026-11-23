@@ -73,6 +73,8 @@ export default function Settings() {
         <Txt v="bodyS" color={colors.textSecondary}>{!backendConnected ? 'Saved on this device only. Accounts and sync turn on when the backend is connected.' : session ? `Signed in as ${session.user.email ?? 'you'} · backed up` : 'Not signed in. Your progress is saved on this device; log in to back it up.'}</Txt>
         {backendConnected && !session && <Button label="Log in" kind="secondary" onPress={() => router.push('/log-in')} />}
         {s.assessment && <Button label="Update my answers" kind="secondary" onPress={() => { useDraft.getState().load(s.assessment!); router.push('/about'); }} />}
+        {s.assessment && <Button label="Training details" kind="secondary" onPress={() => router.push('/assess-fitness' as never)} />}
+        {s.assessment && <Button label="Spiritual practice" kind="secondary" onPress={() => router.push('/faith' as never)} />}
         <Button label="Subscription" kind="secondary" onPress={() => router.push('/subscription')} />
         {supabase && session && <Button label="Log out" kind="ghost" onPress={async () => { await auth.signOut(); }} />}
         {!confirmReset ? <Button label={session ? 'Delete my account' : 'Delete my data'} kind="ghost" onPress={() => setConfirmReset(true)} /> : (

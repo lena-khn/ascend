@@ -1,22 +1,27 @@
-import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 
 import { ChoiceBox, OnboardingStep, PillSelect } from '@/components/onboarding';
 import { Txt } from '@/components/ui';
 import { FAITHS, PRACTICES } from '@/data/content';
-import { nextStep, useDraft } from '@/store/onboarding';
+import { loadDetails, saveDetails } from '@/lib/plan-details';
+import { useDraft } from '@/store/onboarding';
+import { colors } from '@/theme';
 
+/** Spiritual practice, asked only when someone opens Spiritual growth (never during onboarding). */
 export default function Faith() {
+  useEffect(loadDetails, []);
   const d = useDraft();
-  const next = () => router.push(nextStep('faith', d.goals) as never);
   return (
-    <OnboardingStep step={4} title="Spiritual growth, your way" subtitle="Optional and private. We only suggest practices from the tradition you choose, and never rank them." cta="Continue" onNext={next} secondary="Skip" onSecondary={() => { d.set({ faith: null, practices: [] }); next(); }}>
+    <OnboardingStep step={0} title="Spiritual growth, your way" cta="Save" onNext={() => saveDetails('faithSetAt')}
+      secondary="Skip" onSecondary={() => { d.set({ faith: null, practices: [] }); saveDetails('faithSetAt'); }}>
+      <Txt v="bodyS" color={colors.textSecondary}>Private. Never ranked.</Txt>
       <View style={{ gap: 10 }}>
         {FAITHS.map((f) => <ChoiceBox key={f} label={f === 'Not religious' ? 'Not religious — gratitude & purpose' : f} selected={d.faith === f} onPress={() => d.set({ faith: f, practices: [] })} />)}
       </View>
       {d.faith && (
         <>
-          <Txt v="headingS">Practices you want to strengthen</Txt>
+          <Txt v="headingS">Practices to strengthen</Txt>
           <PillSelect options={PRACTICES[d.faith]} selected={d.practices} onToggle={(p) => d.toggle('practices', p, 3)} />
         </>
       )}

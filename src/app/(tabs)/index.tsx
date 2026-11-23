@@ -81,7 +81,7 @@ export default function Home() {
               <Txt v="hudL">{cur}</Txt>
               <Txt v="bodyM" color={colors.textSecondary}>day streak</Txt>
             </Row>
-            <Txt v="bodyS" color={colors.textTertiary}>{best > cur ? `Best ${best}` : cur > 0 ? 'Your best yet' : 'Complete a habit to start one'}{nextM ? ` · ${nextM - cur} to ${nextM} days` : ''}</Txt>
+            <Txt v="bodyS" color={colors.textTertiary}>{cur === 0 ? 'Finish a mission to start' : `${best > cur ? `Best ${best}` : 'Your best yet'}${nextM ? ` · ${nextM - cur} days to ${nextM}` : ''}`}</Txt>
           </View>
           <Icon name="chevR" size={16} color={colors.textTertiary} />
         </Pressable>
@@ -118,7 +118,7 @@ export default function Home() {
       ) : (
         <View style={{ alignItems: 'center', gap: 10, paddingVertical: 18, borderRadius: radius.xxl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
           <Txt v="headingM" center>{s.plan ? 'Rest day' : 'Let’s build your journey'}</Txt>
-          <Txt v="bodyM" color={colors.textSecondary} center>{s.plan ? 'Nothing planned today. Recovery is part of the game.' : 'Answer a few questions and your falcon plans the path.'}</Txt>
+          <Txt v="bodyM" color={colors.textSecondary} center>{s.plan ? 'Rest day. Recovery counts.' : 'Answer 5 quick questions to get your plan.'}</Txt>
           {!s.plan && <Button label="Start" onPress={() => router.push('/about')} style={{ alignSelf: 'stretch', marginHorizontal: 16 }} />}
         </View>
       )}
@@ -131,7 +131,7 @@ export default function Home() {
       {/* One gentle extra, only when it matters */}
       {missed && !plan.comeback && (
         <Pressable onPress={() => router.push(`/recover?date=${missed}`)} style={{ alignSelf: 'center', paddingVertical: 6 }}>
-          <Txt v="bodyS" color={colors.accentLight}>Missed yesterday? A 5-minute comeback keeps your streak →</Txt>
+          <Txt v="bodyS" color={colors.accentLight}>Missed yesterday? 5-minute comeback →</Txt>
         </Pressable>
       )}
     </Screen>

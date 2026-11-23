@@ -7,6 +7,7 @@ import { success, tap, Txt } from '@/components/ui';
 import { missionInfo } from '@/data/missions';
 import { pathById, pathOfHabit } from '@/data/paths';
 import { streakOf } from '@/lib/habits';
+import { markOnce } from '@/lib/journey-metrics';
 import { XP } from '@/lib/xp';
 import { useApp, type Habit } from '@/store/app';
 import { colors, fonts, pathColors, radius, tint } from '@/theme';
@@ -53,7 +54,7 @@ export function NextMissionCard({ habit, index, total }: { habit: Habit; index: 
           style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: radius.pill, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
           <Txt v="bodyMStrong" color={colors.textOnAccent} style={{ fontFamily: fonts.bold, fontSize: 15 }}>Start</Txt>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Mark ${title} as done`} onPress={() => { success(); s.toggleHabit(habit.id); }}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Mark ${title} as done`} onPress={() => { success(); s.toggleHabit(habit.id); markOnce('firstMissionAt'); }}
           style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
           <Icon name="check" size={20} color={colors.textPrimary} strokeWidth={2.4} />
         </Pressable>

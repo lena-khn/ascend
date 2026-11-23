@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { AskLater } from '@/components/ask-later';
 import { Icon } from '@/components/icon';
 import { Button, Card, Empty, IconTile, Pill, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
 import { SKILLS, skillUnlocked } from '@/data/skills';
@@ -16,6 +17,7 @@ export default function Training() {
   return (
     <Screen footer={<Button label="Start today’s workout" icon="dumbbell" onPress={() => router.push('/workout')} />}>
       <TopBar title="Training" />
+      <AskLater done="trainingSetAt" title="Home or gym?" sub="30 seconds · fits your workouts to you" icon="dumbbell" href="/assess-fitness" />
       <Card accent={colors.accent}>
         <Txt v="hudS" color={colors.accentLight}>YOUR PROGRAM</Txt>
         <Txt v="headingL">{program.name}</Txt>

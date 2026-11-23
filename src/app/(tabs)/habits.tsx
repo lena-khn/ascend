@@ -233,7 +233,7 @@ function FirstHabit() {
       <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
         <IconTile icon="flame" color={colors.accent} size={52} />
         <Txt v="headingL" center>Start with one habit</Txt>
-        <Txt v="bodyM" color={colors.textSecondary} center>Pick something small enough to do on a bad day. Tap it off each time and the grid fills in.</Txt>
+        <Txt v="bodyM" color={colors.textSecondary} center>Start small. Tap it off each day.</Txt>
       </Card>
       <SectionHeader title="Popular starting points" />
       {picks.map((p) => (
