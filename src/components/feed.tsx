@@ -5,11 +5,11 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 
-import { ActionSheet, reactionIcon, reactionLabel, ReportSheet } from '@/components/chat-ui';
+import { ActionSheet, EditTextSheet, reactionIcon, reactionLabel, ReportSheet } from '@/components/chat-ui';
 import { Icon, type IconName } from '@/components/icon';
 import { PlayerAvatar } from '@/components/social';
 import { Button, Card, Chip, Row, tap, Txt } from '@/components/ui';
-import { ago, createPost, deletePost, photoUrl, react, report, uploadPostPhoto, uploadPostVideo, type Activity, type PostKind, type Visibility } from '@/lib/social';
+import { ago, createPost, deletePost, editPost, photoUrl, react, report, uploadPostPhoto, uploadPostVideo, type Activity, type PostKind, type Visibility } from '@/lib/social';
 import { useApp } from '@/store/app';
 import { colors, radius, type } from '@/theme';
 
@@ -49,6 +49,8 @@ export function PostPhoto({ path, height = 220 }: { path: string; height?: numbe
 export function PostCard({ a, me, onChange, detail }: { a: Activity; me: string; onChange: () => void; detail?: boolean }) {
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const canEdit = a.user_id === me && !['level', 'rank', 'boss', 'missions_done', 'guild', 'joined'].includes(a.kind);
   // Optimistic reaction state, reset whenever fresh data for the post arrives.
   const [base, setBase] = useState(a);
   const [local, setLocal] = useState<{ mine: string | null; counts: Record<string, number> } | null>(null);
@@ -70,7 +72,7 @@ export function PostCard({ a, me, onChange, detail }: { a: Activity; me: string;
         <Pressable accessibilityLabel={`${a.name}'s profile`} onPress={() => router.push(`/player/${a.user_id}` as never)}><PlayerAvatar name={a.name || 'P'} crest={a.crest} size={38} userId={a.user_id} /></Pressable>
         <View style={{ flex: 1 }}>
           <Txt v="bodyMStrong" numberOfLines={1}>{a.user_id === me ? 'You' : a.name || 'Player'}</Txt>
-          <Row gap={6}><Icon name={k.icon} size={11} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>{k.label} · {ago(a.created_at)}{a.visibility === 'private' ? ' · only you' : a.visibility === 'public' ? ' · public' : ''}</Txt></Row>
+          <Row gap={6}><Icon name={k.icon} size={11} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>{k.label} · {ago(a.created_at)}{a.visibility === 'private' ? ' · only you' : a.visibility === 'public' ? ' · public' : ''}{a.data?.edited_at ? ' · edited' : ''}</Txt></Row>
         </View>
         <Pressable accessibilityLabel="Post options" hitSlop={10} onPress={() => setMenu(true)}><Icon name="more" size={18} color={colors.textTertiary} /></Pressable>
       </Row>
@@ -96,10 +98,12 @@ export function PostCard({ a, me, onChange, detail }: { a: Activity; me: string;
       <ActionSheet visible={menu} onClose={() => setMenu(false)} actions={[
         ...(a.visibility === 'public' && a.user_id !== me ? [{ icon: 'share' as const, label: 'Share to my followers', onPress: () => createPost('share', `Sharing ${a.name}'s post`, 'public', [], a.id).then(onChange, (e: Error) => setErr(e.message)) }] : []),
         { icon: 'user', label: 'View profile', onPress: () => router.push(`/player/${a.user_id}` as never) },
+        ...(canEdit ? [{ icon: 'edit' as const, label: 'Edit post', onPress: () => setEditing(true) }] : []),
         ...(a.user_id === me ? [{ icon: 'x' as const, label: 'Delete post', danger: true, onPress: () => deletePost(a.id).then(onChange, (e: Error) => setErr(e.message)) }]
           : [{ icon: 'ban' as const, label: 'Report post', danger: true, onPress: () => setReporting(true) }]),
       ]} />
       <ReportSheet visible={reporting} onClose={() => setReporting(false)} onSubmit={(reason) => report('activity', a.id, null, reason) as Promise<void>} />
+      <EditTextSheet visible={editing} onClose={() => setEditing(false)} title="Edit post" initial={a.body} onSave={async (t) => { await editPost(a.id, t); onChange(); }} />
     </Card>
   );
 }

@@ -1,6 +1,7 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { NavigationContext } from 'expo-router/react-navigation';
+import { useCallback, useContext, useDebugValue, useSyncExternalStore } from 'react';
 import { create } from 'zustand';
-import { createJSONStorage, persist } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 
 import type { IconName } from '@/components/icon';
 import { ACHIEVEMENTS, type Faith } from '@/data/content';
@@ -20,6 +21,7 @@ import {
   MILESTONE_XP,
   MILESTONES,
   plannedOn,
+  setOf,
   streakOf,
   totalDone,
 } from '@/lib/habits';
@@ -36,6 +38,7 @@ import {
   type Difficulty,
   type Priority,
 } from '@/lib/xp';
+import { coalescedStorage } from '@/store/persist';
 import type { Pillar } from '@/theme';
 
 // ---- Types ---------------------------------------------------------------------------
@@ -190,7 +193,8 @@ export type Profile = {
   wake: string;
   sleep: string;
   onboarded: boolean;
-  premium: null | { plan: 'monthly' | 'annual'; since: number; renews: string };
+  /** Mirror of the server entitlement (src/lib/billing.ts) in store builds; never the source of truth. */
+  premium: null | { plan: 'monthly' | 'annual'; since: number; renews: string; willRenew?: boolean };
   privateProfile: boolean;
   joinedAt: number;
 };
@@ -313,7 +317,7 @@ type Actions = {
   signArc: () => void;
   leaveArc: () => void;
   joinWeeklyChallenge: () => void;
-  setPremium: (plan: 'monthly' | 'annual' | null) => void;
+  setPremium: (plan: 'monthly' | 'annual' | null, server?: { since: number; renews: string; willRenew: boolean }) => void;
   popCelebration: () => void;
   resetAll: () => void;
   setAssessment: (a: Assessment) => void;
@@ -402,16 +406,22 @@ export const rankOf = (s: Pick<State, 'xp' | 'achievements' | 'bestStreak'>) => 
 export const xpOn = (s: Pick<State, 'xp'>, date: string) => s.xp.filter((e) => e.date === date).reduce((a, e) => a + e.amount, 0);
 /** Planned on that date: fixed-day habits that are active (not paused, archived or not yet created). */
 export const isScheduled = (h: Habit, date: string) => plannedOn(h, date);
-export const isDone = (s: Pick<State, 'completions'>, habitId: string, date: string) => (s.completions[habitId] ?? []).includes(date);
+export const isDone = (s: Pick<State, 'completions'>, habitId: string, date: string) => setOf(s.completions[habitId]).has(date);
 
-export const isSkipped = (s: { skipped?: Record<string, string[]> }, habitId: string, date: string) => (s.skipped?.[habitId] ?? []).includes(date);
+export const isSkipped = (s: { skipped?: Record<string, string[]> }, habitId: string, date: string) => setOf(s.skipped?.[habitId]).has(date);
 
 export function dayStats(s: Pick<State, 'habits' | 'completions' | 'recovered'> & { paused?: string[]; skipped?: Record<string, string[]> }, date: string) {
-  if (s.paused?.includes(date)) return { planned: 0, done: 0, recovered: false, paused: true };
-  const planned = s.habits.filter((h) => isScheduled(h, date) && !isSkipped(s, h.id, date) && h.createdAt <= new Date(date + 'T23:59:59').getTime());
-  const done = planned.filter((h) => isDone(s, h.id, date)).length;
-  const recovered = s.recovered.includes(date);
-  return { planned: planned.length, done: recovered ? planned.length : done, recovered };
+  if (setOf(s.paused).has(date)) return { planned: 0, done: 0, recovered: false, paused: true };
+  const endOfDay = new Date(date + 'T23:59:59').getTime();
+  let planned = 0;
+  let done = 0;
+  for (const h of s.habits) {
+    if (h.createdAt > endOfDay || !isScheduled(h, date) || isSkipped(s, h.id, date)) continue;
+    planned++;
+    if (isDone(s, h.id, date)) done++;
+  }
+  const recovered = setOf(s.recovered).has(date);
+  return { planned, done: recovered ? planned : done, recovered };
 }
 
 export function consistency(s: Pick<State, 'habits' | 'completions' | 'recovered'>) {
@@ -424,7 +434,8 @@ export function consistency(s: Pick<State, 'habits' | 'completions' | 'recovered
 /** Days in a row (ending today or yesterday) with at least one habit done or recovered. */
 export function streak(s: Pick<State, 'habits' | 'completions' | 'recovered'>) {
   let day = dateKey();
-  const active = (d: string) => { const x = dayStats(s, d); return x.recovered || x.done > 0 || (s as { paused?: string[] }).paused?.includes(d) === true; };
+  const paused = setOf((s as { paused?: string[] }).paused);
+  const active = (d: string) => { const x = dayStats(s, d); return x.recovered || x.done > 0 || paused.has(d); };
   if (!active(day)) day = addDays(day, -1);
   let n = 0;
   while (active(day) && n < 3650) { n++; day = addDays(day, -1); }
@@ -463,7 +474,7 @@ export function comebackStats(s: Pick<State, 'moods' | 'recovered'>) {
 }
 
 // ---- Store ---------------------------------------------------------------------------
-export const useApp = create<State & Actions>()(
+const appStore = create<State & Actions>()(
   persist(
     (set, get) => {
       /** Award XP respecting the daily cap; queue level/rank/community celebrations. */
@@ -807,9 +818,9 @@ export const useApp = create<State & Actions>()(
         leaveArc: () => set({ arc: null }),
         joinWeeklyChallenge: () => set({ weeklyChallengeJoined: true }),
 
-        setPremium: (plan) => {
+        setPremium: (plan, server) => {
           const renews = addDays(dateKey(), plan === 'annual' ? 365 : 30);
-          set((s) => ({ profile: { ...s.profile, premium: plan ? { plan, since: Date.now(), renews } : null } }));
+          set((s) => ({ profile: { ...s.profile, premium: plan ? (server ? { plan, ...server } : { plan, since: Date.now(), renews }) : null } }));
         },
 
         popCelebration: () => set((s) => ({ celebrations: s.celebrations.slice(1) })),
@@ -973,7 +984,7 @@ export const useApp = create<State & Actions>()(
       name: 'ascend-v1',
       version: 5,
       migrate: (persisted) => ({ ...initial, ...(persisted as object) }) as unknown as State & Actions,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: coalescedStorage<State & Actions>(),
       partialize: (s) => {
         const { celebrations: _c, ...rest } = s;
         return rest as unknown as State & Actions;
@@ -981,3 +992,49 @@ export const useApp = create<State & Actions>()(
     },
   ),
 );
+
+// ---- Hook --------------------------------------------------------------------------------
+type AppState = State & Actions;
+const HIDDEN_CATCH_UP_MS = 1200;
+const identity = (s: AppState) => s;
+
+/**
+ * `useApp()` / `useApp(selector)`: same contract as zustand's hook (a selector must return a stable
+ * value, as in zustand v5), plus one rule: a component inside a screen that is not focused (a tab
+ * in the background, a screen under another one in the stack) is not re-rendered on store changes.
+ * Expo Router keeps visited tabs mounted and ignores `freezeOnBlur`, so without this every tap
+ * re-rendered every screen visited so far, synchronously, inside the tap. A hidden screen that missed
+ * changes catches up once in the background shortly afterwards (or immediately if it is focused
+ * first), and anything rendered outside a navigator (root layout, celebrations) stays live.
+ */
+function useAppHook(): AppState;
+function useAppHook<T>(selector: (s: AppState) => T): T;
+function useAppHook<T>(selector?: (s: AppState) => T) {
+  const select = (selector ?? identity) as (s: AppState) => T;
+  const nav = useContext(NavigationContext);
+  const subscribe = useCallback((notify: () => void) => {
+    let missed = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const catchUp = () => {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      if (missed) { missed = false; notify(); }
+    };
+    const unsubscribe = appStore.subscribe(() => {
+      if (!nav || nav.isFocused()) { notify(); return; }
+      // Hidden: don't render now (that's what made taps slow). Catch up once, in the background,
+      // shortly after the burst of changes settles, so switching back to this screen is instant.
+      missed = true;
+      if (!timer) timer = setTimeout(catchUp, HIDDEN_CATCH_UP_MS);
+    });
+    const offFocus = nav?.addListener('focus', catchUp);
+    return () => { unsubscribe(); offFocus?.(); if (timer) clearTimeout(timer); };
+  }, [nav]);
+  const getSnapshot = () => select(appStore.getState());
+  const slice = useSyncExternalStore(subscribe, getSnapshot, () => select(appStore.getInitialState()));
+  useDebugValue(slice);
+  return slice;
+}
+
+export const useApp = Object.assign(useAppHook, appStore) as typeof useAppHook & Omit<typeof appStore, never>;
+

@@ -1,87 +1,93 @@
 # ASCEND — Google Play release pack
 
-## Listing
+Status as of 24 Nov 2026. Nothing has been uploaded to Play Console yet. This pack holds every answer and file the Console asks for.
 
-**App name (30 max):** ASCEND – Level Up Your Life
+## 1. The build
 
-**Short description (80 max):** Goals, habits, workouts and a comeback plan. Earn XP for real effort.
+| | |
+|---|---|
+| Package (application ID) | `com.r6studio.ascend` |
+| App name on device | ASCEND |
+| Version name / code | 1.0.0 / 9 (EAS increments the code on every production build) |
+| Format | Android App Bundle (`.aab`), EAS profile `production` |
+| Target / min / compile SDK | 36 / 24 / 37. Play requires target 36 for new apps since 31 Aug 2026, so this passes |
+| Signing | EAS-managed upload key (stored on Expo's servers, never in the repo). Enrol in **Play App Signing**, which is the default for new apps. Google then holds the app signing key and the EAS key is only the upload key |
+| Backend | Supabase production `pjboihymcwdunfifnwcb`. The app only contains the **publishable** key. No service-role key or secrets are in the app |
+| EAS build | https://expo.dev/accounts/lianazenins-team/projects/ascend/builds/1e4b34c2-db8b-49e2-8876-ec316e683c58 |
 
-**Full description:**
+### Android permissions in the release manifest
+`INTERNET`, `VIBRATE`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS` (asked only when the person turns reminders on), `RECEIVE_BOOT_COMPLETED` (re-schedules reminders after a restart), and `CAMERA` (only when taking a progress or proof photo).
+Removed on purpose: `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW`, storage permissions, and **all foreground-service permissions**. Because of that, Play Console does **not** need a foreground-service declaration or video.
 
-ASCEND turns self-improvement into a plan you actually follow.
+## 2. Store listing
+Copy-paste text: [`play-upload/store-listing.txt`](play-upload/store-listing.txt).
+Graphics (all checked against Play's limits):
 
-Answer a few questions and get a personal plan for your goals: training, reading, discipline, mind, money and spiritual growth. Every day you get a short list of missions sized to the time you really have.
+| File | Size | Play requirement |
+|---|---|---|
+| `play-upload/app-icon-512.png` | 512×512, 32-bit PNG | 512×512, 32-bit PNG, ≤1 MB ✓ |
+| `play-upload/feature-graphic-1024x500.png` | 1024×500, 24-bit PNG | 1024×500 JPEG or 24-bit PNG ✓ |
+| `play-upload/screenshots/` (8 files) | 1080×1920 PNG | 2–8 phone screenshots, 9:16, 320–3840 px. ≥4 at ≥1080 px for promotion ✓ |
 
-YOUR PLAN, MADE FOR YOU
-• Objectives, milestones, weekly targets and daily actions for each goal
-• Workout programs for home or gym, from beginner to advanced
-• Book picks matched to your goals, with reading progress and notes
-• Edit, reject or regenerate anything
+No tablet screenshots: the app is portrait-only and phone-first, so leave the tablet sections empty.
 
-EARN XP FOR REAL EFFORT
-• XP, levels and seven ranks from Beginner to Legendary
-• A daily XP cap, so progress means consistency, not grinding
-• Completed missions are locked with a timestamp — no fake progress
+## 3. App content declarations (Policy → App content)
 
-TRAIN SMARTER
-• Guided workouts with set logging and rest timers
-• Calisthenics skill progressions: push-ups to planche, step by step
-• Timers: intervals, Tabata, plank hold, push-up test, focus, breathing
-• Personal records
+**Privacy policy:** https://ascend-website-wheat.vercel.app/app-privacy
 
-WHEN YOU FALL OFF
-• Comeback Mode: one five-minute action to restart today
-• “Feeling low?” instant resets with a timer
-• Missed a day? Recover it. Consistency, not perfection
-• Pause for illness or rest without losing your streak
+**Ads:** No, the app contains no ads.
 
-STAY ACCOUNTABLE
-• Daily report with an honest reflection and tomorrow’s priority
-• Weekly discipline trend
-• Winter Arc and other seasonal challenges with a personal contract
-• Communities that unlock as you rank up, plus small accountability groups
+**App access:** "All or some functionality is restricted". An account is needed to use the app. Give reviewers:
+- Instructions: *"Tap Get started → create an account with any email, or log in with the test account below. Community, rankings, challenges and chat need an account. Premium is shown as 'coming soon' and cannot be bought."*
+- Username/password of a **dedicated reviewer account** that you create (see section 6). Don't use your personal account.
 
-PRIVATE BY DEFAULT
-• Spiritual practice and journals are private and never ranked
-• No appearance ratings. Progress photos stay on your phone
-• No ads
+**Content rating (IARC questionnaire):** Category: *Social / Communication*-style app with user interaction.
+- Violence, sexual content, profanity, drugs, gambling: **No**
+- Users can interact or exchange content: **Yes** (chat, posts, comments, photos)
+- Shares user's physical location: **No**
+- Allows digital purchases: **No** (Premium is not on sale in this version)
+- Unrestricted internet access/web browsing: **No**
+Expected result: roughly *Teen / PEGI 12* because of user interaction.
 
-You don’t need superpowers. You need a system.
+**Target audience and content:** Age groups **13–15, 16–17, 18+**. The app is not designed for children under 13, and it doesn't appeal to children (no cartoons or child themes in the listing). The in-app protections for 13–17 are no diet targets and photo features switched off. If you'd rather avoid teen-safety reviews, choose **18+ only** and update the privacy policy to match.
 
-**Category:** Health & Fitness · **Tags:** habits, productivity, self-improvement
-**Contact email:** [fill in] · **Privacy policy URL:** [host store/privacy-policy.html, then paste its public URL]
+**News app:** No. **COVID-19 app:** No. **Government app:** No. **Financial features:** None.
 
-## Graphics (in this folder)
-- `icon-512.png` — app icon
-- `feature-graphic.png` — 1024 × 500
-- Phone screenshots: take 4–8 on your phone (Home, Your plan, Workout, Comeback Mode, Report, Community). 9:16, at least 1080 px wide is best.
+**Health apps declaration:** Select *Fitness / habit tracking (wellness)*. It is not a medical device and offers no diagnosis or treatment.
 
-## Data safety form (answers)
-Data is only collected when the user creates an account. All data is encrypted in transit. Users can request deletion (in app: Settings → Account → Delete my account).
+**Data safety:** see section 4.
 
-| Data type | Collected | Shared | Purpose | Optional |
-|---|---|---|---|---|
-| Personal info › Email address | Yes | No | Account management | Yes (accounts are optional) |
-| Personal info › Name | Yes | No | App functionality, account | Yes |
-| Health & fitness › Fitness info (workouts, habits) | Yes (backup) | No | App functionality | Yes |
-| Messages › Other in-app messages (community chat) | Yes | No | App functionality | Yes |
-| App activity › Other user-generated content (goals, journal, check-ins) | Yes (backup) | No | App functionality | Yes |
-| App activity › In-app actions (XP history) | Yes | No | App functionality (levels, leaderboards) | Yes |
-| Photos | No (stay on device) | — | — | — |
-| Location, contacts, financial info | No | — | — | — |
+**Account deletion:**
+- In-app path: Settings → Account → Delete my account. This deletes the account, backup, XP history and messages on the server, then clears the phone. As of this build it stops and shows an error if the server delete fails.
+- Web link (required): Play wants a page that names the app and gives the steps. The privacy policy's "Keeping and deleting your data" section does this, so `https://ascend-website-wheat.vercel.app/app-privacy` works today. A dedicated page is clearer for reviewers. Draft: [`delete-account.html`](delete-account.html), ready to add to the website as `/delete-account`.
 
-## Content rating (IARC) notes
-- Users can interact (community chat and groups) — yes; moderation via report/block.
-- No violence, sexual content, gambling or ads.
-- Shares user location: no. Digital purchases: not in this version.
+## 4. Data safety form
 
-## Target audience
-13+. Not designed for children under 13. Teen safeguards: no diet targets, photo features off, private by default.
+General: data is encrypted in transit ✓. Users can request deletion ✓. Data is **not sold**. Data is **not shared** with third parties (Supabase and Expo act as service providers, which Play does not count as "sharing").
 
-## Before the first upload — checklist
-1. Create the app in Play Console (package `com.r6studio.ascend`).
-2. Host the privacy policy and fill in the developer name and contact email in it.
-3. Upload the `.aab` from EAS to the **Internal testing** track first.
-4. Complete Data safety, Content rating, Target audience, and App access (no login required; accounts optional).
-5. Add a tester list, install from the internal link, test on your phone.
-6. Premium is shown as “coming soon” in this build. Before selling it, connect Google Play Billing.
+| Data type | Collected | Required or optional | Purpose |
+|---|---|---|---|
+| Personal info → Name | Yes | Required | Account management, app functionality |
+| Personal info → Email address | Yes | Required | Account management |
+| Personal info → User IDs | Yes | Required | Account management, app functionality |
+| Health and fitness → Fitness info (habits, workouts, check-ins backup) | Yes | Required for backup | App functionality |
+| Messages → Other in-app messages (server/guild chat, posts, comments; private chats are E2E encrypted) | Yes | Optional | App functionality |
+| Photos and videos → Photos, Videos (profile picture, post media, challenge proof, encrypted chat media) | Yes | Optional | App functionality |
+| App activity → App interactions (XP history, streaks for rankings) | Yes | Required | App functionality |
+| App activity → Other user-generated content (goals, journal backup) | Yes | Optional | App functionality |
+| Device or other IDs → push token | Yes | Optional | App functionality (notifications) |
+| Location, contacts, financial, calendar, audio, web history | **No** | — | — |
+| Crash logs / diagnostics | **No** (no crash SDK in this build) | — | — |
+
+## 5. Monetisation
+Premium ($9.99/month, $79.99/year) is **not** ready for sale. Store builds show "Premium is coming soon" with a disabled button, and no fake purchase is possible (`src/lib/flags.ts`). Launch free. For a later update, add Google Play Billing with RevenueCat or `react-native-iap`, create subscription `ascend_premium` with base plans `monthly` and `annual`, and verify purchases on the server before granting access.
+
+## 6. What only you can do (in order)
+1. **Deploy the missing database migration.** `supabase/migrations/20261130000000_post_edits.sql` is not live, so editing a post or comment currently shows "This isn't available yet". Run `npx supabase login`, then `npx supabase link --project-ref pjboihymcwdunfifnwcb`, then `npx supabase db push --include-all`.
+2. **Supabase → Authentication → URL Configuration:** make sure `ascend://**` is in Redirect URLs. Email confirmation, password reset and Google all return to the app through it.
+3. **Google sign-in (optional, currently off):** Google Cloud Console → create an OAuth client of type *Web application* with redirect URI `https://pjboihymcwdunfifnwcb.supabase.co/auth/v1/callback`, then Supabase → Auth → Providers → Google → paste the client ID and secret → enable. The button appears in the app automatically. No SHA-1/SHA-256 fingerprints are needed, because sign-in runs through the browser and not the native Google SDK.
+4. **Remote push on Android (optional, later update):** create a Firebase project, add the Android app `com.r6studio.ascend`, download `google-services.json` into the project root, add `"googleServicesFile": "./google-services.json"` under `android` in `app.json`, upload the FCM V1 service-account key with `npx eas-cli credentials` → Android → Push Notifications, then rebuild. Until then the app explains that lock-screen community alerts are coming soon. Local habit, mission and streak reminders already work without it.
+5. **Reviewer test account:** create one in the app (e.g. a new Gmail alias), finish onboarding, and enter it under App access.
+6. **Play Console:** create the app (name ASCEND, App, Free), complete everything in section 3 and the listing, upload the `.aab` to **Internal testing**, and install it from the opt-in link on your phone.
+7. **Testing requirement:** if your developer account is a **personal account created after 13 Nov 2023**, Google requires a **closed test with at least 12 testers opted in for 14 days in a row** before you can apply for production. Organisation accounts can go straight to production after internal testing.
+8. **Apply for production** (Dashboard → "Apply for production") after the closed test, then roll out 1.0.0.

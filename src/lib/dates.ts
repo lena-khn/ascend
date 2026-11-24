@@ -11,10 +11,22 @@ export function fromKey(key: string): Date {
   return new Date(y, m - 1, d);
 }
 
+// Date keys are immutable strings, so day arithmetic is memoised: streak and calendar code calls
+// these thousands of times per render with the same inputs. Bounded so it can't grow forever.
+const CACHE_MAX = 20_000;
+const added = new Map<string, string>();
+const weekdays = new Map<string, number>();
+
 export function addDays(key: string, n: number): string {
+  const k = `${key}|${n}`;
+  const hit = added.get(k);
+  if (hit !== undefined) return hit;
   const d = fromKey(key);
   d.setDate(d.getDate() + n);
-  return dateKey(d);
+  const out = dateKey(d);
+  if (added.size >= CACHE_MAX) added.clear();
+  added.set(k, out);
+  return out;
 }
 
 /** Last `n` date keys ending today (oldest first). */
@@ -23,7 +35,13 @@ export function lastDays(n: number, end: string = dateKey()): string[] {
 }
 
 export function weekday(key: string): number {
-  return fromKey(key).getDay();
+  let wd = weekdays.get(key);
+  if (wd === undefined) {
+    wd = fromKey(key).getDay();
+    if (weekdays.size >= CACHE_MAX) weekdays.clear();
+    weekdays.set(key, wd);
+  }
+  return wd;
 }
 
 const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

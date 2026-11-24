@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ASCEND feature graphic</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=block" rel="stylesheet">
+<style>
+  /* Google Play feature graphic, 1024 x 500. Dark, heavy, competitive: the website's own line next to
+     the real challenge leaderboard. Flat colour, no logo tile, gradients or glow. */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1024px; height: 500px; overflow: hidden; background: #0A0A0A; }
+  body { font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; color: #EDEDEA; -webkit-font-smoothing: antialiased; }
+  .left { position: absolute; left: 64px; top: 0; bottom: 0; width: 600px; display: flex; flex-direction: column; justify-content: center; }
+  h1 { font-weight: 900; font-stretch: 62%; text-transform: uppercase; font-size: 110px; line-height: .84; letter-spacing: -.012em; white-space: nowrap; }
+  h1 span { color: #6B6B66; }
+  p { margin-top: 26px; font-size: 20px; font-weight: 700; letter-spacing: .12em; white-space: nowrap; text-transform: uppercase; color: #B9B9B4; }
+  .phone { position: absolute; right: 64px; top: 40px; width: 310px; border-radius: 42px; padding: 8px; background: #000; box-shadow: 0 0 0 1.5px #3A3A3A inset; }
+  .screen { border-radius: 35px; overflow: hidden; background: #000; height: 600px; }
+  .screen img { display: block; width: 100%; margin-top: -120px; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <h1>Rank is<br>earned.<br><span>Not bought.</span></h1>
+    <p>Challenges · Streaks · Leaderboards</p>
+  </div>
+  <div class="phone"><div class="screen"><img src="../raw/challenge2.png" alt=""></div></div>
+</body>
+</html>

@@ -1,36 +1,35 @@
 import { router } from 'expo-router';
-import { memo, useMemo, useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, useWindowDimensions, View, type ScrollViewInstance } from 'react-native';
-import Svg, { G, Line, Rect, Text as SvgText } from 'react-native-svg';
+import { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
+import Svg, { Rect } from 'react-native-svg';
 
 import { Heatmap, TrendBars } from '@/components/habits';
 import { ACHIEVEMENTS } from '@/data/content';
 import { Icon, type IconName } from '@/components/icon';
 import { Card, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
+import { RING_DAYS, YearRing, type RingDay } from '@/components/year-ring';
 import { addDays, dateKey, fromKey, prettyDate } from '@/lib/dates';
 import { bestStreakOf, isArchived, isFlexible, nextMilestone, rateOf, statusOn, streakOf } from '@/lib/habits';
 import { dayStats, streak, useApp } from '@/store/app';
 import { colors, fonts, radius, tint } from '@/theme';
 
-const N = 365;
-const MONTH_LETTER = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const N = RING_DAYS;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STREAK_MILESTONES = [3, 7, 14, 21, 30, 60, 90, 180, 365];
 type Tab = 'overview' | 'habits' | 'calendar' | 'milestones';
-type Day = { date: string; planned: number; done: number; perfect: boolean; active: boolean; inStreak: boolean };
+type Day = RingDay;
 
-/** Day i (0 = a year ago, N-1 = today) sits at this angle; today lands at the top. */
-const angleOf = (i: number) => -90 + ((i + 1) / N) * 360;
-/** Rotation that brings day i to the top marker. */
-const rotFor = (i: number) => 360 - ((i + 1) / N) * 360;
-/** Day under the top marker for a given rotation. */
-const dayAt = (rot: number) => ((Math.round(((360 - rot) / 360) * N) - 1) % N + N) % N;
-
-/** The last 365 days, from the real records. */
+/** The last 365 days, from the real records. Recomputed only when the history itself changes. */
 function useYear() {
-  const s = useApp();
+  const habits = useApp((x) => x.habits);
+  const completions = useApp((x) => x.completions);
+  const recovered = useApp((x) => x.recovered);
+  const paused = useApp((x) => x.paused);
+  const skipped = useApp((x) => x.skipped);
+  const bestStreak = useApp((x) => x.bestStreak);
+  const today = dateKey();
   return useMemo(() => {
-    const today = dateKey();
+    const s = { habits, completions, recovered, paused, skipped };
     const days: Day[] = Array.from({ length: N }, (_, i) => {
       const date = addDays(today, i - (N - 1));
       const st = dayStats(s, date);
@@ -51,124 +50,10 @@ function useYear() {
       perfect: days.filter((d) => d.perfect).length,
       active: days.filter((d) => d.active).length,
       rate: planned ? Math.round((done / planned) * 100) : 0,
-      best: Math.max(best, s.bestStreak),
+      best: Math.max(best, bestStreak),
       current: streak(s),
     };
-  }, [s]);
-}
-
-/** The ring itself: drawn once per data change, then only rotated. */
-const RingTicks = memo(function RingTicks({ days, size }: { days: Day[]; size: number }) {
-  const c = size / 2;
-  const R = c - 30;
-  const ticks = days.map((d, i) => {
-    const a = (angleOf(i) * Math.PI) / 180;
-    const cos = Math.cos(a);
-    const sin = Math.sin(a);
-    const ratio = d.planned ? Math.min(1, d.done / d.planned) : d.active ? 1 : 0;
-    const outer = d.perfect ? colors.accent : d.done > 0 ? tint('#FFFFFF', 0.25 + ratio * 0.45) : d.planned > 0 ? colors.bgRaised : colors.bgElevated;
-    const inner = d.inStreak ? colors.accentLight : colors.bgElevated;
-    return (
-      <G key={d.date}>
-        <Line x1={c + cos * (R - 30)} y1={c + sin * (R - 30)} x2={c + cos * R} y2={c + sin * R} stroke={outer} strokeWidth={1.6} />
-        <Line x1={c + cos * (R - 44)} y1={c + sin * (R - 44)} x2={c + cos * (R - 36)} y2={c + sin * (R - 36)} stroke={inner} strokeWidth={1.6} />
-      </G>
-    );
-  });
-  // Month boundaries and their initials around the outside.
-  const months = days.map((d, i) => ({ d, i })).filter(({ d, i }) => i > 0 && d.date.endsWith('-01')).map(({ d, i }) => {
-    const a = (angleOf(i) * Math.PI) / 180;
-    return (
-      <G key={`m-${d.date}`}>
-        <Line x1={c + Math.cos(a) * (R - 50)} y1={c + Math.sin(a) * (R - 50)} x2={c + Math.cos(a) * (R + 6)} y2={c + Math.sin(a) * (R + 6)} stroke={colors.borderStrong} strokeWidth={1} />
-      </G>
-    );
-  });
-  return <>{ticks}{months}</>;
-});
-
-/** Month initials around the ring. Positioned with the rotation applied, so they stay upright. */
-function MonthLabels({ days, size, rot }: { days: Day[]; size: number; rot: number }) {
-  const c = size / 2;
-  const R = c - 30;
-  return (
-    <>
-      {days.map((d, i) => ({ d, i })).filter(({ d, i }) => i > 0 && d.date.endsWith('-01')).map(({ d, i }) => {
-        const a = ((angleOf(Math.min(N - 1, i + 14)) + rot) * Math.PI) / 180;
-        return <SvgText key={d.date} x={c + Math.cos(a) * (R + 18)} y={c + Math.sin(a) * (R + 18) + 4} fill={colors.textTertiary} fontSize={12} fontFamily={fonts.semibold} textAnchor="middle">{MONTH_LETTER[fromKey(d.date).getMonth()]}</SvgText>;
-      })}
-    </>
-  );
-}
-
-/** Drag sideways to turn the year; tap a day to bring it to the marker. */
-function YearRing({ days, current }: { days: Day[]; current: number }) {
-  const { width } = useWindowDimensions();
-  const size = Math.min(width - 72, 340);
-  const c = size / 2;
-  const [rot, setRot] = useState(0);
-  const [pan] = useState(() => {
-    let cur = 0;
-    let base = 0;
-    let moved = false;
-    const snap = (r: number) => rotFor(dayAt(r));
-    return {
-      reset: () => { cur = 0; setRot(0); },
-      responder: PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 4,
-        onPanResponderTerminationRequest: () => false,
-        onPanResponderGrant: () => { base = cur; moved = false; },
-        onPanResponderMove: (_e, g) => { if (Math.abs(g.dx) > 4) moved = true; cur = base + g.dx * 0.6; setRot(cur); },
-        onPanResponderRelease: (e) => {
-          if (moved) { cur = snap(cur); setRot(cur); return; }
-          // A tap: find the day under the finger and turn it to the top.
-          const x = e.nativeEvent.locationX - c;
-          const y = e.nativeEvent.locationY - c;
-          if (Math.hypot(x, y) < c - 90) return; // tapped the centre
-          const deg = (Math.atan2(y, x) * 180) / Math.PI - cur;
-          const i = ((Math.round((((deg + 90) % 360 + 360) % 360 / 360) * N) - 1) % N + N) % N;
-          tap();
-          cur = rotFor(i);
-          setRot(cur);
-        },
-      }),
-    };
-  });
-  const sel = dayAt(rot);
-  const d = days[sel];
-  const isToday = sel === N - 1;
-
-  return (
-    <View style={{ alignItems: 'center', gap: 10 }}>
-      <View {...pan.responder.panHandlers} style={{ width: size, height: size }} accessibilityLabel="Year ring. Drag sideways to turn, tap a day to select it.">
-        <Svg width={size} height={size} pointerEvents="none">
-          <G transform={`rotate(${rot} ${c} ${c})`}>
-            <RingTicks days={days} size={size} />
-          </G>
-          <MonthLabels days={days} size={size} rot={rot} />
-          <Line x1={c} y1={8} x2={c} y2={c - (c - 30) + 54} stroke={colors.textPrimary} strokeWidth={2.5} strokeLinecap="round" />
-        </Svg>
-        <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-          {isToday ? (
-            <>
-              <Txt v="hudXL" style={{ fontSize: 64, lineHeight: 70 }}>{current}</Txt>
-              <Txt v="hudS" color={colors.textSecondary} style={{ letterSpacing: 2 }}>DAY STREAK</Txt>
-            </>
-          ) : (
-            <>
-              <Txt v="hudXL" style={{ fontSize: 52, lineHeight: 58 }}>{d.planned ? `${Math.min(d.done, d.planned)}/${d.planned}` : d.done}</Txt>
-              <Txt v="hudS" color={colors.textSecondary} style={{ letterSpacing: 2 }}>{d.perfect ? 'PERFECT DAY' : d.planned ? 'HABITS DONE' : d.done ? 'BONUS DAY' : 'REST DAY'}</Txt>
-            </>
-          )}
-          <Txt v="bodyM" color={colors.textSecondary}>{isToday ? `Today, ${prettyDate(d.date).split(', ')[1]}` : prettyDate(d.date)}</Txt>
-        </View>
-      </View>
-      {isToday ? <Txt v="bodyS" color={colors.textTertiary}>Drag to turn · tap a day</Txt> : (
-        <Pressable onPress={() => { tap(); pan.reset(); }} hitSlop={8}><Txt v="bodyS" color={colors.textSecondary}>Back to today</Txt></Pressable>
-      )}
-    </View>
-  );
+  }, [habits, completions, recovered, paused, skipped, bestStreak, today]);
 }
 
 function Tile({ icon, value, label }: { icon: IconName; value: string; label: string }) {

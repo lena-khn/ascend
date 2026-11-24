@@ -35,7 +35,24 @@ export const HABITS_WITH_XP_PER_DAY = 8;
 export const ALL_DONE_XP = 25;
 
 export const isFlexible = (h: Pick<Habit, 'freq'>) => h.freq === 'weekly';
-export const createdKey = (h: Pick<Habit, 'createdAt'>) => dateKey(new Date(h.createdAt));
+const created = new Map<number, string>();
+export const createdKey = (h: Pick<Habit, 'createdAt'>) => {
+  let k = created.get(h.createdAt);
+  if (k === undefined) { k = dateKey(new Date(h.createdAt)); created.set(h.createdAt, k); }
+  return k;
+};
+
+// State arrays are never mutated in place (every update makes a new array), so a Set built from
+// one array can be reused until that array is replaced. This turns the O(n) `includes` scans in
+// streak and calendar loops into O(1) lookups without rebuilding Sets on every call.
+const EMPTY: ReadonlySet<string> = new Set();
+const setCache = new WeakMap<readonly string[], ReadonlySet<string>>();
+export function setOf(list: readonly string[] | undefined | null): ReadonlySet<string> {
+  if (!list || list.length === 0) return EMPTY;
+  let set = setCache.get(list);
+  if (!set) { set = new Set(list); setCache.set(list, set); }
+  return set;
+}
 export const isPausedOn = (h: Pick<Habit, 'pauses'>, date: string) => (h.pauses ?? []).some((p) => date >= p.from && (!p.to || date < p.to));
 export const isPausedNow = (h: Pick<Habit, 'pauses'>) => (h.pauses ?? []).some((p) => !p.to);
 export const isArchived = (h: Pick<Habit, 'archivedAt'>) => !!h.archivedAt;
@@ -54,10 +71,11 @@ export function plannedOn(h: Habit, date: string) {
 /** Pre-built lookups so long history scans stay fast. */
 function sets(h: Habit, s: HabitHistory) {
   return {
-    done: new Set(s.completions[h.id] ?? []),
-    skipped: new Set(s.skipped?.[h.id] ?? []),
-    paused: new Set(s.paused ?? []),
-    kept: new Set([...(s.frozen?.[h.id] ?? []), ...(s.recovered ?? [])]),
+    done: setOf(s.completions[h.id]),
+    skipped: setOf(s.skipped?.[h.id]),
+    paused: setOf(s.paused),
+    frozen: setOf(s.frozen?.[h.id]),
+    recovered: setOf(s.recovered),
   };
 }
 type Sets = ReturnType<typeof sets>;
@@ -70,7 +88,7 @@ function status(h: Habit, x: Sets, date: string, today: string): DayStatus {
   if (isFlexible(h)) return date === today ? 'pending' : 'rest';
   if (!h.days.includes(weekday(date))) return 'rest';
   if (x.skipped.has(date)) return 'skipped';
-  if (x.kept.has(date)) return 'frozen';
+  if (x.frozen.has(date) || x.recovered.has(date)) return 'frozen';
   return date === today ? 'pending' : 'missed';
 }
 
@@ -92,8 +110,10 @@ export function weekStart(date: string) {
 export const target = (h: Habit) => Math.max(1, Math.min(7, h.perWeek ?? 3));
 export function doneInWeek(h: Habit, s: HabitHistory, date: string) {
   const start = weekStart(date);
-  const end = addDays(start, 6);
-  return (s.completions[h.id] ?? []).filter((d) => d >= start && d <= end).length;
+  const done = setOf(s.completions[h.id]);
+  let n = 0;
+  for (let i = 0; i < 7; i++) if (done.has(addDays(start, i))) n++;
+  return n;
 }
 
 // ---- Streaks -------------------------------------------------------------------------
@@ -124,7 +144,8 @@ function weekStreak(h: Habit, s: HabitHistory, today: string): Streak {
     if (got >= goal) { n++; start = w; continue; }
     if (w === weekStart(today)) continue; // this week isn't over yet
     const days = Array.from({ length: 7 }, (_, i) => addDays(w, i));
-    if (days.every((d) => !isActiveOn(h, d) || s.paused?.includes(d))) continue; // paused all week
+    const paused = setOf(s.paused);
+    if (days.every((d) => !isActiveOn(h, d) || paused.has(d))) continue; // paused all week
     if ((s.frozen?.[h.id] ?? []).some((d) => d >= w && d <= addDays(w, 6))) continue;
     break;
   }

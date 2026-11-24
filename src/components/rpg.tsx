@@ -13,12 +13,15 @@ import { duration, easing } from '@/theme/motion';
 /** Bar that animates to `progress` (0–1). Gradient accent → light accent unless `color` given. */
 export function ProgressBar({ progress, height = 8, color, style }: { progress: number; height?: number; color?: string; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
-  const p = useSharedValue(reduce ? progress : 0);
-  useEffect(() => { p.value = reduce ? progress : withTiming(Math.max(0, Math.min(1, progress)), { duration: duration.fill, easing: easing.standard }); }, [progress, reduce, p]);
-  const fill = useAnimatedStyle(() => ({ width: `${p.value * 100}%` }));
+  const clamped = Math.max(0, Math.min(1, progress || 0));
+  const p = useSharedValue(reduce ? clamped : 0);
+  const w = useSharedValue(0);
+  useEffect(() => { p.value = reduce ? clamped : withTiming(clamped, { duration: duration.fill, easing: easing.standard }); }, [clamped, reduce, p]);
+  // Slide a full-width fill in from the left (a transform: no layout pass per frame, unlike animating width).
+  const fill = useAnimatedStyle(() => ({ opacity: w.value > 0 ? 1 : 0, transform: [{ translateX: (p.value - 1) * w.value }] }));
   return (
-    <View style={[{ height, borderRadius: height / 2, backgroundColor: colors.bgRaised, overflow: 'hidden' }, style]}>
-      <Animated.View style={[{ height, borderRadius: height / 2, overflow: 'hidden' }, fill]}>
+    <View onLayout={(e) => { w.value = e.nativeEvent.layout.width; }} style={[{ height, borderRadius: height / 2, backgroundColor: colors.bgRaised, overflow: 'hidden' }, style]}>
+      <Animated.View style={[{ width: '100%', height, borderRadius: height / 2, overflow: 'hidden' }, fill]}>
         {color ? <View style={{ flex: 1, backgroundColor: color }} /> : <LG colors={[colors.accent, colors.accentLight]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />}
       </Animated.View>
     </View>
@@ -59,14 +62,16 @@ export function CountUp({ value, prefix = '', suffix = '', v = 'hudL' as const, 
   const from = useRef(0);
   useEffect(() => {
     if (reduce) return; // reduce motion: render the final value directly (below)
-    const start = from.current;
+    const start = from.current; // where the number is right now, even mid-animation
     const t0 = Date.now();
     let raf = 0;
     const step = () => {
       const k = Math.min(1, (Date.now() - t0) / duration.fill);
       const eased = 1 - Math.pow(1 - k, 3);
-      setShown(Math.round(start + (value - start) * eased));
-      if (k < 1) raf = requestAnimationFrame(step); else from.current = value;
+      const next = Math.round(start + (value - start) * eased);
+      from.current = next;
+      setShown((old) => (old === next ? old : next)); // only re-render when the digits change
+      if (k < 1) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);

@@ -59,6 +59,7 @@ export function PushSettings({ me }: { me: string }) {
       if (v) {
         const r = await registerForPush(true);
         if (r === 'denied') { setEdit((e) => ({ ...e, push: false })); setNote('Notifications are blocked for ASCEND in your phone settings.'); return; }
+        if (r === 'unavailable') { setEdit((e) => ({ ...e, push: false })); setNote('Lock-screen alerts for community activity arrive in an upcoming update. You’ll still see them under Notifications in the app, and your habit reminders work as usual.'); return; }
         if (r === 'unsupported') setNote('Push works in the iOS and Android app, not on the web.');
       } else await unregisterPush();
       await saveMyProfile(me, { push_enabled: v });

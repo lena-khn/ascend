@@ -85,7 +85,7 @@ export function Toggle({ value, onChange, label }: { value: boolean; onChange: (
   );
 }
 
-export function Input({ label, value, onChangeText, placeholder, secure, multiline }: { label: string; value: string; onChangeText: (t: string) => void; placeholder?: string; secure?: boolean; multiline?: boolean }) {
+export function Input({ label, value, onChangeText, placeholder, secure, multiline, email }: { label: string; value: string; onChangeText: (t: string) => void; placeholder?: string; secure?: boolean; multiline?: boolean; email?: boolean }) {
   return (
     <View style={{ gap: 8 }}>
       <Txt v="bodyS" color={colors.textSecondary}>{label}</Txt>
@@ -96,6 +96,9 @@ export function Input({ label, value, onChangeText, placeholder, secure, multili
         placeholderTextColor={colors.textTertiary}
         secureTextEntry={secure}
         multiline={multiline}
+        // Emails and passwords: no auto-capitals or autocorrect (Android keyboards capitalise by default).
+        {...(email ? { keyboardType: 'email-address' as const, autoComplete: 'email' as const, textContentType: 'emailAddress' as const } : null)}
+        {...(email || secure ? { autoCapitalize: 'none' as const, autoCorrect: false } : null)}
         style={[s.input, type.bodyL, { color: colors.textPrimary }, multiline && { minHeight: 96, paddingTop: 14, textAlignVertical: 'top', borderRadius: radius.xl }]}
       />
     </View>

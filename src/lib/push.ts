@@ -14,8 +14,11 @@ import { supabase } from '@/lib/supabase';
 const KEY = 'ascend-push-token';
 
 /** Ask permission (only when the person turns push on) and register this phone. */
-export async function registerForPush(ask = false): Promise<'on' | 'denied' | 'unsupported'> {
+export async function registerForPush(ask = false): Promise<'on' | 'denied' | 'unsupported' | 'unavailable'> {
   if (Platform.OS === 'web' || !Device.isDevice || !supabase) return 'unsupported';
+  // Android push tokens need Firebase Cloud Messaging (google-services.json in the build). Until a
+  // build ships with it, say so plainly instead of showing Firebase's internal error.
+  if (Platform.OS === 'android' && !Constants.expoConfig?.android?.googleServicesFile) return 'unavailable';
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('community', { name: 'Community', importance: AndroidImportance.HIGH });
   }
@@ -23,7 +26,13 @@ export async function registerForPush(ask = false): Promise<'on' | 'denied' | 'u
   if (!perm.granted && ask) perm = await Notifications.requestPermissionsAsync();
   if (!perm.granted) return 'denied';
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
-  const { data: token } = await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined);
+  let token: string;
+  try {
+    token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
+  } catch (e) {
+    if (/firebase|fcm|google play services/i.test((e as Error).message)) return 'unavailable';
+    throw new Error('Couldn’t turn on push notifications right now. Check your connection and try again.');
+  }
   const { error } = await supabase.rpc('register_push_token', { p_token: token, p_platform: Platform.OS });
   if (error) throw new Error(error.message);
   await AsyncStorage.setItem(KEY, token);

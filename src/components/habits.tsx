@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
@@ -7,10 +7,29 @@ import Svg, { Rect } from 'react-native-svg';
 import { Icon } from '@/components/icon';
 import { IconTile, success, tap, Txt } from '@/components/ui';
 import { addDays, dateKey, fromKey } from '@/lib/dates';
-import { doneInWeek, isFlexible, MILESTONE_SHORT, MILESTONES, scheduleLabel, statuses, streakOf, target, weekStart, type DayStatus } from '@/lib/habits';
+import { doneInWeek, isFlexible, MILESTONE_SHORT, MILESTONES, scheduleLabel, statuses, streakOf, target, weekStart, type DayStatus, type HabitHistory } from '@/lib/habits';
 import { isDone, useApp, type Habit } from '@/store/app';
 import { colors, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
+
+/**
+ * One habit's history, subscribed slice by slice, so a card or grid re-renders only when *its*
+ * habit (or a whole-app pause/recovery) changes, not on every store update.
+ */
+export function useHabitHistory(id: string): HabitHistory {
+  const done = useApp((s) => s.completions[id]);
+  const skipped = useApp((s) => s.skipped[id]);
+  const frozen = useApp((s) => s.frozen[id]);
+  const paused = useApp((s) => s.paused);
+  const recovered = useApp((s) => s.recovered);
+  return useMemo(() => ({
+    completions: done ? { [id]: done } : {},
+    skipped: skipped ? { [id]: skipped } : {},
+    frozen: frozen ? { [id]: frozen } : {},
+    paused,
+    recovered,
+  }), [id, done, skipped, frozen, paused, recovered]);
+}
 
 export const habitColor = (h: Pick<Habit, 'color'>) => h.color ?? '#F2F2F2';
 const ICE = '#9CD3F0';
@@ -38,32 +57,31 @@ export const STATUS_LABEL: Record<DayStatus, string> = {
  * Dot-grid heatmap: one column per week (Mon at the top), today in the last column.
  * Fills the available width unless `weeks` is given.
  */
-export function Heatmap({ habit, weeks, cell = 10, gap = 3 }: { habit: Habit; weeks?: number; cell?: number; gap?: number }) {
-  const s = useApp();
+export const Heatmap = memo(function Heatmap({ habit, weeks, cell = 10, gap = 3 }: { habit: Habit; weeks?: number; cell?: number; gap?: number }) {
+  const hist = useHabitHistory(habit.id);
   const [w, setW] = useState(0);
   const cols = weeks ?? Math.max(1, Math.floor((w + gap) / (cell + gap)));
   const today = dateKey();
-  const first = addDays(weekStart(today), -7 * (cols - 1));
-  const days = Array.from({ length: cols * 7 }, (_, i) => addDays(first, i));
-  const st = statuses(habit, s, days, today);
   const color = habitColor(habit);
   const width = cols * (cell + gap) - gap;
   const height = 7 * (cell + gap) - gap;
+  const rects = useMemo(() => {
+    const first = addDays(weekStart(today), -7 * (cols - 1));
+    const days = Array.from({ length: cols * 7 }, (_, i) => addDays(first, i));
+    const st = statuses(habit, hist, days, today);
+    return days.map((d, i) => {
+      if (st[i] === 'future') return null;
+      const x = Math.floor(i / 7) * (cell + gap);
+      const y = (i % 7) * (cell + gap);
+      return <Rect key={d} x={x} y={y} width={cell} height={cell} rx={cell * 0.3} fill={statusFill(st[i], color)} stroke={d === today ? color : undefined} strokeWidth={d === today ? 1 : 0} />;
+    });
+  }, [habit, hist, cols, today, cell, gap, color]);
   return (
-    <View onLayout={weeks ? undefined : (e) => setW(e.nativeEvent.layout.width)} style={{ height }} accessibilityLabel={`${habit.title} history, last ${cols} weeks`}>
-      {(weeks || w > 0) && (
-        <Svg width={width} height={height}>
-          {days.map((d, i) => {
-            if (st[i] === 'future') return null;
-            const x = Math.floor(i / 7) * (cell + gap);
-            const y = (i % 7) * (cell + gap);
-            return <Rect key={d} x={x} y={y} width={cell} height={cell} rx={cell * 0.3} fill={statusFill(st[i], color)} stroke={d === today ? color : undefined} strokeWidth={d === today ? 1 : 0} />;
-          })}
-        </Svg>
-      )}
+    <View onLayout={weeks ? undefined : (e) => { const nw = e.nativeEvent.layout.width; setW((old) => (Math.abs(old - nw) < 1 ? old : nw)); }} style={{ height }} accessibilityLabel={`${habit.title} history, last ${cols} weeks`}>
+      {(weeks || w > 0) && <Svg width={width} height={height}>{rects}</Svg>}
     </View>
   );
-}
+});
 
 export function Legend({ color }: { color: string }) {
   const items: [DayStatus, string][] = [['done', 'Done'], ['frozen', 'Freeze'], ['missed', 'Missed'], ['rest', 'Rest / paused']];
@@ -100,25 +118,27 @@ export function CheckButton({ done, color, onPress, label, count, disabled, late
  * The habit card: icon, name, reason, streak, a one-tap check and the dot-grid history underneath.
  * Tap the check to record. Tap the card for history. Hold it to add a note or set the time.
  */
-export function HabitCard({ habit, date = dateKey(), compact }: { habit: Habit; date?: string; compact?: boolean }) {
-  const s = useApp();
+export const HabitCard = memo(function HabitCard({ habit, date: dateProp, compact }: { habit: Habit; date?: string; compact?: boolean }) {
+  const hist = useHabitHistory(habit.id);
+  const log = useApp((x) => x.habitLogs[`${habit.id}:${dateProp ?? dateKey()}`]);
+  const toggleHabit = useApp((x) => x.toggleHabit);
   const today = dateKey();
+  const date = dateProp ?? today;
   const color = habitColor(habit);
-  const done = isDone(s, habit.id, date);
+  const done = isDone(hist, habit.id, date);
   const flex = isFlexible(habit);
-  const k = streakOf(habit, s, today);
-  const week = flex ? doneInWeek(habit, s, date) : 0;
+  const k = useMemo(() => streakOf(habit, hist, today), [habit, hist, today]);
+  const week = flex ? doneInWeek(habit, hist, date) : 0;
   const canLate = date === addDays(today, -1);
   const editable = date === today || canLate;
-  const st = statuses(habit, s, [date], today)[0];
+  const st = statuses(habit, hist, [date], today)[0];
   const recordable = editable && !done && st !== 'paused' && st !== 'inactive';
-  const log = s.habitLogs[`${habit.id}:${date}`];
   const sub = habit.why || habit.cue || scheduleLabel(habit);
 
   const onCheck = () => {
     if (done) { tap(); router.push(`/habit/log?id=${habit.id}&date=${date}` as never); return; }
     success();
-    s.toggleHabit(habit.id, date);
+    toggleHabit(habit.id, date);
   };
 
   return (
@@ -149,7 +169,7 @@ export function HabitCard({ habit, date = dateKey(), compact }: { habit: Habit; 
       {!compact && <Heatmap habit={habit} />}
     </Pressable>
   );
-}
+});
 
 /** Month calendar of one habit: done, frozen, missed and rest days at a glance. */
 export function MonthCalendar({ habit, month, onPressDay }: { habit: Habit; month: string; onPressDay?: (d: string) => void }) {

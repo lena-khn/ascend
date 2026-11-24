@@ -183,6 +183,12 @@ function Room({ me, server, custom, onChanged }: { me: string; server: Sv; custo
   };
 
   const byId = useMemo(() => new Map(msgs.map((m) => [m.id, m])), [msgs]);
+  // Emoji counts per message, computed once per reactions change rather than per row per render.
+  const countsBy = useMemo(() => {
+    const by = new Map<number, Record<string, number>>();
+    for (const r of reactions) { const c = by.get(r.message_id) ?? {}; c[r.emoji] = (c[r.emoji] ?? 0) + 1; by.set(r.message_id, c); }
+    return by;
+  }, [reactions]);
   const nameOf = (u: string) => (u === me ? 'You' : names[u]?.name ?? 'Player');
   const onlineCount = Object.keys(online).length;
 
@@ -209,7 +215,7 @@ function Room({ me, server, custom, onChanged }: { me: string; server: Sv; custo
           )}
           renderItem={({ item: m }) => {
             const parent = m.reply_to ? byId.get(m.reply_to) : null;
-            const rs = Object.entries(reactions.filter((r) => r.message_id === m.id).reduce<Record<string, number>>((a, r) => { a[r.emoji] = (a[r.emoji] ?? 0) + 1; return a; }, {}));
+            const rs = Object.entries(countsBy.get(m.id) ?? {});
             const mentionsMe = !!names[me]?.username && m.body.toLowerCase().includes(`@${names[me]!.username}`);
             return (
               <Pressable onLongPress={() => { tap(); setMenu(m); }} delayLongPress={280} style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: mentionsMe ? 6 : 0, borderRadius: radius.md, backgroundColor: mentionsMe ? colors.accentSoft : 'transparent' }}>

@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 
 import { Companion } from '@/components/companion';
@@ -19,13 +19,14 @@ import { colors, fonts, pathColors, radius, tint } from '@/theme';
 const OFFSETS = [0, 62, 92, 62, 0, -62, -92, -62]; // the winding road
 const ROAD_W = 300;
 
-/** Gentle repeating pulse (skipped with reduce motion). */
+/** Gentle repeating pulse (skipped with reduce motion). Stops as soon as it's no longer wanted. */
 function usePulse(on: boolean, amount = 1.08) {
   const reduce = useReducedMotion();
   const v = useSharedValue(1);
   useEffect(() => {
     if (!on || reduce) return;
     v.value = withRepeat(withSequence(withTiming(amount, { duration: 700 }), withTiming(1, { duration: 700 })), -1, false);
+    return () => { cancelAnimation(v); v.value = 1; };
   }, [v, on, reduce, amount]);
   return useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
 }

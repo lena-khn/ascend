@@ -1,0 +1,65 @@
+ASCEND – Google Play store listing (copy and paste)
+=====================================================
+Every claim below was checked against the release build (versionCode 9).
+Not advertised because they don't work in this release: Google sign-in (switched off in
+Supabase), lock-screen push for community activity (needs Firebase), Premium (coming soon),
+and an AI coach (the in-app coach uses built-in guidance, not AI).
+
+APP NAME (6/30)
+ASCEND
+
+SHORT DESCRIPTION (55/80)
+Build discipline, track habits and level up your life.
+
+FULL DESCRIPTION
+ASCEND is your personal growth companion, designed to help you become a better version of yourself.
+
+Build habits that last, complete daily missions, track your transformation and stay consistent with a journey made for you.
+
+YOUR PERSONAL GROWTH JOURNEY
+Answer five quick questions and get a personal plan built around your goals and the time you really have each day. Change or regenerate anything at any time.
+
+BUILD BETTER HABITS
+• Create habits and routines on the days that suit you
+• Daily reminders at the times you choose, with quiet hours
+• A streak wheel that shows your whole year at a glance
+• Missed a day? Recover it. Need a break? Pause without losing your streak
+
+LEVEL UP IN REAL LIFE
+• Complete missions, earn XP and climb seven ranks
+• Unlock achievements and customise your character
+• A daily XP cap, so progress comes from consistency, not grinding
+
+TRACK YOUR PROGRESS
+• Streaks, calendar and milestones
+• Daily check-ins and weekly reviews
+• Progress photos that stay on your phone
+
+COMPETE AND GROW TOGETHER
+• Join community challenges with shared streaks and leaderboards
+• Climb weekly and monthly rankings and leagues
+• Add friends, join guilds and servers
+• Private chats are end-to-end encrypted
+
+SAFE BY DESIGN
+• Report and block tools on every post, message and profile
+• Human moderation with an appeals process
+• Journals and spiritual practice are always private and never ranked
+• No ads
+
+YOUR NEXT CHAPTER STARTS NOW.
+
+APP CATEGORY: Health & Fitness
+TAGS: Habit tracker, Productivity, Self-improvement
+CONTACT EMAIL: lianazenin@gmail.com
+WEBSITE: https://ascend-website-wheat.vercel.app
+PRIVACY POLICY URL: https://ascend-website-wheat.vercel.app/app-privacy
+
+GRAPHICS (in this folder)
+- app-icon-512.png ............. App icon, 512 x 512 PNG (32-bit, under 1 MB)
+- feature-graphic-1024x500.png . Feature graphic, 1024 x 500 PNG
+- screenshots/ ................. 8 phone screenshots, 1080 x 1920 PNG (upload in numbered order)
+
+APP BUNDLE
+Download the .aab from the EAS build page (link in ../PLAY_RELEASE.md) and upload it to
+Test and release > Testing > Internal testing first.

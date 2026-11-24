@@ -76,7 +76,7 @@ export default function LogIn() {
           <Txt v="caption" color={colors.textTertiary} center>or with email</Txt>
         </>
       )}
-      <Input label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" />
+      <Input label="Email" value={email} onChangeText={setEmail} placeholder="you@example.com" email />
       <Input label="Password" value={password} onChangeText={setPassword} secure placeholder="Your password" />
       <Txt v="bodyMStrong" color={colors.accentLight} onPress={forgot} accessibilityRole="button">Forgot password?</Txt>
       {error && <Txt v="bodyS" color={colors.danger}>{error}</Txt>}

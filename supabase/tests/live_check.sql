@@ -68,6 +68,14 @@ begin
   perform set_config('role', 'none', true);
   r := r || jsonb_build_object('comment_notified', exists (select 1 from notifications where user_id = a and kind = 'comment'));
 
+  -- ---- edits: only the author, and it's marked edited ----
+  perform set_config('request.jwt.claims', json_build_object('sub', a, 'role', 'authenticated')::text, true); perform set_config('role', 'authenticated', true);
+  perform post_edit(mid, 'Live check: finished my morning routine (edited)');
+  perform set_config('request.jwt.claims', json_build_object('sub', b, 'role', 'authenticated')::text, true);
+  begin perform post_edit(mid, 'not mine'); msg := 'ALLOWED'; exception when others then msg := sqlerrm; end;
+  perform set_config('role', 'none', true);
+  r := r || jsonb_build_object('edit_own_post', (select body like '%(edited)' and edited_at is not null from activity where id = mid), 'cannot_edit_others_post', msg <> 'ALLOWED');
+
   -- ---- spam rules ----
   begin
     perform set_config('request.jwt.claims', json_build_object('sub', newbie, 'role', 'authenticated')::text, true); perform set_config('role', 'authenticated', true);

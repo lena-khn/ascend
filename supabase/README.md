@@ -18,7 +18,10 @@ The live project (`pjboihymcwdunfifnwcb`) already has all migrations below appli
 | `migrations/20261128000000_challenges.sql` | Member-created challenges: check-ins, shared streaks, leaderboards, teams, proof review, rewards with caps, announcements, reports |
 | `migrations/20261129000000_launch_hardening.sql` | Spam checks, automatic temporary mute, quiet hours for pushes, faster leaderboards, access tightening |
 | `migrations/20261201000000_challenge_xp_gate.sql` | Creating a challenge unlocks at 2,500 server-checked XP (joining stays free; moderators and official challenges exempt) |
+| `migrations/20261202000000_premium_billing.sql` | Premium entitlements from Google Play: private purchase tokens, `public.entitlements` (read own, never writable by users) |
 | `functions/push/` | Edge Function that sends queued push notifications through Expo |
+| `functions/play-billing/` | Verifies a Play purchase token with the Google Play Developer API and records the entitlement |
+| `functions/play-rtdn/` | Real-time Developer Notifications (Pub/Sub push): renewals, cancellations, refunds |
 
 Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test report: [`../COMMUNITY_REPORT.md`](../COMMUNITY_REPORT.md).
 
@@ -44,6 +47,8 @@ Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test rep
 6. Push notifications (optional): `npx supabase functions deploy push --no-verify-jwt`,
    `npx supabase secrets set PUSH_SECRET=<random>`, enable `pg_net`, then
    `insert into private.app_config values ('push_url', 'https://<ref>.supabase.co/functions/v1/push'), ('push_secret', '<same>');`
+
+7. Premium billing (Google Play): follow [`../store/billing-setup.md`](../store/billing-setup.md).
 
 ## Tests (no Supabase needed)
 

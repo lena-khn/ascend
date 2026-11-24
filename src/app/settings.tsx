@@ -4,7 +4,9 @@ import { View } from 'react-native';
 
 import { Button, Card, Chip, Row, Screen, SectionHeader, Toggle, TopBar, Txt } from '@/components/ui';
 import { FAITHS } from '@/data/content';
+import { deleteMyFiles } from '@/lib/account';
 import { forgetDevice } from '@/lib/e2ee';
+import { openLegal } from '@/lib/legal';
 import { backendConnected, supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/session';
 import { useApp } from '@/store/app';
@@ -25,6 +27,8 @@ export default function Settings() {
   const auth = useAuth();
   const session = auth.session;
   const [confirmReset, setConfirmReset] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   return (
     <Screen>
@@ -67,6 +71,8 @@ export default function Settings() {
         <Button label="Encryption & devices" kind="secondary" onPress={() => router.push('/security' as never)} />
         <Button label="Encrypted backup" kind="secondary" onPress={() => router.push('/backup' as never)} />
         <Button label="Safety, rules & appeals" kind="secondary" onPress={() => router.push('/safety' as never)} />
+        <Button label="Privacy Policy" kind="ghost" onPress={() => openLegal('privacy')} />
+        <Button label="Terms of Service" kind="ghost" onPress={() => openLegal('terms')} />
       </Card>
       <SectionHeader title="Account" />
       <Card style={{ gap: 6 }}>
@@ -80,12 +86,24 @@ export default function Settings() {
         {!confirmReset ? <Button label={session ? 'Delete my account' : 'Delete my data'} kind="ghost" onPress={() => setConfirmReset(true)} /> : (
           <Card accent={colors.danger}>
             <Txt v="bodyS">{session ? 'This permanently deletes your account, your cloud backup, XP history and chat messages, and everything on this device. It can’t be undone.' : 'This permanently deletes your habits, goals, XP and journal from this device. It can’t be undone.'}</Txt>
-            <Button label="Delete everything" kind="secondary" onPress={async () => {
-              if (supabase && session) { await forgetDevice(session.user.id).catch(() => {}); await supabase.rpc('delete_my_account'); await auth.signOut(); }
+            <Button label={deleting ? 'Deleting…' : 'Delete everything'} kind="secondary" disabled={deleting} onPress={async () => {
+              setDeleteError(null);
+              if (supabase && session) {
+                setDeleting(true);
+                // Uploaded files first (they don't cascade), then the account itself. Only clear
+                // this phone once the account is really gone.
+                await deleteMyFiles(session.user.id).catch(() => {});
+                const { error } = await supabase.rpc('delete_my_account');
+                if (error) { setDeleting(false); setDeleteError('Couldn’t delete your account right now. Check your connection and try again — nothing was deleted.'); return; }
+                await forgetDevice(session.user.id).catch(() => {});
+                await auth.signOut().catch(() => {});
+                setDeleting(false);
+              }
               s.resetAll();
               router.replace('/welcome');
             }} />
-            <Button label="Keep my data" kind="ghost" onPress={() => setConfirmReset(false)} />
+            {deleteError && <Txt v="bodyS" color={colors.danger}>{deleteError}</Txt>}
+            <Button label="Keep my data" kind="ghost" onPress={() => { setConfirmReset(false); setDeleteError(null); }} />
           </Card>
         )}
       </Card>

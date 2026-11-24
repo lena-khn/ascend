@@ -98,6 +98,36 @@ export function ActionSheet({ visible, onClose, title, actions, header }: { visi
   );
 }
 
+/** Edit a piece of your own text (post, reply). Shows the server's error (e.g. spam rules) inline. */
+export function EditTextSheet({ visible, onClose, initial, title = 'Edit', maxLength = 500, onSave }: { visible: boolean; onClose: () => void; initial: string; title?: string; maxLength?: number; onSave: (text: string) => Promise<void> }) {
+  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>{visible && <EditTextForm onClose={onClose} initial={initial} title={title} maxLength={maxLength} onSave={onSave} />}</Modal>;
+}
+function EditTextForm({ onClose, initial, title, maxLength, onSave }: { onClose: () => void; initial: string; title: string; maxLength: number; onSave: (text: string) => Promise<void> }) {
+  const insets = useSafeAreaInsets();
+  const kb = useKeyboardHeight();
+  const [text, setText] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const save = async () => {
+    if (!text.trim()) { setErr('It can’t be empty.'); return; }
+    setBusy(true); setErr(null);
+    try { await onSave(text.trim()); onClose(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end', paddingBottom: Platform.OS === 'ios' ? kb : 0 }}>
+      <Pressable onPress={() => {}} style={{ backgroundColor: colors.bgSurface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 16, paddingBottom: insets.bottom + 16, gap: 12, borderWidth: 1, borderColor: colors.glassBorder }}>
+        <Txt v="headingM">{title}</Txt>
+        <TextInput value={text} onChangeText={setText} multiline autoFocus maxLength={maxLength} accessibilityLabel={title}
+          style={[type.bodyL, { minHeight: 96, maxHeight: 220, color: colors.textPrimary, backgroundColor: colors.bgElevated, borderRadius: radius.lg, padding: 12, textAlignVertical: 'top' }]} placeholderTextColor={colors.textTertiary} />
+        <Txt v="caption" color={colors.textTertiary} style={{ textAlign: 'right' }}>{text.length}/{maxLength}</Txt>
+        {err && <Txt v="bodyS" color={colors.danger}>{err}</Txt>}
+        <Button label={busy ? 'Saving…' : 'Save'} disabled={busy || text.trim() === initial.trim()} onPress={save} />
+        <Button label="Cancel" kind="ghost" onPress={onClose} />
+      </Pressable>
+    </Pressable>
+  );
+}
+
 const REASONS = ['Harassment or bullying', 'Spam or scam', 'Hate or discrimination', 'Impersonation', 'Sexual content', 'Self-harm concern', 'Something else'];
 
 /**

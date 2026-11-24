@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
+import { Button, Input, Screen, TopBar, Txt } from '@/components/ui';
 import { friendly } from '@/lib/auth';
+import { openLegal } from '@/lib/legal';
 import { callbackUrl, signInWithGoogle, useGoogleEnabled } from '@/lib/session';
 import { supabase } from '@/lib/supabase';
 import { useDraft } from '@/store/onboarding';
@@ -43,22 +44,24 @@ export default function SignUp() {
   }
 
   return (
-    <Screen footer={<><Button label={busy ? 'Creating…' : 'Create account'} onPress={create} disabled={busy} /><Txt v="caption" color={colors.textTertiary} center>We’ll email you a link to confirm your account. By continuing you agree to the Terms and Privacy Policy.</Txt></>}>
+    <Screen footer={<><Button label={busy ? 'Creating…' : 'Create account'} onPress={create} disabled={busy} /><Txt v="caption" color={colors.textTertiary} center>By continuing you agree to the <Txt v="caption" color={colors.accentLight} accessibilityRole="link" onPress={() => openLegal('terms')}>Terms</Txt> and <Txt v="caption" color={colors.accentLight} accessibilityRole="link" onPress={() => openLegal('privacy')}>Privacy Policy</Txt>.</Txt></>}>
       <TopBar />
       <View style={{ gap: 8 }}>
         <Txt v="displayM">Create your account</Txt>
         <Txt v="bodyM" color={colors.textSecondary}>Your progress is private unless you choose to share it.</Txt>
       </View>
-      <Row gap={10}>
-        <Button label="Apple" kind="secondary" style={{ flex: 1 }} onPress={() => setError('Apple sign-in arrives with the first store build.')} />
-        <Button label="Google" kind="secondary" style={{ flex: 1 }} onPress={async () => {
-          setError(null);
-          if (!googleOn) { setError('Google sign-in isn’t switched on yet — use email for now.'); return; }
-          try { if (await signInWithGoogle(null)) router.push('/about'); } catch (e) { setError((e as Error).message); }
-        }} />
-      </Row>
+      {/* Only sign-in methods that are switched on for this project are shown. */}
+      {googleOn && (
+        <>
+          <Button label="Continue with Google" kind="secondary" onPress={async () => {
+            setError(null);
+            try { if (await signInWithGoogle(null)) router.push('/about'); } catch (e) { setError((e as Error).message); }
+          }} />
+          <Txt v="caption" color={colors.textTertiary} center>or with email</Txt>
+        </>
+      )}
       <Input label="Name" value={name} onChangeText={(t) => set({ name: t })} placeholder="Your first name" />
-      <Input label="Email" value={email} onChangeText={(t) => set({ email: t })} placeholder="you@example.com" />
+      <Input label="Email" value={email} onChangeText={(t) => set({ email: t })} placeholder="you@example.com" email />
       <Input label="Password" value={password} onChangeText={setPassword} placeholder="At least 8 characters" secure />
       {error && <Txt v="bodyS" color={colors.danger}>{error}</Txt>}
     </Screen>

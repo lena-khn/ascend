@@ -4,93 +4,60 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1080">
 <title>ASCEND Play screenshots</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=block" rel="stylesheet">
 <style>
-  /* Google Play phone screenshot: 1080 x 1920 (9:16). Brand: ascend-website (Archivo, #0A0A0A / #EDEDEA). */
-  :root { --ink: #0A0A0A; --paper: #EDEDEA; --paper-2: #F6F5F2; --muted: #5A5A56; --soft: #8C8C87; }
+  /* Google Play phone screenshot, 1080 x 1920. Flat brand colours from the website: no gradients,
+     glass or glow. The real app screen is the hero. */
+  :root { --ink: #0A0A0A; --paper: #EDEDEA; --muted: #5A5A56; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--paper); }
-  body { font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; }
+  body { font-family: Archivo, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; }
 
-  .slide { position: relative; width: 1080px; height: 1920px; overflow: hidden;
-    background: radial-gradient(1100px 900px at 50% 78%, #FFFFFF 0%, var(--paper-2) 38%, var(--paper) 72%); }
-  .slide.dark { background: radial-gradient(1000px 900px at 50% 70%, #1A1A1A 0%, #0D0D0D 55%, #070707 100%); color: #EDEDEA; }
+  .slide { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--paper); color: var(--ink); }
+  .slide.dark { background: var(--ink); color: var(--paper); }
 
-  .top { position: absolute; left: 88px; right: 88px; top: 112px; }
-  .brand { display: flex; align-items: center; gap: 16px; font-weight: 800; font-stretch: 100%; font-size: 30px; letter-spacing: .22em; text-transform: uppercase; }
-  .brand img { width: 52px; height: 52px; border-radius: 13px; }
-  h1 { margin-top: 44px; font-weight: 850; font-stretch: 62%; text-transform: uppercase; font-size: 138px; line-height: .9; letter-spacing: -.005em; }
-  h1.long { font-size: 120px; }
-  p.sub { margin-top: 30px; font-size: 40px; line-height: 1.3; color: var(--muted); font-weight: 400; max-width: 860px; }
-  .dark p.sub { color: #B9B9B4; }
+  .top { position: absolute; left: 96px; right: 96px; top: 150px; }
+  h1 { font-weight: 850; font-stretch: 62%; text-transform: uppercase; font-size: 150px; line-height: .88; letter-spacing: -.01em; }
+  p.sub { margin-top: 34px; font-size: 40px; line-height: 1.3; color: var(--muted); max-width: 820px; }
+  .dark p.sub { color: #9C9C97; }
 
-  /* Glass plate behind the phone */
-  .plate { position: absolute; left: 60px; right: 60px; top: 700px; bottom: -80px; border-radius: 72px;
-    background: linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,.35));
-    border: 1.5px solid rgba(255,255,255,.9); box-shadow: 0 30px 80px rgba(20,20,18,.06), inset 0 1px 0 rgba(255,255,255,.9); backdrop-filter: blur(20px); }
-  .dark .plate { background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)); border-color: rgba(255,255,255,.10); box-shadow: none; }
-
-  /* Phone */
-  .phone { position: absolute; left: 50%; width: 820px; transform: translateX(-50%); border-radius: 92px; padding: 20px;
-    background: linear-gradient(160deg, #2A2A2A, #0B0B0B 40%, #1C1C1C);
-    box-shadow: 0 2px 0 1px #3A3A3A inset, 0 60px 120px rgba(10,10,10,.28), 0 18px 40px rgba(10,10,10,.18); }
-  .dark .phone { box-shadow: 0 2px 0 1px #3A3A3A inset, 0 60px 140px rgba(0,0,0,.7); }
-  .phone .screen { position: relative; border-radius: 74px; overflow: hidden; background: #000; aspect-ratio: 1170 / 2532; }
-  .phone .screen img { display: block; width: 100%; margin-top: 84px; }
-  .phone .island { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); width: 170px; height: 48px; border-radius: 30px; background: #000; z-index: 2; }
-
-  /* Small chip pointing at the benefit (only real values from the screen) */
-  .chip { position: absolute; display: flex; align-items: center; gap: 14px; padding: 22px 30px; border-radius: 28px; font-size: 32px; font-weight: 600;
-    background: rgba(255,255,255,.78); border: 1.5px solid rgba(255,255,255,.95); backdrop-filter: blur(18px);
-    box-shadow: 0 20px 50px rgba(10,10,10,.12); color: var(--ink); z-index: 5; }
-  .chip b { font-weight: 850; font-stretch: 75%; font-size: 44px; }
-  .chip small { display: block; font-size: 24px; font-weight: 500; color: var(--soft); }
-
-  /* Final slide */
-  .final .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 80px; }
-  .final .mark { margin-top: 150px; width: 168px; height: 168px; border-radius: 40px; box-shadow: 0 30px 80px rgba(0,0,0,.6), 0 0 0 1.5px rgba(255,255,255,.08); }
-  .final h1 { margin-top: 56px; font-size: 150px; }
-  .final .cta { margin-top: 46px; display: inline-flex; align-items: center; gap: 18px; padding: 30px 52px; border-radius: 4px; background: #EDEDEA; color: #0A0A0A;
-    font-weight: 800; font-size: 32px; letter-spacing: .14em; text-transform: uppercase; }
-  .final .phone { width: 680px; }
+  /* Plain phone: black body, thin edge, screen bleeding off the bottom. */
+  .phone { position: absolute; left: 50%; width: 800px; transform: translateX(-50%); border-radius: 96px; padding: 18px; background: #0A0A0A;
+    box-shadow: 0 0 0 2px #2B2B2B inset; }
+  .dark .phone { box-shadow: 0 0 0 2px #333 inset; }
+  .phone .screen { border-radius: 80px; overflow: hidden; background: #000; }
+  .phone .screen img { display: block; width: 100%; margin-top: 70px; }
 </style>
 </head>
 <body>
 <div id="root"></div>
 <script>
 const S = [
-  { h: 'Become your<br>best self.', s: 'Build discipline. Transform your habits. Level up your life.', img: 'home.png', top: 650 },
-  { h: 'Your plan.<br>Built for you.', s: 'Answer a few questions and know exactly what to do next.', img: 'plan.png', top: 650 },
-  { h: 'Level up in<br>real life.', s: 'Complete missions, earn XP and unlock new achievements.', img: 'character.png', top: 650 },
-  { h: 'Small actions.<br>Big transformation.', s: 'Build consistency and track your daily streaks.', img: 'stats.png', top: 690, long: true },
-  { h: 'See how far<br>you’ve come.', s: 'Track your progress, celebrate milestones and keep improving.', img: 'rank.png', top: 650 },
-  { h: 'Grow stronger<br>together.', s: 'Join challenges, compete with friends and climb the rankings.', img: 'challenge.png', top: 650 },
-  { h: 'Every day is a<br>new level.', s: 'Train your body, sharpen your mind and build discipline.', img: 'journey.png', top: 650 },
+  { h: 'Become your<br>best self.', s: 'Build discipline. Transform your habits. Level up your life.', img: 'home.png' },
+  { h: 'Rank is earned.<br>Not bought.', s: 'Challenges, streaks and live leaderboards with people who show up.', img: 'challenge2.png', dark: true, imgTop: -176 },
+  { h: 'Grow stronger<br>together.', s: 'Shared streaks. Group challenges. Nobody does it alone.', img: 'challenge.png', dark: true },
+  { h: 'Your plan.<br>Built for you.', s: 'Answer a few questions. Know exactly what to do next.', img: 'plan.png' },
+  { h: 'Level up in<br>real life.', s: 'Complete missions, earn XP, unlock achievements.', img: 'character.png' },
+  { h: 'Small actions.<br>Big change.', s: 'Build consistency and track your streaks.', img: 'stats.png' },
+  { h: 'Every day is a<br>new level.', s: 'Train your body, sharpen your mind, build discipline.', img: 'journey.png' },
+  { h: 'Your next<br>chapter starts<br>now.', s: 'Stop waiting. Start becoming.', img: 'home.png', dark: true },
 ];
 const n = Number(new URLSearchParams(location.search).get('s') || 1);
-const root = document.getElementById('root');
-const phone = (img, top) => `<div class="phone" style="top:${top}px"><div class="island"></div><div class="screen"><img src="../raw/${img}"></div></div>`;
-if (n <= S.length) {
-  const x = S[n - 1];
-  root.innerHTML = `<section class="slide">
-    <div class="plate"></div>
-    <div class="top"><div class="brand"><img src="../../../assets/images/icon.png">Ascend</div><h1 class="${x.long ? 'long' : ''}">${x.h}</h1><p class="sub">${x.s}</p></div>
-    ${phone(x.img, x.top)}
-    ${x.chip ? `<div class="chip" style="left:${x.chip.left}px;top:${x.chip.top}px;gap:34px">${x.chip.html}</div>` : ''}
-  </section>`;
-} else {
-  root.innerHTML = `<section class="slide dark final">
-    <div class="plate" style="top:1060px"></div>
-    <div class="center">
-      <img class="mark" src="../../../assets/images/icon.png">
-      <h1>Your next chapter<br>starts now.</h1>
-      <p class="sub">Stop waiting. Start becoming.</p>
-      <div class="cta">Download Ascend</div>
-    </div>
-    ${phone('home.png', 1150)}
-  </section>`;
-}
+const x = S[n - 1];
+document.getElementById('root').innerHTML = `<section class="slide${x.dark ? ' dark' : ''}">
+  <div class="top"><h1>${x.h}</h1><p class="sub">${x.s}</p></div>
+  <div class="phone"><div class="screen"><img src="../raw/${x.img}" style="${x.imgTop != null ? `margin-top:${x.imgTop}px` : ''}"></div></div>
+</section>`;
+// Fit: shrink the headline until it uses exactly its intended lines, then sit the phone 64px below the text.
+document.fonts.ready.then(() => {
+  const h = document.querySelector('h1'); const lines = x.h.split('<br>').length;
+  let size = 150;
+  const lh = () => parseFloat(getComputedStyle(h).lineHeight);
+  while (size > 96 && h.getBoundingClientRect().height > lh() * lines + 4) { size -= 4; h.style.fontSize = size + 'px'; }
+  const bottom = document.querySelector('.top').getBoundingClientRect().bottom;
+  document.querySelector('.phone').style.top = Math.round(bottom + 64) + 'px';
+  document.body.dataset.ready = '1';
+});
 </script>
 </body>
 </html>

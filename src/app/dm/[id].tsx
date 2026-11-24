@@ -85,7 +85,12 @@ function Thread({ id, me }: { id: string; me: string }) {
     });
     markSeen();
     const sub = AppState.addEventListener('change', (st) => { if (st === 'active') { markSeen(); refreshReceipts(); } });
-    const tick = setInterval(() => setTyping((t) => Object.fromEntries(Object.entries(t).filter(([, at]) => Date.now() - at < 6000))), 2000);
+    // Expire stale "typing…" flags. Keep the same object when nothing expired, so the whole chat
+    // (and every visible bubble) isn't re-rendered every 2 seconds for nothing.
+    const tick = setInterval(() => setTyping((t) => {
+      const live = Object.entries(t).filter(([, at]) => Date.now() - at < 6000);
+      return live.length === Object.keys(t).length ? t : Object.fromEntries(live);
+    }), 2000);
     return () => { alive = false; liveRef.current?.stop(); sub.remove(); clearInterval(tick); };
   }, [id, me, markSeen, refreshReceipts, refreshReactions]);
 
@@ -165,6 +170,12 @@ function Thread({ id, me }: { id: string; me: string }) {
   const pinned = (info?.pinned ?? []).map((p) => msgs.find((m) => m.id === Number(p))).filter(Boolean) as chat.Msg[];
   const menuMine = menu?.sender_id === me;
   const myReaction = (mid: number) => reactions.find((r) => r.message_id === mid && r.user_id === me)?.emoji;
+  // Reactions grouped per message once, instead of filtering the whole list for every row on every render.
+  const reactionsBy = useMemo(() => {
+    const by = new Map<number, typeof reactions>();
+    for (const r of reactions) { const l = by.get(r.message_id); if (l) l.push(r); else by.set(r.message_id, [r]); }
+    return by;
+  }, [reactions]);
 
   return (
     <View style={{ flex: 1 }}>
@@ -220,7 +231,7 @@ function Thread({ id, me }: { id: string; me: string }) {
           renderItem={({ item }) => item.kind === 'day'
             ? <Txt v="caption" color={colors.textTertiary} center style={{ paddingVertical: 8 }}>{item.label}</Txt>
             : <Bubble m={item.m} me={me} group={!!info?.is_group} nameOf={nameOf} tick={tickFor(item.m)}
-                reactions={reactions.filter((r) => r.message_id === item.m.id)} onLong={() => item.m.kind !== 'system' && !item.m.deleted_at && setMenu(item.m)}
+                reactions={reactionsBy.get(item.m.id) ?? NO_REACTIONS} onLong={() => item.m.kind !== 'system' && !item.m.deleted_at && setMenu(item.m)}
                 onReact={(e) => run(async () => { await chat.react(me, item.m.id, myReaction(item.m.id) === e ? null : e); refreshReactions(msgs); })} />}
         />
       )}
@@ -276,6 +287,8 @@ function Thread({ id, me }: { id: string; me: string }) {
     </View>
   );
 }
+
+const NO_REACTIONS: { message_id: number; user_id: string; emoji: string }[] = [];
 
 function Bubble({ m, me, group, nameOf, tick, reactions, onLong, onReact }: { m: chat.Msg; me: string; group: boolean; nameOf: (u: string) => string; tick: string | null; reactions: { emoji: string; user_id: string }[]; onLong: () => void; onReact: (e: string) => void }) {
   if (m.kind === 'system') return <Txt v="caption" color={colors.textTertiary} center style={{ paddingVertical: 4 }}>{m.body}</Txt>;

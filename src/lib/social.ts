@@ -21,7 +21,8 @@ export const online = () => !!supabase;
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   if (!supabase) throw new Error('offline');
   const { data, error } = await supabase.rpc(fn, args);
-  if (error) throw new Error(error.message);
+  // PGRST202: the server doesn't have this function yet (app is newer than the backend).
+  if (error) throw new Error(error.code === 'PGRST202' ? 'This isn’t available yet. Please try again later.' : error.message);
   return data as T;
 }
 
@@ -105,7 +106,7 @@ export type PostKind = 'post' | 'progress' | 'question' | 'workout' | 'learning'
 export type Visibility = 'public' | 'friends' | 'private';
 export type Activity = { id: number; user_id: string; name: string; username: string | null; crest: Crest; kind: string; body: string; data: Record<string, unknown>; media: string[]; visibility: Visibility;
   shared_from: number | null; shared_body: string | null; shared_name: string | null; created_at: string; reactions: Record<string, number>; my_reaction: string | null; comments: number };
-export type Comment = { id: number; user_id: string; name: string; body: string; parent_id: number | null; created_at: string };
+export type Comment = { id: number; user_id: string; name: string; body: string; parent_id: number | null; created_at: string; edited_at?: string | null };
 
 /** Automatic posts from the app (level-ups, achievements, boss wins). */
 export const postActivity = (kind: string, body: string, data: Record<string, unknown> = {}, visibility: 'public' | 'friends' = 'friends') =>
@@ -120,10 +121,26 @@ export async function deletePost(id: number) {
   const { error } = await supabase.from('activity').delete().eq('id', id);
   if (error) throw new Error(error.message);
 }
+/** Edit your own post / reply (server checks author, spam rules and moderation state). */
+export const editPost = (id: number, body: string) => rpc<null>('post_edit', { p_id: id, p_body: body });
+export const editComment = (id: number, body: string) => rpc<null>('comment_edit', { p_id: id, p_body: body });
 export async function react(me: string, activityId: number, emoji: string | null) {
   if (!supabase) return;
   if (emoji) await supabase.from('activity_reactions').upsert({ activity_id: activityId, user_id: me, emoji });
   else await supabase.from('activity_reactions').delete().eq('activity_id', activityId).eq('user_id', me);
+}
+/**
+ * New posts as they're published. Realtime applies the same row-level security as reads, so this
+ * only ever delivers posts the viewer may see (their own, friends', followed or public ones).
+ * The callback gets the new post's id; the caller fetches it through the feed RPC (names, reactions).
+ */
+export function liveFeed(me: string, onNew: (id: number, author: string) => void) {
+  if (!supabase) return () => {};
+  const client = supabase;
+  const ch = userChannel(me, `feed:${Math.random().toString(36).slice(2)}`)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'activity' }, (p) => { const r = p.new as { id: number; user_id: string }; onNew(r.id, r.user_id); })
+    .subscribe();
+  return () => { client.removeChannel(ch); };
 }
 export const fetchComments = (activityId: number) => rpc<Comment[]>('activity_comments_for', { p_activity: activityId });
 export async function addComment(me: string, activityId: number, body: string, parentId: number | null = null) {

@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Emblem, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
+import { BillingError, billingEnabled, loadPlans, purchase, restore, type Plan, type PlanOffer } from '@/lib/billing';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
 import { TEST_PURCHASES } from '@/lib/flags';
 import { useApp } from '@/store/app';
@@ -36,6 +37,39 @@ export default function Premium() {
   const [plan, setPlan] = useState<'annual' | 'monthly'>('annual');
   const [confirmed, setConfirmed] = useState(false);
   const f = feature ? FEATURES[feature] : null;
+  // 'play': real Google Play purchase, verified on our server. 'test': development build without
+  // billing (no money). 'soon': store build without billing configured.
+  const mode = billingEnabled() ? 'play' : TEST_PURCHASES ? 'test' : 'soon';
+  const [offers, setOffers] = useState<Partial<Record<Plan, PlanOffer>>>({});
+  const [busy, setBusy] = useState<null | 'buy' | 'restore'>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (mode !== 'play') return;
+    let alive = true;
+    loadPlans().then((o) => { if (alive) setOffers(o); }, (e: Error) => { if (alive) setError(e.message); });
+    return () => { alive = false; };
+  }, [mode]);
+  const price = (p: Plan) => offers[p]?.price ?? `$${PRICES[p]}`;
+
+  const buy = async () => {
+    if (mode === 'test') { s.setPremium(plan); setConfirmed(true); return; }
+    setBusy('buy'); setError(null);
+    try {
+      const e = await purchase(plan, offers[plan]);
+      if (e.premium) setConfirmed(true);
+      else setError('Google Play hasn’t confirmed the payment yet. Premium unlocks as soon as it does.');
+    } catch (e) {
+      if (!(e instanceof BillingError && e.code === 'cancelled')) setError((e as Error).message);
+    } finally { setBusy(null); }
+  };
+  const doRestore = async () => {
+    setBusy('restore'); setError(null);
+    try {
+      const e = await restore();
+      if (e?.premium) setConfirmed(true);
+      else setError('No active ASCEND Premium subscription was found for this Google account.');
+    } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
+  };
 
   if (confirmed) {
     return (
@@ -44,8 +78,8 @@ export default function Premium() {
           <Emblem size={64} />
           <Txt v="hudS" color={colors.accentLight}>PAYMENT CONFIRMED</Txt>
           <Txt v="displayM" center>Welcome to Premium</Txt>
-          <Txt v="bodyM" color={colors.textSecondary} center>{plan === 'annual' ? `$${PRICES.annual} billed yearly` : `$${PRICES.monthly} billed monthly`}. Renews {prettyDate(addDays(dateKey(), plan === 'annual' ? 365 : 30))}. Cancel any time in Profile → Subscription; you keep Premium until then.</Txt>
-          <Txt v="caption" color={colors.textTertiary} center>Development build: test purchase, no money charged.</Txt>
+          <Txt v="bodyM" color={colors.textSecondary} center>{(s.profile.premium?.plan ?? plan) === 'annual' ? `${price('annual')} billed yearly` : `${price('monthly')} billed monthly`}. Renews {prettyDate(s.profile.premium?.renews ?? addDays(dateKey(), plan === 'annual' ? 365 : 30))}. Cancel any time in Google Play → Subscriptions or Profile → Subscription; you keep Premium until then.</Txt>
+          {mode === 'test' && <Txt v="caption" color={colors.textTertiary} center>Development build: test purchase, no money charged.</Txt>}
         </View>
       </Screen>
     );
@@ -53,8 +87,13 @@ export default function Premium() {
 
   return (
     <Screen
-      footer={TEST_PURCHASES
-        ? <><Button label={`Continue · ${plan === 'annual' ? `$${PRICES.annual}/year` : `$${PRICES.monthly}/month`}`} onPress={() => { s.setPremium(plan); setConfirmed(true); }} /><Button label="Not now" kind="ghost" onPress={() => router.back()} /></>
+      footer={mode !== 'soon'
+        ? <>
+            {error && <Txt v="bodyS" color={colors.danger} center>{error}</Txt>}
+            <Button label={busy === 'buy' ? 'Opening Google Play…' : `Continue · ${plan === 'annual' ? `${price('annual')}/year` : `${price('monthly')}/month`}`} disabled={!!busy || (mode === 'play' && !offers[plan])} onPress={buy} />
+            {mode === 'play' && <Button label={busy === 'restore' ? 'Checking…' : 'Restore purchases'} kind="ghost" disabled={!!busy} onPress={doRestore} />}
+            <Button label="Not now" kind="ghost" onPress={() => router.back()} />
+          </>
         : <><Button label="Premium is coming soon" disabled /><Button label="Back" kind="ghost" onPress={() => router.back()} /></>}>
       <TopBar title="" />
       {f ? (
@@ -79,8 +118,8 @@ export default function Premium() {
             <Pressable key={p} onPress={() => { tap(); setPlan(p); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
               style={[{ flex: 1, padding: 16, gap: 6, borderRadius: radius.lg, borderWidth: on ? 1.5 : 1, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? colors.accentSoft : colors.bgSurface }, on && glow]}>
               <Txt v="hudS" color={on ? colors.accentLight : colors.textTertiary}>{p === 'annual' ? `YEARLY · SAVE ${SAVING}%` : 'MONTHLY'}</Txt>
-              <Txt v="hudL">${p === 'annual' ? PRICES.annual : PRICES.monthly}</Txt>
-              <Txt v="bodyS" color={colors.textSecondary}>{p === 'annual' ? `$${(PRICES.annual / 12).toFixed(2)}/month` : 'Cancel any time'}</Txt>
+              <Txt v="hudL">{price(p)}</Txt>
+              <Txt v="bodyS" color={colors.textSecondary}>{p === 'annual' ? (offers.annual ? 'Billed yearly' : `$${(PRICES.annual / 12).toFixed(2)}/month`) : 'Cancel any time'}</Txt>
             </Pressable>
           );
         })}
@@ -104,7 +143,7 @@ export default function Premium() {
         <Row gap={8}><Icon name="shield" size={16} color={colors.textSecondary} /><Txt v="headingS">Fair by design</Txt></Row>
         <Txt v="bodyS" color={colors.textSecondary}>Premium never sells XP, ranks or leaderboard spots. Health and safety guidance stays free for everyone.</Txt>
       </Card>
-      <Txt v="caption" color={colors.textTertiary} center>Auto-renews until cancelled. Manage or cancel in your app store account or Profile → Subscription. Prices may vary by country.</Txt>
+      <Txt v="caption" color={colors.textTertiary} center>Billed through Google Play. Auto-renews until cancelled. Manage or cancel any time in Google Play → Subscriptions or Profile → Subscription. Prices may vary by country.</Txt>
     </Screen>
   );
 }

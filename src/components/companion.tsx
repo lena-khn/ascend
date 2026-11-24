@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, { Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
 
 import { EagleMark } from '@/components/eagle';
@@ -20,6 +20,7 @@ export function Falcon({ mood = 'happy', size = 72 }: { mood?: Mood; size?: numb
   useEffect(() => {
     if (reduce || mood === 'sleepy') return;
     bob.value = withRepeat(withSequence(withTiming(-4, { duration: 900, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 900, easing: Easing.inOut(Easing.quad) })), -1, false);
+    return () => { cancelAnimation(bob); bob.value = 0; };
   }, [bob, reduce, mood]);
   const st = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }] }));
   const lift = mood === 'cheer' ? -size * 0.05 : 0;

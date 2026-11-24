@@ -10,6 +10,7 @@ import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
+import { useEntitlementSync } from '@/lib/billing';
 import { scheduleAll, syncCommunity, syncInbox, useNotificationRouting } from '@/lib/notify';
 import { ensureDevice } from '@/lib/e2ee';
 import { registerForPush, unregisterPush } from '@/lib/push';
@@ -65,6 +66,8 @@ function RootApp() {
     return () => { sub.remove(); clearInterval(timer); };
   }, [hydrated, userId]);
   useNotificationRouting();
+  // Premium mirrors the server entitlement (Google Play, verified on the server). No-op while billing is off.
+  useEntitlementSync(hydrated ? userId : null, hydrated && auth.status === 'signedOut');
 
   // Cloud sync while signed in (no-op until a Supabase project is connected).
   useEffect(() => {

@@ -16,7 +16,7 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
   habits: { label: 'Habits', icon: 'flame' },
   journey: { label: 'Journey', icon: 'target' },
-  community: { label: 'Social', icon: 'users' },
+  community: { label: 'Community', icon: 'users' },
   profile: { label: 'Profile', icon: 'user' },
 };
 const PAD = 6;

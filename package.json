@@ -23,6 +23,7 @@
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.5",
     "expo-haptics": "~58.0.8",
+    "expo-iap": "^6.5.1",
     "expo-image": "~58.0.18",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
@@ -62,9 +63,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs",
+    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs",
     "test:e2ee": "node --test tests/e2ee.test.ts tests/backup.test.ts",
-    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs",
+    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/play.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "private": true
