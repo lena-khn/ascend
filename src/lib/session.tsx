@@ -5,12 +5,13 @@
 // sure the signed-in person has a profile row. Every screen reads this shared state through
 // useAuth() / useSession() — nothing calls supabase.auth.getSession() on its own any more, so a
 // signed-in person is never shown a login prompt while the session is being restored.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Session, User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 
@@ -39,6 +40,26 @@ async function loadProfile(): Promise<Profile | null> {
   return ((data as Profile[] | null)?.[0]) ?? null;
 }
 
+// Where supabase-js keeps the session (its default key for this project).
+const SESSION_KEY = (() => {
+  try { return `sb-${new URL(process.env.EXPO_PUBLIC_SUPABASE_URL ?? '').hostname.split('.')[0]}-auth-token`; } catch { return ''; }
+})();
+
+/** The session saved on this device, read directly (used only when a refresh failed for network reasons). */
+async function savedSession(): Promise<Session | null> {
+  if (!SESSION_KEY) return null;
+  try {
+    const raw = await AsyncStorage.getItem(SESSION_KEY);
+    const s = raw ? (JSON.parse(raw) as Session & { currentSession?: Session }) : null;
+    return s?.currentSession ?? s; // older supabase-js versions nested it
+  } catch { return null; }
+}
+
+/** Offline / flaky network, as opposed to a revoked or invalid sign-in. */
+function isNetworkError(e: { name?: string; status?: number; message?: string }) {
+  return e.name === 'AuthRetryableFetchError' || e.status === 0 || /network|fetch|timed? ?out|offline/i.test(e.message ?? '');
+}
+
 const signOutHooks = new Set<(uid: string) => Promise<void>>();
 /** Work to do before signing out (e.g. stop push to this phone). */
 export function onBeforeSignOut(fn: (uid: string) => Promise<void>) { signOutHooks.add(fn); return () => { signOutHooks.delete(fn); }; }
@@ -52,12 +73,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
-    // 1) Restore the saved session (refreshing it if the access token expired).
-    supabase.auth.getSession().then(({ data }) => {
+    let retry: ReturnType<typeof setInterval> | null = null;
+    // 1) Restore the saved session (refreshing it if the access token expired). If the refresh fails
+    //    only because the phone is offline or the network is flaky, keep the saved account signed in
+    //    and try again later — never send a signed-in person back to the log-in screen for that.
+    const restore = async () => {
+      const { data, error } = await supabase!.auth.getSession();
       if (!alive) return;
-      setSession(data.session);
-      setStatus(data.session ? 'signedIn' : 'signedOut');
-    });
+      if (data.session) {
+        if (retry) { clearInterval(retry); retry = null; }
+        setSession(data.session); setStatus('signedIn');
+        return;
+      }
+      if (error && isNetworkError(error)) {
+        const saved = await savedSession();
+        if (!alive) return;
+        if (saved?.user?.id) {
+          setSession(saved); setStatus('signedIn');
+          retry ??= setInterval(restore, 30_000);
+          return;
+        }
+      }
+      if (retry) { clearInterval(retry); retry = null; }
+      setSession(null); setStatus('signedOut');
+    };
+    restore();
     // 2) Follow every change, including other tabs and automatic refreshes.
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (!alive) return;
@@ -65,7 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setStatus(s ? 'signedIn' : 'signedOut');
     });
-    return () => { alive = false; data.subscription.unsubscribe(); };
+    // Coming back to the app is a good moment to retry a refresh that failed while offline.
+    const appState = AppState.addEventListener('change', (st) => { if (st === 'active' && retry) restore(); });
+    return () => { alive = false; data.subscription.unsubscribe(); appState.remove(); if (retry) clearInterval(retry); };
   }, []);
 
   // Profile for the signed-in person (created on first sign-in by a database trigger).
