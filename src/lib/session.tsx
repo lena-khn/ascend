@@ -185,13 +185,26 @@ export async function signInWithGoogle(next?: string | null): Promise<boolean> {
   }
   const { data, error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } } });
   if (error || !data?.url) throw new Error(friendlyOAuth(error?.message ?? 'Google sign-in isn’t available right now.'));
-  const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-  if (res.type !== 'success') return false; // closed or cancelled
-  await completeFromUrl(res.url);
-  return true;
+  // Catch the return link ourselves too: on Android the browser can report "closed" a moment
+  // before the link back into the app arrives, which used to drop a finished Google sign-in.
+  let returned: string | null = null;
+  const sub = Linking.addEventListener('url', ({ url }) => { if (isAuthReturn(url)) returned = url; });
+  try {
+    const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    let url: string | null = res.type === 'success' ? res.url : returned;
+    for (let i = 0; !url && i < 15; i++) { await new Promise((r) => setTimeout(r, 200)); url = returned; }
+    if (!url) return false; // closed or cancelled
+    await completeFromUrl(url);
+    return true;
+  } finally { sub.remove(); }
 }
 
-const handledCodes = new Set<string>();
+/** A link back into the app carrying a sign-in result (code or error). */
+const isAuthReturn = (url: string) => url.includes('auth-callback') && /[?&#](code|error_description)=/.test(url);
+
+// One exchange per code, shared by everyone who sees it (the Google sheet and the /auth-callback
+// screen can both receive the same link) — the second caller waits for the first one's result.
+const exchanges = new Map<string, Promise<void>>();
 /** Finish sign-in from a callback URL (?code=… for PKCE, or #access_token=… for older links). */
 export async function completeFromUrl(url: string): Promise<void> {
   if (!supabase) throw new Error('Accounts aren’t connected in this build.');
@@ -202,15 +215,19 @@ export async function completeFromUrl(url: string): Promise<void> {
   if (err) throw new Error(friendlyOAuth(err.replace(/\+/g, ' ')));
   const code = q.get('code');
   if (code) {
-    if (handledCodes.has(code)) return; // the same link can render twice; exchange it once
-    handledCodes.add(code);
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (error) {
-      // Already signed in (e.g. another render finished first)? Then all is well.
-      const { data } = await supabase.auth.getSession();
-      if (!data.session) throw new Error(friendlyOAuth(error.message));
+    let run = exchanges.get(code);
+    if (!run) {
+      run = (async () => {
+        const { error } = await supabase!.auth.exchangeCodeForSession(code);
+        if (error) {
+          // Already signed in (e.g. another path finished first)? Then all is well.
+          const { data } = await supabase!.auth.getSession();
+          if (!data.session) throw new Error(friendlyOAuth(error.message));
+        }
+      })();
+      exchanges.set(code, run);
     }
-    return;
+    return run;
   }
   const access = h.get('access_token'), refresh = h.get('refresh_token');
   if (access && refresh) {

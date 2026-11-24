@@ -15,15 +15,23 @@ import { colors } from '@/theme';
  * Exchanges the one-time code for a session, restores progress, and continues to `next`.
  */
 export default function AuthCallback() {
-  const url = Linking.useLinkingURL();
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const linked = Linking.useLinkingURL();
+  const { next, code, error_description } = useLocalSearchParams<{ next?: string; code?: string; error_description?: string }>();
   const auth = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [exchanged, setExchanged] = useState(false);
+  // The route's own parameters are the most reliable source; the raw link covers #token links.
+  const url = code ? `?code=${encodeURIComponent(code)}`
+    : error_description ? `?error_description=${encodeURIComponent(error_description)}`
+    : linked;
 
   useEffect(() => {
     if (!url) return;
-    completeFromUrl(url).then(() => setExchanged(true), (e: Error) => setError(e.message));
+    completeFromUrl(url).then(() => setExchanged(true), (e: Error) => {
+      // A link without details while already signed in (e.g. the Google sheet finished first) is fine.
+      if (auth.status === 'signedIn') setExchanged(true); else setError(e.message);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
   // Once the shared session says we're signed in, continue automatically.
