@@ -18,7 +18,7 @@ export function Groups({ me }: { me: string }) {
   return (
     <>
       <Button label="Create a server" icon="plus" onPress={() => router.push('/server/new' as never)} />
-      <TextInput value={q} onChangeText={setQ} placeholder="Search community servers" placeholderTextColor={colors.textTertiary} accessibilityLabel="Search servers"
+      <TextInput maxFontSizeMultiplier={1.3} value={q} onChangeText={setQ} placeholder="Search community servers" placeholderTextColor={colors.textTertiary} accessibilityLabel="Search servers"
         style={[type.bodyM, { height: 44, paddingHorizontal: 16, borderRadius: radius.pill, color: colors.textPrimary, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
       {mine.length > 0 && <><SectionHeader title="Your servers" />{mine.map((s) => <Item key={s.id} s={s} />)}</>}
       <SectionHeader title={q.trim() ? 'Results' : 'Made by the community'} />

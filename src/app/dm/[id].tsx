@@ -193,7 +193,7 @@ function Thread({ id, me }: { id: string; me: string }) {
       </Row>
       {search !== null && (
         <View style={{ paddingHorizontal: gutter, paddingBottom: 8, gap: 4 }}>
-          <TextInput autoFocus value={search} onChangeText={setSearch} placeholder="Search loaded messages" placeholderTextColor={colors.textTertiary} style={[type.bodyM, { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, color: colors.textPrimary, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
+          <TextInput maxFontSizeMultiplier={1.3} autoFocus value={search} onChangeText={setSearch} placeholder="Search loaded messages" placeholderTextColor={colors.textTertiary} style={[type.bodyM, { height: 40, paddingHorizontal: 14, borderRadius: radius.pill, color: colors.textPrimary, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
           <Txt v="caption" color={colors.textTertiary}>Search runs on this device — the server can’t read your messages.{older !== 'end' ? ' Scroll up to load older ones.' : ''}</Txt>
         </View>
       )}

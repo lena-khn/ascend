@@ -162,7 +162,7 @@ export function useGoogleEnabled() {
 
 /** Where to go after signing in: the page the person wanted, else home (or onboarding if new on this device). */
 export function afterSignIn(next: string | null | undefined, onboarded: boolean) {
-  const safe = next && next.startsWith('/') && !next.startsWith('//') && !/^\/(log-in|sign-up|auth-callback)/.test(next) ? next : null;
+  const safe = next && next.startsWith('/') && !next.startsWith('//') && !/^\/(log-in|sign-up|auth-callback|forgot-password|reset-password)/.test(next) ? next : null;
   router.replace((safe ?? (onboarded ? '/' : '/about')) as never);
 }
 
@@ -190,13 +190,29 @@ export async function signInWithGoogle(next?: string | null): Promise<boolean> {
   let returned: string | null = null;
   const sub = Linking.addEventListener('url', ({ url }) => { if (isAuthReturn(url)) returned = url; });
   try {
-    const res = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    // Match on the bare callback address: Supabase rewrites the query (…?code=…&next=…), so the
+    // full redirectTo (…?next=…) never matched and the sheet always reported "closed".
+    const res = await WebBrowser.openAuthSessionAsync(data.url, callbackUrl());
     let url: string | null = res.type === 'success' ? res.url : returned;
     for (let i = 0; !url && i < 15; i++) { await new Promise((r) => setTimeout(r, 200)); url = returned; }
     if (!url) return false; // closed or cancelled
     await completeFromUrl(url);
     return true;
   } finally { sub.remove(); }
+}
+
+/**
+ * Resolves once the app is in the foreground (at most ~3 s later). The link back from the sign-in
+ * browser is delivered just before Android resumes the app, and a request sent in that moment can
+ * be held back with no time limit.
+ */
+function whenActive(): Promise<void> {
+  if (Platform.OS === 'web' || AppState.currentState === 'active') return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { sub.remove(); clearTimeout(timer); resolve(); };
+    const sub = AppState.addEventListener('change', (st) => { if (st === 'active') done(); });
+    const timer = setTimeout(done, 3000);
+  });
 }
 
 /** A link back into the app carrying a sign-in result (code or error). */
@@ -218,6 +234,7 @@ export async function completeFromUrl(url: string): Promise<void> {
     let run = exchanges.get(code);
     if (!run) {
       run = (async () => {
+        await whenActive(); // the return link can arrive while Android still treats the app as in the background
         const { error } = await supabase!.auth.exchangeCodeForSession(code);
         if (error) {
           // Already signed in (e.g. another path finished first)? Then all is well.
@@ -238,9 +255,54 @@ export async function completeFromUrl(url: string): Promise<void> {
   throw new Error('This link is missing its sign-in details.');
 }
 
+// ---- Forgot password -----------------------------------------------------------------------------
+
+/**
+ * Where the reset email sends people: ascend://reset-password in the app, <web origin>/reset-password
+ * on the web (exp://…/--/reset-password in Expo Go). Must be in the project's redirect allowlist.
+ */
+export const passwordResetUrl = () => Linking.createURL('/reset-password');
+
+/**
+ * Ask Supabase to email a password-reset link. Resolves the same way whether or not the address has
+ * an account (Supabase never says, and neither do we). Throws only for real failures: rate limits,
+ * offline, a misconfigured project.
+ */
+export async function sendPasswordReset(email: string): Promise<void> {
+  if (!supabase) throw new Error('Account recovery needs the backend, which isn’t connected in this build.');
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: passwordResetUrl() });
+  if (error) throw error;
+}
+
+/**
+ * Turn a reset link into a recovery session. Handles every link shape Supabase can send:
+ *  - ?code=… (PKCE, the default {{ .ConfirmationURL }} template; same device/browser only),
+ *  - ?token_hash=…&type=recovery (custom template; works on any device),
+ *  - #access_token=… (older implicit links), and ?error_description=… (expired / used links).
+ */
+export async function completeRecovery(url: string): Promise<void> {
+  if (!supabase) throw new Error('Account recovery needs the backend, which isn’t connected in this build.');
+  const query = url.includes('?') ? url.slice(url.indexOf('?') + 1).split('#')[0] : '';
+  const q = new URLSearchParams(query);
+  const tokenHash = q.get('token_hash');
+  if (tokenHash && !q.get('error_description')) {
+    let run = exchanges.get(tokenHash);
+    if (!run) {
+      run = (async () => {
+        const { error } = await supabase!.auth.verifyOtp({ token_hash: tokenHash, type: 'recovery' });
+        if (error) throw new Error(error.message);
+      })();
+      exchanges.set(tokenHash, run);
+    }
+    return run;
+  }
+  return completeFromUrl(url);
+}
+
 function friendlyOAuth(m: string) {
   if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Google sign-in isn’t switched on for this app yet.';
   if (/code verifier|flow state/i.test(m)) return 'That sign-in link was opened in a different browser or app. Start the sign-in again here.';
   if (/redirect/i.test(m) && /not allowed|mismatch/i.test(m)) return 'This app address isn’t allowed to receive sign-ins yet (redirect URL not configured).';
+  if (/timed? ?out|network request failed|failed to fetch|network/i.test(m)) return 'Couldn’t reach the server to finish signing in. Check your connection and try again.';
   return m;
 }

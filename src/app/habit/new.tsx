@@ -79,8 +79,11 @@ export default function HabitForm() {
     if (editing) {
       s.updateHabit(editing.id, data);
     } else {
-      const nid = s.addHabit(data);
+      const nid = s.addHabit(data, { byUser: true });
       if (f.routineId) useApp.setState((st) => ({ routines: st.routines.map((r) => (r.id === f.routineId ? { ...r, habitIds: [...r.habitIds, nid] } : r)) }));
+      // Land on Habits so the new habit is right there, wherever it was created from.
+      router.replace('/habits');
+      return;
     }
     goBack();
   };

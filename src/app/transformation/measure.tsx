@@ -37,7 +37,7 @@ export default function Measure() {
       {FIELDS.map((f) => (
         <Row key={f} between>
           <Txt v="bodyMStrong" style={{ width: 80 }}>{f[0].toUpperCase() + f.slice(1)}</Txt>
-          <TextInput value={v[f] ?? ''} onChangeText={(t) => setV({ ...v, [f]: t.replace(/[^0-9.]/g, '') })} keyboardType="decimal-pad" placeholder={last?.[f] ? String(last[f]) : '–'} placeholderTextColor={colors.textTertiary}
+          <TextInput maxFontSizeMultiplier={1.3} value={v[f] ?? ''} onChangeText={(t) => setV({ ...v, [f]: t.replace(/[^0-9.]/g, '') })} keyboardType="decimal-pad" placeholder={last?.[f] ? String(last[f]) : '–'} placeholderTextColor={colors.textTertiary}
             style={[type.hudM, { flex: 1, color: colors.textPrimary, height: 48, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlign: 'right' }]} />
           <Txt v="bodyS" color={colors.textTertiary} style={{ width: 28, textAlign: 'right' }}>{u(f)}</Txt>
         </Row>

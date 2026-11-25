@@ -25,29 +25,35 @@ export function NextMissionCard({ habit, index, total }: { habit: Habit; index: 
   const title = habit.useShort && info ? info.short.title : habit.title;
   const k = streakOf(habit, s);
   const why = info?.why ?? habit.why;
-  const meta = [`${minutes} min`, `+${XP.habit[habit.difficulty]} XP`, k.count > 0 ? `${k.count}-${k.unit} streak` : null].filter(Boolean).join('  ·  ');
+  const meta = [path.name, `${minutes} min`, `+${XP.habit[habit.difficulty]} XP`].join(' · ');
 
   return (
-    <Animated.View key={habit.id} entering={FadeIn.duration(250)} style={{ borderRadius: radius.xxl, padding: 20, gap: 18, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderStrong }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-          <Txt v="bodyS" color={colors.textSecondary}>{path.name}</Txt>
+    <Animated.View key={habit.id} entering={FadeIn.duration(250)} style={{ borderRadius: radius.xxl, padding: 20, gap: 16, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderStrong }}>
+      {/* Where you are in today's list: one bar per mission, filled up to this one */}
+      <View style={{ gap: 10 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <Txt v="bodyMStrong">{total > 1 ? 'Next up' : 'Today’s mission'}</Txt>
+          {total > 1 && <Txt v="bodyS" color={colors.textTertiary}>{index + 1} of {total}</Txt>}
         </View>
-        <Txt v="bodyS" color={colors.textTertiary}>Next up · {index + 1} of {total}</Txt>
+        {total > 1 && (
+          <View style={{ flexDirection: 'row', gap: 4 }}>
+            {Array.from({ length: total }, (_, i) => <View key={i} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: i < index ? colors.textSecondary : i === index ? colors.accent : colors.bgRaised }} />)}
+          </View>
+        )}
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <View style={{ width: 64, height: 64, borderRadius: 20, backgroundColor: tint(color, 0.16), alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={habit.icon} size={30} color={color} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ width: 52, height: 52, borderRadius: radius.lg, backgroundColor: tint(color, 0.14), alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name={habit.icon} size={24} color={color} />
         </View>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Txt v="displayM" numberOfLines={2}>{title}</Txt>
-          <Txt v="bodyS" color={colors.textSecondary}>{meta}</Txt>
+          <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>{meta}</Txt>
         </View>
       </View>
 
       {!!why && <Txt v="bodyM" color={colors.textSecondary} numberOfLines={2}>{why}</Txt>}
+      {k.count > 0 && <Txt v="bodyS" color={colors.textPrimary}>{k.count}-{k.unit} streak — keep it going.</Txt>}
 
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Start ${title}`} onPress={() => { tap(); router.push(`/mission/${habit.id}` as never); }}

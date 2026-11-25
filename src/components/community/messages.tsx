@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { EmptyPanel, PrivacyNote } from '@/components/community/empty';
 import { Icon } from '@/components/icon';
 import { Loading, PlayerAvatar, Segmented } from '@/components/social';
-import { Button, Card, Input, Row, Txt } from '@/components/ui';
+import { Button, Input, Row, Txt } from '@/components/ui';
 import * as chat from '@/lib/chat';
 import { ensureDevice } from '@/lib/e2ee';
 import { ago, fetchFriends, useLoad } from '@/lib/social';
@@ -51,7 +52,10 @@ export function Inbox({ me }: { me: string }) {
           }} />
         </>
       ) : inbox.loading ? <Loading /> : inbox.error ? <Loading error={inbox.error} /> : rows.length === 0 ? (
-        <Card style={{ alignItems: 'center', gap: 6 }}><Txt v="headingS">{tab === 'requests' ? 'No message requests' : 'No chats yet'}</Txt><Txt v="bodyS" color={colors.textSecondary} center>{tab === 'requests' ? 'Messages from people who aren’t your friends wait here until you accept.' : 'Message a friend from their profile, or start a group.'}</Txt></Card>
+        tab === 'requests'
+          ? <EmptyPanel icon="shield" title="No message requests" body="Messages from people who aren’t your friends wait here until you accept them." />
+          : <EmptyPanel icon="message" title="No chats yet" body="Message a friend from their profile, or bring a few friends together in a group."
+              secondary={{ label: 'Find friends', icon: 'users', onPress: () => router.setParams({ s: 'discover' } as never) }} primary={{ label: 'New group', icon: 'plus', onPress: () => setTab('group') }} />
       ) : (
         <View style={{ gap: 8 }}>
           {rows.map((r) => {
@@ -69,7 +73,7 @@ export function Inbox({ me }: { me: string }) {
           })}
         </View>
       )}
-      <Row gap={6} style={{ justifyContent: 'center' }}><Icon name="lock" size={11} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary} center>Chats are end-to-end encrypted. Choose who can message you in Privacy.</Txt></Row>
+      <PrivacyNote text="Chats are end-to-end encrypted. Choose who can message you." link="Privacy" onLink={() => router.push('/public-profile' as never)} />
     </>
   );
 }

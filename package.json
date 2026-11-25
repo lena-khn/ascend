@@ -63,9 +63,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs",
+    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs",
     "test:e2ee": "node --test tests/e2ee.test.ts tests/backup.test.ts",
-    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/play.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs",
+    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/play.test.ts tests/break.test.ts tests/auth.test.ts tests/net.test.ts tests/promo.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "private": true

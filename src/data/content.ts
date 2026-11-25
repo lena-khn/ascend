@@ -91,12 +91,17 @@ export const DAILY_QUESTS: QuestDef[] = [
 ];
 
 export type AchievementDef = { id: string; name: string; detail: string; rarity: 'rare' | 'epic' | 'legendary' };
+/** The first marks a new account works towards, in the order they usually come. */
+export const STARTER_ACHIEVEMENTS = ['first-habit', 'first-step', 'full-day', 'three-days', 'week-strong', 'first-level'] as const;
+
 export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'boss-first', name: 'Boss Slayer', detail: 'Defeat your first boss challenge', rarity: 'epic' },
-  { id: 'first-step', name: 'First Step', detail: 'Complete your first habit', rarity: 'rare' },
-  { id: 'full-day', name: 'Full Day', detail: 'Finish every planned habit in a day', rarity: 'rare' },
+  { id: 'first-habit', name: 'First Habit', detail: 'Create your first habit', rarity: 'rare' },
+  { id: 'first-step', name: 'First Step', detail: 'Complete your first mission', rarity: 'rare' },
+  { id: 'full-day', name: 'First Win', detail: 'Finish every planned habit in a day', rarity: 'rare' },
+  { id: 'first-level', name: 'First Level Up', detail: 'Reach level 2', rarity: 'rare' },
   { id: 'comeback', name: 'Comeback', detail: 'Recover a missed day', rarity: 'rare' },
-  { id: 'week-strong', name: 'Week Strong', detail: '7-day streak', rarity: 'epic' },
+  { id: 'week-strong', name: 'Seven-Day Discipline', detail: 'Seven successful days in a row', rarity: 'epic' },
   { id: 'milestone', name: 'Milestone', detail: 'Reach a goal milestone', rarity: 'rare' },
   { id: 'goal-done', name: 'Goal Crusher', detail: 'Complete a goal', rarity: 'epic' },
   { id: 'rookie', name: 'Rookie', detail: 'Reach the Rookie rank', rarity: 'rare' },
@@ -104,7 +109,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'contract', name: 'Signed', detail: 'Sign your Winter Arc contract', rarity: 'rare' },
   { id: 'month-strong', name: 'Iron Will', detail: '30-day streak', rarity: 'legendary' },
   { id: 'arc-complete', name: 'Arc Complete', detail: 'Finish a 90-day season', rarity: 'legendary' },
-  { id: 'three-days', name: 'Momentum', detail: 'Three days in a row', rarity: 'rare' },
+  { id: 'three-days', name: 'Three-Day Consistency', detail: 'Three successful days in a row', rarity: 'rare' },
   { id: 'first-workout', name: 'First Rep', detail: 'Log your first workout', rarity: 'rare' },
   { id: 'pr', name: 'New Best', detail: 'Beat a personal record', rarity: 'epic' },
   { id: 'pages-100', name: 'Hundred Pages', detail: 'Read 100 pages in ASCEND', rarity: 'rare' },
@@ -134,8 +139,26 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'promise-90', name: 'Promise Kept · 90', detail: 'Reach the end of a 90-day promise', rarity: 'legendary' },
   { id: 'promise-180', name: 'Promise Kept · 180', detail: 'Reach the end of a 180-day promise', rarity: 'legendary' },
   { id: 'promise-365', name: 'Promise Kept · 365', detail: 'Reach the end of a year-long promise', rarity: 'legendary' },
+  // Break Bad Habits. Names stay general so a shared achievement never reveals which habit.
+  { id: 'break-start', name: 'Taking Control', detail: 'Name a habit you want to change', rarity: 'rare' },
+  { id: 'urge-first', name: 'Urge Surfer', detail: 'Ride out an urge with the urge tool', rarity: 'rare' },
+  { id: 'urge-10', name: 'Steady Hand', detail: 'Handle 10 urges with the urge tool', rarity: 'epic' },
+  { id: 'self-comeback', name: 'Got Back Up', detail: 'Back in control the day after a setback', rarity: 'rare' },
+  { id: 'control-7', name: 'Seven Days in Control', detail: '7 days in a row in control of a habit you chose', rarity: 'rare' },
+  { id: 'control-30', name: 'Thirty Days in Control', detail: '30 days in a row in control of a habit you chose', rarity: 'epic' },
+  { id: 'control-90', name: 'Ninety Days in Control', detail: '90 days in a row in control of a habit you chose', rarity: 'legendary' },
+  // Quit Counter. Same rule: the name never says what someone is quitting.
+  { id: 'quit-start', name: 'A Clean Start', detail: 'Start a quit timer', rarity: 'rare' },
+  { id: 'quit-24h', name: 'First 24 Hours', detail: 'Reach the 24-hour milestone on a quit timer', rarity: 'rare' },
+  { id: 'quit-7', name: 'One Week Strong', detail: 'Reach 7 days on a quit timer', rarity: 'rare' },
+  { id: 'quit-30', name: 'One Month Strong', detail: 'Reach 30 days on a quit timer', rarity: 'epic' },
+  { id: 'quit-90', name: 'Ninety Days Strong', detail: 'Reach 90 days on a quit timer', rarity: 'epic' },
+  { id: 'quit-365', name: 'One Year Strong', detail: 'Reach a full year on a quit timer', rarity: 'legendary' },
+  { id: 'break-challenge', name: 'Self-Control Challenge', detail: 'Complete a self-control challenge', rarity: 'epic' },
   ...PATH_ACHIEVEMENTS,
 ];
+/** Self-control achievements are personal: never auto-posted to friends' feeds. */
+export const PRIVATE_ACHIEVEMENTS = new Set(['break-start', 'urge-first', 'urge-10', 'self-comeback', 'control-7', 'control-30', 'control-90', 'break-challenge', 'quit-start', 'quit-24h', 'quit-7', 'quit-30', 'quit-90', 'quit-365']);
 
 /** Sample public profiles for leaderboards until the backend is connected. */
 

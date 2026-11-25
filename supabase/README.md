@@ -37,8 +37,9 @@ Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test rep
 3. Dashboard settings:
    - Realtime → Settings: turn **off** “Allow public access to channels”.
    - Authentication → URL Configuration → Redirect URLs: `ascend://**`, `exp://**`, `http://localhost:8081/**`
-     and your production web address.
+     and your production web address. (These cover `/auth-callback` and `/reset-password`; see “Password reset” below.)
    - Authentication → Sign In / Providers → Email: minimum password length 8.
+   - Password reset email: see “Password reset” below.
    - Google (optional): create a Google Cloud OAuth *Web* client with redirect URI
      `https://<your-ref>.supabase.co/auth/v1/callback`, then enable Google in Supabase with its ID and secret.
 4. First admin: `update public.profiles set role = 'admin' where id = '<user id>';`
@@ -49,6 +50,45 @@ Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test rep
    `insert into private.app_config values ('push_url', 'https://<ref>.supabase.co/functions/v1/push'), ('push_secret', '<same>');`
 
 7. Premium billing (Google Play): follow [`../store/billing-setup.md`](../store/billing-setup.md).
+
+## Password reset (forgot password)
+
+How it works: Log in → **Forgot password?** opens `/forgot-password`, which calls
+`supabase.auth.resetPasswordForEmail(email, { redirectTo })` (`sendPasswordReset` in `src/lib/session.tsx`).
+`redirectTo` is `Linking.createURL('/reset-password')`:
+
+| Where | Redirect the email link returns to |
+|---|---|
+| Installed app (dev build / store) | `ascend://reset-password?code=…` |
+| Web | `<web origin>/reset-password?code=…` (e.g. `http://localhost:8081/reset-password`) |
+| Expo Go | `exp://<host>/--/reset-password?code=…` |
+
+`/reset-password` exchanges the one-time code (PKCE; `PASSWORD_RECOVERY` event), asks for the new password
+twice (8+ characters), calls `supabase.auth.updateUser({ password })` and leaves the person signed in.
+The screen always says “if an account exists, we sent a link”, so it never reveals which emails have accounts.
+No database tables, migrations or Edge Functions are involved — it's all Supabase Auth.
+
+Dashboard steps (Authentication):
+
+1. **URL Configuration → Site URL**: your production web address (e.g. `https://<your web domain>`).
+   Supabase falls back to it when a redirect isn't allowed, so a wrong value sends people to the wrong place.
+2. **URL Configuration → Redirect URLs** — add (or keep, if the wildcards above are there):
+   - `ascend://reset-password` (or `ascend://**`)
+   - `http://localhost:8081/reset-password` (or `http://localhost:8081/**`) for local web
+   - `https://<your web domain>/reset-password` for production web
+   - `exp://**` while testing in Expo Go
+3. **Emails → Reset password**: subject `Reset your ASCEND password`, body from
+   [`templates/recovery.html`](templates/recovery.html). Keep `{{ .ConfirmationURL }}` as the link.
+   *Alternative that works across devices:* use
+   `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery` as the link instead; `/reset-password`
+   verifies that with `verifyOtp` (needs an `https` redirect, since mail apps often won't open `ascend://` links directly).
+4. **Emails → SMTP Settings**: the built-in mailer only sends a few emails per hour and only to team members.
+   Set up custom SMTP (Resend, Postmark, SES…) before launch, then raise **Rate Limits → emails per hour**.
+5. **Sign In / Providers → Email**: minimum password length 8 (the app checks 8 as well). Optional: “Secure password change”
+   and leaked-password protection — the app shows a friendly message for both.
+
+Supabase limits a reset email to one per address per 60 s; the app shows a matching resend countdown and
+handles the 429 “rate limit” answers.
 
 ## Tests (no Supabase needed)
 

@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
+import { withTimeouts } from '@/lib/net';
+
 // The ONE Supabase client for the whole app (auth, database, storage, realtime). Never create
 // another one. Setup per https://docs.expo.dev/guides/using-supabase (SDK 58):
 //   * session persisted in AsyncStorage (localStorage on the web) and refreshed automatically,
@@ -16,6 +18,8 @@ export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, flowType: 'pkce' },
+        // Time limits + retries: Android's networking otherwise waits forever (src/lib/net.ts).
+        global: { fetch: withTimeouts((...args) => fetch(...args)) },
       })
     : null;
 

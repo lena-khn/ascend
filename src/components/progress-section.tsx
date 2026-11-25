@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 import { CategoryChart } from '@/components/category-chart';
 import { CharacterCard } from '@/components/character';
 import { Icon } from '@/components/icon';
-import { ProgressBar, StatTile } from '@/components/rpg';
+import { ProgressBar } from '@/components/rpg';
 import { Card, Row, SectionHeader, tap, Txt } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { ACHIEVEMENTS } from '@/data/content';
@@ -30,19 +30,26 @@ export function ProgressSection() {
       <SectionHeader title="Your progress" />
       <CharacterCard onPress={() => router.push('/character')} />
 
-      <Row gap={10}>
-        <StatTile value={String(weekDone)} label="Check-ins · 7d" icon="check" />
-        <StatTile value={weekXp.toLocaleString('en-US')} label="XP · 7d" icon="bolt" />
-        <StatTile value={String(streak(s))} label="Day streak" icon="flame" />
-      </Row>
-      <Card><WeekBars days={7} /></Card>
+      {/* This week: three numbers and the bars in one panel, not four separate boxes. */}
+      <Card style={{ gap: 14 }}>
+        <Row gap={0} style={{ alignItems: 'stretch' }}>
+          {[[weekDone, 'check-ins'], [weekXp.toLocaleString('en-US'), 'XP this week'], [streak(s), 'day streak']].map(([v, l], i) => (
+            <View key={String(l)} style={{ flex: 1, minWidth: 0, paddingLeft: i ? 12 : 0, borderLeftWidth: i ? 1 : 0, borderColor: colors.borderSubtle }}>
+              <Txt v="hudL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{v}</Txt>
+              <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{l}</Txt>
+            </View>
+          ))}
+        </Row>
+        <View style={{ height: 1, backgroundColor: colors.borderSubtle }} />
+        <WeekBars days={7} />
+      </Card>
 
       <SectionHeader title="Skills" action="Skill tree" onAction={() => router.push('/tree' as never)} />
-      <Card style={{ gap: 12 }}>
+      <Card style={{ gap: 14 }}>
         {paths.map((p) => (
-          <Pressable key={p.id} onPress={() => router.push(`/tree/${p.id}` as never)} style={{ gap: 6 }}>
-            <Row between><Row gap={8}><Icon name={p.icon} size={16} color={pathColors[p.id]} /><Txt v="bodyMStrong">{p.name}</Txt></Row><Txt v="bodyS" color={colors.textSecondary}>Level {p.level}</Txt></Row>
-            <ProgressBar progress={p.xp > 0 ? p.progress : 0} height={6} color={pathColors[p.id]} />
+          <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={`${p.name}, level ${p.level}`} onPress={() => router.push(`/tree/${p.id}` as never)} style={{ gap: 6 }}>
+            <Row between><Txt v="bodyMStrong">{p.name}</Txt><Txt v="caption" color={colors.textTertiary}>LV {p.level}</Txt></Row>
+            <ProgressBar progress={p.xp > 0 ? p.progress : 0} height={3} color={pathColors[p.id]} />
           </Pressable>
         ))}
       </Card>

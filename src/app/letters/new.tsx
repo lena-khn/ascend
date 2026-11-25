@@ -37,7 +37,7 @@ export default function NewLetter() {
     <Screen footer={<Button label={`Seal until ${prettyDate(openOn)}`} icon="lock" disabled={text.trim().length < 10} onPress={seal} />}>
       <TopBar title="Letter to future me" right={<Pressable onPress={leave} hitSlop={8}><Txt v="bodyS" color={colors.textSecondary}>Cancel</Txt></Pressable>} />
       <Txt v="bodyM" color={colors.textSecondary}>{first ? 'Day one. Tell the future you what today feels like, what you’re afraid of, and what you hope they’ll have done.' : 'What do you want the future you to remember about right now?'}</Txt>
-      <TextInput value={text} onChangeText={setText} multiline autoFocus placeholder={`Dear me in ${days} days,`} placeholderTextColor={colors.textTertiary}
+      <TextInput maxFontSizeMultiplier={1.3} value={text} onChangeText={setText} multiline autoFocus placeholder={`Dear me in ${days} days,`} placeholderTextColor={colors.textTertiary}
         style={[type.bodyL, { color: colors.textPrimary, minHeight: 260, padding: 18, lineHeight: 26, borderRadius: radius.xl, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', textAlignVertical: 'top' }]} />
 
       <Txt v="bodyS" color={colors.textSecondary}>Open it in</Txt>

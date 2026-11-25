@@ -168,8 +168,8 @@ function Today({ c, m, me, running, onDone }: { c: ch.ChallengeInfo; m: ch.Me; m
         </>
       ) : running && !m.today_done && m.today_status !== 'pending' && !restToday && (
         <>
-          {c.track === 'timed' && <TextInput value={minutes} onChangeText={(t) => setMinutes(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={`Minutes (at least ${c.min_minutes})`} placeholderTextColor={colors.textTertiary} accessibilityLabel="Minutes" style={[type.bodyM, inputStyle]} />}
-          {(c.track === 'reflection' || c.track === 'proof') && <TextInput value={text} onChangeText={setText} multiline maxLength={500} placeholder={c.track === 'reflection' ? 'What did you do or learn today?' : 'Optional note'} placeholderTextColor={colors.textTertiary} accessibilityLabel="Note" style={[type.bodyM, inputStyle, { minHeight: 72, textAlignVertical: 'top', paddingTop: 10 }]} />}
+          {c.track === 'timed' && <TextInput maxFontSizeMultiplier={1.3} value={minutes} onChangeText={(t) => setMinutes(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder={`Minutes (at least ${c.min_minutes})`} placeholderTextColor={colors.textTertiary} accessibilityLabel="Minutes" style={[type.bodyM, inputStyle]} />}
+          {(c.track === 'reflection' || c.track === 'proof') && <TextInput maxFontSizeMultiplier={1.3} value={text} onChangeText={setText} multiline maxLength={500} placeholder={c.track === 'reflection' ? 'What did you do or learn today?' : 'Optional note'} placeholderTextColor={colors.textTertiary} accessibilityLabel="Note" style={[type.bodyM, inputStyle, { minHeight: 72, textAlignVertical: 'top', paddingTop: 10 }]} />}
           {c.requires_proof ? (
             minor ? <Txt v="bodyS" color={colors.textTertiary}>Photo proof is off for under-18 accounts, so this challenge can’t be recorded here.</Txt> : (
               <Row gap={8}>
@@ -253,7 +253,7 @@ function Teams({ c, me, onChange }: { c: ch.ChallengeInfo; me: string; onChange:
             </Row>
           ))}
           <Row gap={8}>
-            <TextInput value={name} onChangeText={setName} placeholder="New team name" placeholderTextColor={colors.textTertiary} accessibilityLabel="New team name" style={[type.bodyM, inputStyle, { flex: 1 }]} />
+            <TextInput maxFontSizeMultiplier={1.3} value={name} onChangeText={setName} placeholder="New team name" placeholderTextColor={colors.textTertiary} accessibilityLabel="New team name" style={[type.bodyM, inputStyle, { flex: 1 }]} />
             <Button label="Create" kind="secondary" disabled={name.trim().length < 2} onPress={async () => { try { await ch.createTeam(c.id, name.trim()); setName(''); t.reload(); onChange(); } catch (e) { setErr((e as Error).message); } }} />
           </Row>
           {err && <Txt v="bodyS" color={colors.danger}>{err}</Txt>}

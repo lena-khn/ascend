@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { backupMode, sealForUpload } from '@/lib/backup';
 import { openSnapshot, type SealedSnapshot } from '@/lib/backup-core';
+import { pullQuit, pushQuit } from '@/lib/quit-sync';
 import { supabase } from '@/lib/supabase';
 import { BOSSES } from '@/data/bosses';
 import { COSMETICS } from '@/data/cosmetics';
@@ -33,11 +34,14 @@ function publicCrest() {
   };
 }
 
-export function snapshot() {
+export function snapshot(opts: { encrypted?: boolean } = {}) {
   // Transformation data (promise, proof, photos, letters, measurements, check-in answers) stays
-  // on this device only and is never part of the cloud backup.
-  const { celebrations: _c, promises: _p, proofs: _pr, photos: _ph, letters: _l, measurements: _m, daily: _d, ...rest } = useApp.getState();
-  return JSON.parse(JSON.stringify(rest, (_k, v) => (typeof v === 'function' ? undefined : v)));
+  // on this device only and is never part of the cloud backup. Break Bad Habits records are
+  // sensitive too: they are only backed up inside an end-to-end encrypted backup, which the
+  // server cannot read, and never in a plain one. Quit Counter data follows the same rule (its timers
+  // and milestones have their own owner-only tables: src/lib/quit-sync.ts).
+  const { celebrations: _c, promises: _p, proofs: _pr, photos: _ph, letters: _l, measurements: _m, daily: _d, breaks, quit, ...rest } = useApp.getState();
+  return JSON.parse(JSON.stringify(opts.encrypted ? { ...rest, breaks, quit } : rest, (_k, v) => (typeof v === 'function' ? undefined : v)));
 }
 
 const hasLocalProgress = () => { const s = useApp.getState(); return s.profile.onboarded || s.habits.length > 0; };
@@ -96,16 +100,18 @@ export function startSync(userId: string): () => void {
     if (hasLocalProgress()) {
       // Never overwrite the backup with an empty device, and never replace an encrypted backup
       // from a device that hasn't been unlocked (sealForUpload returns null then).
-      const body = await sealForUpload(userId, snapshot()).catch(() => null);
+      const encrypted = (await backupMode(userId).catch(() => null))?.kind === 'encrypted';
+      const body = await sealForUpload(userId, snapshot({ encrypted })).catch(() => null);
       if (body) await client.from('user_snapshots').upsert({ user_id: userId, ...body, updated_at: new Date().toISOString() });
       // The row always exists (created at sign-up / by ensure_profile), so this is a plain update of your own
       // public card. Presence comes from heartbeat().
       await client.from('profiles').update({ name: s.profile.name, private_profile: s.profile.privateProfile, crest: publicCrest() }).eq('id', userId);
     }
     await pushXp();
+    await pushQuit(client, userId).catch(() => {});
   };
   const unsub = useApp.subscribe(() => { if (timer) clearTimeout(timer); timer = setTimeout(flush, 4000); });
-  flush();
+  pullQuit(client, userId).catch(() => {}).finally(flush);
   return () => { unsub(); if (timer) clearTimeout(timer); };
 }
 

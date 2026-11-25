@@ -126,7 +126,8 @@ describe('fair by design', () => {
       select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
        where n.nspname in ('public', 'private')
          and (p.prosrc ilike '%entitlement%' or p.prosrc ilike '%play_purchases%' or p.prosrc ilike '%premium_active%')`);
-    const allowed = new Set(['billing_apply_play', 'billing_token_owner', 'billing_mark_acknowledged', 'entitlement_refresh', 'premium_active']);
+    // check_promo_event: Premium popup analytics only accepts a 'subscribed' row for a verified entitlement.
+    const allowed = new Set(['billing_apply_play', 'billing_token_owner', 'billing_mark_acknowledged', 'entitlement_refresh', 'premium_active', 'check_promo_event']);
     assert.deepEqual(rows.map((r) => r.proname).filter((n) => !allowed.has(n)), []);
   });
 });

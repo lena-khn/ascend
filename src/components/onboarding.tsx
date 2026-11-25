@@ -3,7 +3,8 @@ import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Button, Screen, tap, Txt } from '@/components/ui';
+import { PressScale } from '@/components/motion';
+import { Button, Label, Screen, tap, Txt } from '@/components/ui';
 import { TOTAL_STEPS } from '@/store/onboarding';
 import { colors, glow, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
@@ -85,6 +86,35 @@ export function ChoiceBox({ label, sub, selected, onPress }: { label: string; su
 }
 
 /** Wrapping pill list for multi-select answers. */
+/**
+ * One-choice range picker (age): equal tiles in a frosted tray. The chosen tile fills white like
+ * ASCEND's primary button; the rest stay quiet. Never wraps — labels shrink to fit on small phones.
+ */
+export function RangeSelect({ label, note, options, value, onChange }: { label: string; note?: string; options: readonly string[]; value: string | null; onChange: (v: string) => void }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <Txt v="headingS">{label}</Txt>
+        {note && (
+          <Label v="caption" color={colors.textTertiary} style={{ flexShrink: 1 }}>{note}</Label>
+        )}
+      </View>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label}
+        style={{ flexDirection: 'row', gap: 4, padding: 4, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+        {options.map((o) => {
+          const on = value === o;
+          return (
+            <PressScale key={o} onPress={() => { tap(); onChange(o); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${o} years`} scaleTo={0.94}
+              style={[{ flex: 1, minWidth: 0, height: 44, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: on ? colors.accent : 'transparent' }]}>
+              <Label v="bodyMStrong" center color={on ? colors.textOnAccent : colors.textSecondary} style={{ alignSelf: 'stretch', fontVariant: ['tabular-nums'] }}>{o}</Label>
+            </PressScale>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
 export function PillSelect({ options, selected, onToggle }: { options: string[]; selected: string[]; onToggle: (v: string) => void }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

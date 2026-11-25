@@ -107,9 +107,9 @@ export default function Review() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {[...priorities, ...suggestions].map((p) => <Chip key={p} label={p} selected={priorities.includes(p)} onPress={() => toggle(p)} />)}
       </View>
-      <TextInput value={custom} onChangeText={setCustom} placeholder="Or write your own and press enter" placeholderTextColor={colors.textTertiary} onSubmitEditing={() => { if (custom.trim()) { toggle(custom.trim()); setCustom(''); } }}
+      <TextInput maxFontSizeMultiplier={1.3} value={custom} onChangeText={setCustom} placeholder="Or write your own and press enter" placeholderTextColor={colors.textTertiary} onSubmitEditing={() => { if (custom.trim()) { toggle(custom.trim()); setCustom(''); } }}
         style={[type.bodyM, { color: colors.textPrimary, height: 50, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
-      <TextInput value={note} onChangeText={setNote} multiline placeholder="Anything else you noticed this week? (optional)" placeholderTextColor={colors.textTertiary}
+      <TextInput maxFontSizeMultiplier={1.3} value={note} onChangeText={setNote} multiline placeholder="Anything else you noticed this week? (optional)" placeholderTextColor={colors.textTertiary}
         style={[type.bodyM, { color: colors.textPrimary, minHeight: 80, padding: 14, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'top' }]} />
       <Txt v="caption" color={colors.textTertiary} center>Your focus shows on Home all next week. Saving records a personal milestone.</Txt>
     </Screen>

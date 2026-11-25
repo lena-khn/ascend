@@ -4,7 +4,8 @@
 //   POST /functions/v1/play-billing   (Authorization: Bearer <user's Supabase session JWT>)
 //   body: { "purchaseToken": "...", "productId": "ascend_premium" }
 //
-// Deploy with JWT verification ON (the default):  npx supabase functions deploy play-billing
+// Deploy with the legacy JWT check off; this function resolves the caller from their own session
+// token below and returns 401 otherwise:  npx supabase functions deploy play-billing --no-verify-jwt
 // Secrets:  GOOGLE_PLAY_SERVICE_ACCOUNT  the service-account JSON key (whole file contents)
 //           PLAY_PACKAGE_NAME            optional, defaults to com.r6studio.ascend
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided automatically.

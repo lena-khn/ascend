@@ -9,10 +9,10 @@ import { Inbox } from '@/components/community/messages';
 import { Rankings } from '@/components/community/rankings';
 import { Icon, type IconName } from '@/components/icon';
 import { SignedIn } from '@/components/social';
-import { Row, Screen, tap, Txt } from '@/components/ui';
+import { Label, Row, Screen, tap, Txt } from '@/components/ui';
 import * as chat from '@/lib/chat';
 import { fetchFriends, fetchNotes, subscribeNotes, useLoad } from '@/lib/social';
-import { colors, radius } from '@/theme';
+import { colors, fonts, radius } from '@/theme';
 
 const SECTIONS = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -68,8 +68,8 @@ function Hub({ me }: { me: string }) {
   return (
     <>
       <Row between style={{ paddingTop: 4 }}>
-        <Txt v="displayM">Community</Txt>
-        <Row gap={8}>
+        <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Community</Txt>
+        <Row gap={8} style={{ flexShrink: 0 }}>
           {section === 'messages' && (
             <Pressable accessibilityLabel="Encryption and privacy" onPress={() => router.push('/security' as never)} style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}><Icon name="lock" size={18} color={colors.textSecondary} /></Pressable>
           )}
@@ -87,9 +87,9 @@ function Hub({ me }: { me: string }) {
           const on = s.id === section;
           return (
             <Pressable key={s.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${s.label}${badge[s.id] ? `, ${badge[s.id]} new` : ''}`} onPress={() => go(s.id)}
-              style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 8, borderRadius: radius.lg, backgroundColor: on ? colors.bgRaised : 'transparent' }}>
+              style={{ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 8, paddingHorizontal: 1, borderRadius: radius.lg, backgroundColor: on ? colors.bgRaised : 'transparent' }}>
               <View><Icon name={s.icon} size={18} color={on ? colors.textPrimary : colors.textTertiary} strokeWidth={on ? 2.2 : 1.8} /><Count n={badge[s.id] ?? 0} /></View>
-              <Txt v="caption" numberOfLines={1} color={on ? colors.textPrimary : colors.textTertiary} style={{ fontSize: 10.5 }}>{s.label}</Txt>
+              <Label v="caption" color={on ? colors.textPrimary : colors.textTertiary} allowFontScaling={false} center style={{ fontSize: 10.5, alignSelf: 'stretch', fontFamily: on ? fonts.semibold : fonts.medium }}>{s.label}</Label>
             </Pressable>
           );
         })}

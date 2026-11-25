@@ -45,9 +45,9 @@ export default function Settings() {
         <Button label="Notification settings" kind="secondary" onPress={() => router.push('/notification-settings' as never)} />
         <Txt v="bodyS" color={colors.textTertiary}>No guilt messages. Ever.</Txt>
       </Card>
-      <SectionHeader title="Coach & motivation" />
+      <SectionHeader title="Tone & motivation" />
       <Card style={{ gap: 8 }}>
-        <Txt v="bodyS" color={colors.textSecondary}>Coach tone</Txt>
+        <Txt v="bodyS" color={colors.textSecondary}>Message tone</Txt>
         <Row gap={8}>{(['direct', 'supportive', 'calm'] as const).map((t) => <Chip key={t} label={t[0].toUpperCase() + t.slice(1)} selected={s.prefs.tone === t} onPress={() => s.setPrefs({ tone: t })} />)}</Row>
         <Line label="Motivational quotes" sub="Show quotes on Home and in reports" value={s.prefs.quotes} onChange={(v) => s.setPrefs({ quotes: v })} />
         <Line label="Calmer celebrations" sub="Skip small XP pop-ups; keep level-ups" value={s.prefs.reduceCelebrations} onChange={(v) => s.setPrefs({ reduceCelebrations: v })} />

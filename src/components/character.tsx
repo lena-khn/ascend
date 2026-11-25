@@ -69,24 +69,24 @@ export function CharacterCard({ onPress, compact }: { onPress?: () => void; comp
       style={({ pressed }) => [{ borderRadius: radius.xxl, overflow: 'hidden', borderWidth: 1.5, borderColor: c.frame, transform: [{ scale: pressed ? 0.99 : 1 }] }, c.effect > 0.6 && glow]}>
       <LinearGradient colors={c.bg} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ padding: 16, gap: 12 }}>
         <Row gap={14}>
-          <Crest stage={c.rk.index} size={compact ? 72 : 96} frame={c.frame} effect={c.effect} />
+          <Crest stage={c.rk.index} size={compact ? 64 : 80} frame={c.frame} effect={c.effect} />
           <View style={{ flex: 1, gap: 4 }}>
-            <Txt v="hudS" color={c.rk.rank.color}>{c.rk.rank.name.toUpperCase()} · {c.title.toUpperCase()}</Txt>
-            <Txt v="poster" numberOfLines={1} style={{ fontSize: compact ? 22 : 26 }}>{c.name}</Txt>
-            <Row gap={6} style={{ alignItems: 'flex-end' }}>
+            <Txt v="hudS" color={c.rk.rank.color} numberOfLines={1}>{c.rk.rank.name.toUpperCase()} · {c.title.toUpperCase()}</Txt>
+            <Txt v="poster" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} maxFontSizeMultiplier={1.05} style={{ fontSize: compact ? 20 : 24, lineHeight: compact ? 26 : 30 }}>{c.name}</Txt>
+            <Row gap={6} style={{ alignItems: 'baseline' }}>
               <Txt v="hudM">LV {c.lv.level}</Txt>
-              <Txt v="bodyS" color={colors.textSecondary}>{c.total.toLocaleString('en-US')} XP</Txt>
+              <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>{c.total.toLocaleString('en-US')} XP</Txt>
             </Row>
           </View>
         </Row>
         <ProgressBar progress={c.lv.progress} height={6} />
-        <Row between>
-          <Txt v="bodyS" color={colors.textSecondary}>{c.lv.toNext.toLocaleString('en-US')} XP to level {c.lv.level + 1}</Txt>
+        <Row between gap={8}>
+          <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>{c.lv.toNext.toLocaleString('en-US')} XP to level {c.lv.level + 1}</Txt>
           <Txt v="bodyS" color={colors.accentLight}>+{c.s.xp.filter((e) => e.date === todayKey()).reduce((a, e) => a + e.amount, 0)} today</Txt>
         </Row>
         {!compact && top.length > 0 && (
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
-            {top.map((p) => <View key={p.id} style={{ height: 24, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.glass, justifyContent: 'center' }}><Txt v="caption">{p.name} {p.level}</Txt></View>)}
+            {top.map((p) => <View key={p.id} style={{ minHeight: 26, paddingVertical: 3, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.glass, justifyContent: 'center' }}><Txt v="caption" numberOfLines={1} maxFontSizeMultiplier={1.1}>{p.name} {p.level}</Txt></View>)}
           </Row>
         )}
       </LinearGradient>

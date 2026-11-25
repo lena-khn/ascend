@@ -370,6 +370,21 @@ describe('challenges and rankings', () => {
     const friendsBoard = await as(db, A, `select * from public.leaderboard('friends', 'week', 10)`);
     assert.ok(friendsBoard.some((r) => r.user_id === B));
   });
+  test('today / week / month / all are separate windows; no XP in a window means not on that board', async () => {
+    // C earned XP only 3 days ago: on the week, month (if same month) and all-time boards, not today's.
+    await db.query(`insert into public.xp_events (user_id, day, amount, label, source, ref) values ($1, (now() at time zone 'utc')::date - 3, 120, 'Earlier', 'habit', 'ref-c-old')`, [C]);
+    const today = await as(db, A, `select * from public.leaderboard('global', 'today', 50)`);
+    assert.equal(today.some((r) => r.user_id === C), false, 'no XP today → not on today’s board');
+    assert.equal(today.find((r) => r.user_id === B).xp, 300);
+    const week = await as(db, A, `select * from public.leaderboard('global', 'week', 50)`);
+    assert.equal(week.find((r) => r.user_id === C).xp, 120);
+    const all = await as(db, A, `select * from public.leaderboard('global', 'all', 50)`);
+    assert.ok(all.find((r) => r.user_id === C).xp >= 120);
+    // Places follow XP and ties share a place.
+    for (let i = 1; i < week.length; i++) assert.ok(week[i - 1].xp >= week[i].xp && week[i - 1].place <= week[i].place);
+    const mine = await as(db, C, `select * from public.my_place('global', 'today')`);
+    assert.equal(mine.length, 0, 'my_place is empty when you have no XP in the window');
+  });
 });
 
 describe('load', () => {

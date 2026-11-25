@@ -51,6 +51,18 @@ export function season(now = new Date()) {
 // ---- Rankings -------------------------------------------------------------------------
 export const fetchBoard = (scope: string, period: string, limit = 100) => rpc<BoardRow[]>('leaderboard', { p_scope: scope, p_period: period, p_limit: limit });
 export const fetchMyPlace = async (scope: string, period: string) => (await rpc<{ place: number; players: number; xp: number }[]>('my_place', { p_scope: scope, p_period: period }))[0] ?? null;
+/**
+ * Fires when one of YOUR server-checked XP events is written or undone (RLS: realtime only ever
+ * delivers your own xp_events), so the board can re-rank right away.
+ */
+export function liveMyXp(me: string, onChange: () => void) {
+  if (!supabase) return () => {};
+  const client = supabase;
+  const ch = userChannel(me, `xp:${Math.random().toString(36).slice(2)}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'xp_events', filter: `user_id=eq.${me}` }, () => onChange())
+    .subscribe();
+  return () => { client.removeChannel(ch); };
+}
 export const fetchMyLeague = (uid: string) => rpc<LeagueId>('league_of', { uid });
 export const fetchLastSeason = async () => (await rpc<{ season: string; league: LeagueId; xp: number; place: number; players: number; next_league: LeagueId }[]>('my_last_season'))[0] ?? null;
 export const fetchGuildBoard = () => rpc<GuildRow[]>('guild_board', { p_limit: 50 });

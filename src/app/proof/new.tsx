@@ -1,26 +1,42 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
+import { Option, Tray } from '@/components/choice';
 import { Icon } from '@/components/icon';
-import { AREA_ICON, AREA_LABEL } from '@/components/transformation';
-import { Button, Card, Chip, Row, Screen, success, tap, Toggle, TopBar, Txt } from '@/components/ui';
+import { AREA_LABEL } from '@/components/transformation';
+import { Button, Card, Row, Screen, success, tap, Toggle, TopBar, Txt } from '@/components/ui';
 import { categoryById } from '@/data/habits';
 import { dateKey } from '@/lib/dates';
 import { isArchived } from '@/lib/habits';
 import { pickMedia, removeMedia, type Picked } from '@/lib/media';
 import { isDone, useApp, type PhotoAngle, type Proof, type ProofArea } from '@/store/app';
-import { colors, radius, type } from '@/theme';
+import { colors, fonts, radius, type } from '@/theme';
 
 type Kind = Proof['kind'];
-const KINDS: { id: Kind; label: string; icon: 'image' | 'play' | 'note' | 'chart' | 'lock' }[] = [
-  { id: 'photo', label: 'Photo', icon: 'image' },
-  { id: 'video', label: 'Video', icon: 'play' },
-  { id: 'note', label: 'Reflection', icon: 'note' },
-  { id: 'number', label: 'Number', icon: 'chart' },
-  { id: 'journal', label: 'Private journal', icon: 'lock' },
+const KINDS: { id: Kind; label: string }[] = [
+  { id: 'photo', label: 'Photo' },
+  { id: 'video', label: 'Video' },
+  { id: 'note', label: 'Note' },
+  { id: 'number', label: 'Number' },
+  { id: 'journal', label: 'Journal' },
 ];
+const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+
+/** A one-line pill for horizontal lists; long names are cut with … instead of overflowing. */
+function Pill({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={label}
+      style={{ maxWidth: 220, height: 38, justifyContent: 'center', paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: on ? colors.accent : colors.glassBorder, backgroundColor: on ? colors.accent : colors.glassCard }}>
+      <Txt v="bodyS" numberOfLines={1} maxFontSizeMultiplier={1.15} color={on ? colors.textOnAccent : colors.textPrimary} style={{ fontFamily: on ? fonts.semibold : fonts.medium }}>{label}</Txt>
+    </Pressable>
+  );
+}
+
+function Heading({ children }: { children: string }) {
+  return <Txt v="headingS" style={{ marginTop: 4 }}>{children}</Txt>;
+}
 const UNITS = ['pages', 'minutes', 'reps', 'km', 'kg', 'hours', 'chapters'];
 const ANGLES: PhotoAngle[] = ['front', 'side', 'back', 'face'];
 const goBack = () => { if (router.canGoBack()) router.back(); else router.replace('/transformation' as never); };
@@ -68,25 +84,18 @@ export default function NewProof() {
 
       {!angle && (
         <>
-          <Txt v="bodyS" color={colors.textSecondary}>For</Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            <Chip label="Anything else" selected={!habitId} onPress={() => setHabitId(undefined)} />
-            {[...doneToday, ...(habit && !doneToday.includes(habit) ? [habit] : [])].map((h) => <Chip key={h.id} label={h.title} selected={habitId === h.id} onPress={() => { setHabitId(h.id); setArea(areaOf(h.pillar)); }} />)}
-          </View>
-          <Txt v="bodyS" color={colors.textSecondary}>Type of proof</Txt>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {KINDS.map((k) => (
-              <Pressable key={k.id} onPress={() => { tap(); setKind(k.id); setMedia(null); }} accessibilityState={{ selected: kind === k.id }}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: kind === k.id ? colors.accentSoft : colors.glassCard, borderWidth: 1, borderColor: kind === k.id ? colors.accent : colors.glassBorder }}>
-                <Icon name={k.icon} size={14} color={kind === k.id ? colors.accent : colors.textSecondary} /><Txt v="bodyS" color={kind === k.id ? colors.textPrimary : colors.textSecondary}>{k.label}</Txt>
-              </Pressable>
-            ))}
-          </View>
+          <Heading>For</Heading>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+            <Pill label="Anything" on={!habitId} onPress={() => setHabitId(undefined)} />
+            {[...doneToday, ...(habit && !doneToday.includes(habit) ? [habit] : [])].map((h) => <Pill key={h.id} label={h.title} on={habitId === h.id} onPress={() => { setHabitId(h.id); setArea(areaOf(h.pillar)); }} />)}
+          </ScrollView>
+          <Heading>Type</Heading>
+          <Tray>{KINDS.map((k) => <Option key={k.id} label={k.label} on={kind === k.id} onPress={() => { setKind(k.id); setMedia(null); }} />)}</Tray>
         </>
       )}
 
       {angle && (
-        <Row gap={8}>{ANGLES.map((a) => <Chip key={a} label={`${a[0].toUpperCase()}${a.slice(1)}`} selected={angle === a} onPress={() => setAngle(a)} />)}</Row>
+        <Tray>{ANGLES.map((a) => <Option key={a} label={cap(a)} on={angle === a} onPress={() => setAngle(a)} />)}</Tray>
       )}
 
       {(kind === 'photo' || kind === 'video') && (minor && (angle || area === 'body') ? (
@@ -100,13 +109,12 @@ export default function NewProof() {
               )}
             </View>
           ) : (
-            <View style={{ height: 180, borderRadius: radius.xl, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-              <Icon name={kind === 'video' ? 'play' : 'image'} size={30} color={colors.textTertiary} />
-              <Txt v="bodyS" color={colors.textTertiary}>{angle ? 'Same spot, same light, same pose as last time' : kind === 'video' ? 'Up to 30 seconds' : 'Workout, desk, page, plate…'}</Txt>
+            <View style={{ height: 160, borderRadius: radius.xl, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 }}>
+              <Txt v="bodyS" color={colors.textTertiary} center>{angle ? 'Same spot, same light, same pose as last time.' : kind === 'video' ? 'Up to 30 seconds.' : 'Your workout, desk, page or plate.'}</Txt>
             </View>
           )}
           <Row gap={8}>
-            <Button label="Camera" kind="secondary" icon="image" style={{ flex: 1, height: 46 }} onPress={() => pick('camera')} />
+            <Button label="Camera" kind="secondary" style={{ flex: 1, height: 46 }} onPress={() => pick('camera')} />
             <Button label="Library" kind="secondary" style={{ flex: 1, height: 46 }} onPress={() => pick('library')} />
           </Row>
         </View>
@@ -114,31 +122,32 @@ export default function NewProof() {
 
       {kind === 'number' && (
         <View style={{ gap: 10 }}>
-          <TextInput value={value} onChangeText={(t) => setValue(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.textTertiary}
+          <TextInput maxFontSizeMultiplier={1.3} value={value} onChangeText={(t) => setValue(t.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" placeholder="0" placeholderTextColor={colors.textTertiary}
             style={[type.hudXL, { color: colors.textPrimary, textAlign: 'center', paddingVertical: 10, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{UNITS.map((u) => <Chip key={u} label={u} selected={unit === u} onPress={() => setUnit(u)} />)}</View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+            {UNITS.map((u) => <Pill key={u} label={u} on={unit === u} onPress={() => setUnit(u)} />)}
+          </ScrollView>
         </View>
       )}
 
-      <TextInput value={text} onChangeText={setText} multiline placeholder={kind === 'journal' ? 'Write freely. Only you will ever see this.' : kind === 'note' ? 'What did you do? How did it feel?' : 'Caption (optional)'} placeholderTextColor={colors.textTertiary}
+      <TextInput maxFontSizeMultiplier={1.3} value={text} onChangeText={setText} multiline placeholder={kind === 'journal' ? 'Write freely. Only you will ever see this.' : kind === 'note' ? 'What did you do? How did it feel?' : 'Caption (optional)'} placeholderTextColor={colors.textTertiary}
         style={[type.bodyM, { color: colors.textPrimary, minHeight: kind === 'note' || kind === 'journal' ? 140 : 60, padding: 14, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'top' }]} />
 
       {!angle && (
         <>
-          <Txt v="bodyS" color={colors.textSecondary}>Area</Txt>
-          <Row gap={8}>{(['body', 'mind', 'skills', 'other'] as ProofArea[]).map((a) => <Chip key={a} label={AREA_LABEL[a]} selected={area === a} onPress={() => setArea(a)} />)}</Row>
+          <Heading>Area</Heading>
+          <Tray>{(['body', 'mind', 'skills', 'other'] as ProofArea[]).map((a) => <Option key={a} label={AREA_LABEL[a]} on={area === a} onPress={() => setArea(a)} />)}</Tray>
         </>
       )}
 
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Icon name={share && !sensitive ? 'users' : 'lock'} size={18} color={colors.textSecondary} />
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <Txt v="bodyMStrong">{share && !sensitive ? 'Share the words with friends' : 'Private'}</Txt>
-          <Txt v="caption" color={colors.textTertiary}>{sensitive ? 'Body photos, journals and private habits always stay private.' : 'Photos and videos never leave this device. Friends would only see a short line of text.'}</Txt>
+          <Txt v="bodyS" color={colors.textTertiary}>{sensitive ? 'Body photos, journals and private habits always stay private.' : 'Photos and videos never leave this device. Friends would only see a short line of text.'}</Txt>
         </View>
         {!sensitive && <Toggle value={share} onChange={setShare} label="Share with friends" />}
       </Card>
-      <Row gap={6}><Icon name={AREA_ICON[area]} size={12} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>Proof adds to your timeline. XP comes from showing up, not from uploads.</Txt></Row>
+      <Txt v="caption" color={colors.textTertiary} center>Proof adds to your timeline. XP comes from showing up, not from uploads.</Txt>
     </Screen>
   );
 }

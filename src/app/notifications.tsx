@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Chip, IconButton, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
+import { IconButton, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
 import { addDays, dateKey } from '@/lib/dates';
 import { CAT_LABEL } from '@/lib/notify';
 import { useApp, type Noti, type NotiCat } from '@/store/app';
@@ -47,6 +47,36 @@ function Item({ n }: { n: Noti }) {
   );
 }
 
+/** Category filter: icon, label and a small unread badge. Selected is solid white, like ASCEND's primary buttons. */
+function FilterChip({ label, icon, count, selected, onPress }: { label: string; icon: IconName; count: number; selected: boolean; onPress: () => void }) {
+  const fg = selected ? colors.textOnAccent : colors.textSecondary;
+  return (
+    <Pressable accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={`${label}${count ? `, ${count} unread` : ''}`} onPress={() => { tap(); onPress(); }}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingLeft: 12, paddingRight: count ? 6 : 14, borderRadius: radius.pill, borderWidth: 1,
+        backgroundColor: selected ? colors.accent : colors.bgSurface, borderColor: selected ? colors.accent : colors.borderSubtle, opacity: pressed ? 0.75 : 1 })}>
+      <Icon name={icon} size={14} color={fg} />
+      <Txt v="bodyMStrong" color={selected ? colors.textOnAccent : colors.textPrimary} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Txt>
+      {count > 0 && (
+        <View style={{ minWidth: 20, height: 20, paddingHorizontal: 6, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: selected ? colors.textOnAccent : colors.bgRaised }}>
+          <Txt v="caption" color={selected ? colors.accent : colors.textPrimary} maxFontSizeMultiplier={1.1} style={{ fontVariant: ['tabular-nums'] }}>{count > 99 ? '99+' : count}</Txt>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Small secondary action (mark read, clear). */
+function ActionPill({ icon, label, onPress, disabled }: { icon: IconName; label: string; onPress: () => void; disabled?: boolean }) {
+  const fg = disabled ? colors.textTertiary : colors.textPrimary;
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} hitSlop={6} onPress={() => { tap(); onPress(); }}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.bgElevated, opacity: pressed ? 0.7 : 1 })}>
+      <Icon name={icon} size={13} color={fg} />
+      <Txt v="bodyS" color={fg} numberOfLines={1} maxFontSizeMultiplier={1.2}>{label}</Txt>
+    </Pressable>
+  );
+}
+
 /** The notification centre: everything the app has told you, by category, newest first. */
 export default function NotificationCentre() {
   const s = useApp();
@@ -75,16 +105,20 @@ export default function NotificationCentre() {
         </Pressable>
       )}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
-        {CATS.map((c) => <Chip key={c} label={`${c === 'all' ? 'All' : CAT_LABEL[c]}${unread(c) ? ` · ${unread(c)}` : ''}`} selected={cat === c} onPress={() => setCat(c)} />)}
+      {/* Only categories that have something in them (plus the one you're on), so the row stays short. */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}>
+        {CATS.filter((c) => c === 'all' || c === cat || s.inbox.some((n) => n.cat === c)).map((c) => (
+          <FilterChip key={c} label={c === 'all' ? 'All' : CAT_LABEL[c]} icon={c === 'all' ? 'bell' : ICON[c]} count={unread(c)} selected={cat === c} onPress={() => setCat(c)} />
+        ))}
       </ScrollView>
 
       {list.length > 0 && (
         <Row between>
-          <Pressable hitSlop={8} disabled={!unread(cat)} onPress={() => { tap(); s.markAllRead(cat === 'all' ? undefined : cat); }}>
-            <Txt v="bodyS" color={unread(cat) ? colors.textPrimary : colors.textTertiary}>Mark all as read</Txt>
-          </Pressable>
-          <Pressable hitSlop={8} onPress={clear}><Txt v="bodyS" color={colors.textTertiary}>Clear history</Txt></Pressable>
+          <Txt v="bodyS" color={colors.textTertiary}>{unread(cat) ? `${unread(cat)} unread` : 'All read'}</Txt>
+          <Row gap={8}>
+            <ActionPill icon="check" label="Mark all read" disabled={!unread(cat)} onPress={() => s.markAllRead(cat === 'all' ? undefined : cat)} />
+            <ActionPill icon="trash" label="Clear" onPress={clear} />
+          </Row>
         </Row>
       )}
 

@@ -1,0 +1,24 @@
+<!--
+  ASCEND password-reset email. Paste into Supabase Dashboard -> Authentication -> Emails ->
+  "Reset password" (subject: "Reset your ASCEND password"). See supabase/README.md -> Password reset.
+
+  {{ .ConfirmationURL }} goes through Supabase, which checks the token and then sends the person to
+  the redirect the app asked for (ascend://reset-password or <web origin>/reset-password) with a
+  one-time ?code=. The app must be opened on the same device/browser that asked for the email.
+-->
+<div style="background:#000;padding:32px 16px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#fff">
+  <div style="max-width:440px;margin:0 auto">
+    <h1 style="font-size:22px;margin:0 0 12px">Reset your ASCEND password</h1>
+    <p style="font-size:15px;line-height:1.5;color:#b3b3b3;margin:0 0 24px">
+      Someone (hopefully you) asked to reset the password for {{ .Email }}.
+      Open this link on the phone or browser where you asked for it.
+    </p>
+    <p style="margin:0 0 24px">
+      <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#fff;color:#000;text-decoration:none;font-weight:600;font-size:15px;padding:14px 24px;border-radius:999px">Set a new password</a>
+    </p>
+    <p style="font-size:13px;line-height:1.5;color:#808080;margin:0">
+      The link works once and expires in 1 hour. If you didn't ask for this, ignore this email —
+      your password and progress stay exactly as they are.
+    </p>
+  </div>
+</div>

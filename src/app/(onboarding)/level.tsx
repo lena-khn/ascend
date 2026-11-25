@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
-import { OnboardingStep, OptionRow, PillSelect } from '@/components/onboarding';
+import { OnboardingStep, OptionRow, RangeSelect } from '@/components/onboarding';
 import { Txt } from '@/components/ui';
 import { AGE_RANGES } from '@/data/goals';
 import { nextStep, useDraft } from '@/store/onboarding';
@@ -24,8 +24,9 @@ export default function Level() {
             onPress={() => { d.setIn('fitness', { level: l.id }); d.setIn('study', { level: l.study }); }} />
         ))}
       </View>
-      <Txt v="headingS" style={{ marginTop: 8 }}>Your age</Txt>
-      <PillSelect options={[...AGE_RANGES]} selected={d.age ? [d.age] : []} onToggle={(v) => d.set({ age: v })} />
+      <View style={{ marginTop: 8 }}>
+        <RangeSelect label="Your age" note="Only used to shape your plan" options={AGE_RANGES} value={d.age || null} onChange={(v) => d.set({ age: v })} />
+      </View>
       {d.age === '13–17' && <Txt v="bodyS" color={colors.textSecondary}>Your plan stays age-appropriate.</Txt>}
     </OnboardingStep>
   );

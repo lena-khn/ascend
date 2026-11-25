@@ -67,7 +67,7 @@ function Manage({ me }: { me: string }) {
           <Input label="Passphrase (at least 10 characters)" value={pass} onChangeText={setPass} secure />
           <Input label="Repeat it" value={pass2} onChangeText={setPass2} secure />
           <Txt v="caption" color={colors.textTertiary}>Use something different from your account password. A few random words work well.</Txt>
-          <Button label={busy ? 'Encrypting…' : 'Turn on encryption'} disabled={busy || pass.length < 10 || pass !== pass2 || !onboarded} onPress={() => run(async () => setShownKey(await enableEncryptedBackup(me, pass, snapshot())), 'Encryption is on. Your backup was replaced with an encrypted one.')} />
+          <Button label={busy ? 'Encrypting…' : 'Turn on encryption'} disabled={busy || pass.length < 10 || pass !== pass2 || !onboarded} onPress={() => run(async () => setShownKey(await enableEncryptedBackup(me, pass, snapshot({ encrypted: true }))), 'Encryption is on. Your backup was replaced with an encrypted one.')} />
           {!onboarded && <Txt v="caption" color={colors.textTertiary}>Finish setting up the app first.</Txt>}
         </>
       )}

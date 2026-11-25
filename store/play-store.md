@@ -8,12 +8,12 @@ Status as of 24 Nov 2026. Nothing has been uploaded to Play Console yet. This pa
 |---|---|
 | Package (application ID) | `com.r6studio.ascend` |
 | App name on device | ASCEND |
-| Version name / code | 1.0.0 / 9 (EAS increments the code on every production build) |
+| Version name / code | 1.0.0 / 13 (EAS increments the code on every production build) |
 | Format | Android App Bundle (`.aab`), EAS profile `production` |
 | Target / min / compile SDK | 36 / 24 / 37. Play requires target 36 for new apps since 31 Aug 2026, so this passes |
 | Signing | EAS-managed upload key (stored on Expo's servers, never in the repo). Enrol in **Play App Signing**, which is the default for new apps. Google then holds the app signing key and the EAS key is only the upload key |
 | Backend | Supabase production `pjboihymcwdunfifnwcb`. The app only contains the **publishable** key. No service-role key or secrets are in the app |
-| EAS build | https://expo.dev/accounts/lianazenins-team/projects/ascend/builds/1e4b34c2-db8b-49e2-8876-ec316e683c58 |
+| EAS build | https://expo.dev/accounts/lianazenins-team/projects/ascend/builds/5a30cf00-05f4-4af2-9f2f-e5d10b2ec1bf (versionCode 13, 25 Nov 2026). AAB: https://expo.dev/artifacts/eas/DfPMYc4A9XDjxQw86goWBYt5ZwW6eKdsSNZwRY0Gqyg.aab |
 
 ### Android permissions in the release manifest
 `INTERNET`, `VIBRATE`, `MODIFY_AUDIO_SETTINGS`, `POST_NOTIFICATIONS` (asked only when the person turns reminders on), `RECEIVE_BOOT_COMPLETED` (re-schedules reminders after a restart), and `CAMERA` (only when taking a progress or proof photo).

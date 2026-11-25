@@ -25,7 +25,36 @@ import {
   streakOf,
   totalDone,
 } from '@/lib/habits';
+import {
+  canMark,
+  challengeProgress,
+  challengeXp,
+  cleanDays,
+  COMEBACK_XP,
+  CONTROL_MILESTONES,
+  currentRun,
+  EMPTY_BREAKS,
+  URGE_XP,
+  URGE_XP_PER_DAY,
+  type BadHabit,
+  type BreakChallenge,
+  type BreakState,
+  type DayMark,
+  type UrgeLog,
+} from '@/lib/break-core';
 import { removeMedia } from '@/lib/media';
+import {
+  applySetback,
+  dueMilestones,
+  editStart,
+  EMPTY_QUIT,
+  newTimer,
+  quitText,
+  type QuitLog,
+  type QuitNotif,
+  type QuitState,
+  type QuitTimer,
+} from '@/lib/quit-core';
 import { online, postActivity } from '@/lib/social';
 import {
   capAward,
@@ -232,7 +261,7 @@ type State = {
   dayReflections: DayReflection[];
   skipped: Record<string, string[]>; // habitId -> dates moved off (not missed)
   bestStreak: number;
-  adaptDismissed: string[]; // coach suggestions the user said no to
+  adaptDismissed: string[]; // adaptive suggestions the user said no to
   comebackStart: string | null; // first day back after 3+ missed days
   character: { title: string; frame: string; background: string; effect: string };
   bosses: Record<string, { start: string; stage: number; wonAt?: number }>;
@@ -250,6 +279,8 @@ type State = {
   inbox: Noti[]; // newest first
   notif: NotifSettings;
   notifMeta: { lastPlace?: number; lastLeague?: string; lastPromo?: number; seen: string[] }; // change detection
+  breaks: BreakState; // Break Bad Habits: private, device-only unless the backup is end-to-end encrypted
+  quit: QuitState; // Quit Counter: private like `breaks`; timers and milestones also go to RLS-protected tables when signed in
 };
 
 type Actions = {
@@ -265,7 +296,8 @@ type Actions = {
   toggleSubtask: (taskId: string, subId: string) => void;
   setProfile: (p: Partial<Profile>) => void;
   finishOnboarding: (habits: Omit<Habit, 'id' | 'createdAt'>[]) => void;
-  addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => string;
+  /** `byUser`: created by the person themself (not from a plan or template), which earns "First Habit". */
+  addHabit: (h: Omit<Habit, 'id' | 'createdAt'>, opts?: { byUser?: boolean }) => string;
   removeHabit: (id: string) => void;
   toggleHabit: (id: string, date?: string, opts?: { at?: number; note?: string }) => void;
   /** Edit an existing check-in's time or note (today or yesterday). */
@@ -296,6 +328,44 @@ type Actions = {
   clearInbox: () => void;
   setNotif: (p: Partial<NotifSettings>) => void;
   setNotifMeta: (p: Partial<State['notifMeta']>) => void;
+  // ---- Break Bad Habits ----
+  addBadHabit: (h: Omit<BadHabit, 'id' | 'createdAt' | 'startDate'>) => string;
+  updateBadHabit: (id: string, p: Partial<Pick<BadHabit, 'title' | 'goal' | 'limit' | 'why' | 'replacements' | 'icon'>>) => void;
+  archiveBadHabit: (id: string, archived: boolean) => void;
+  /** Deletes the habit and every record about it (days, urges, notes, challenges). */
+  deleteBadHabit: (id: string) => void;
+  /** Honest daily check-in. A recorded setback can't be turned back into a success. */
+  markBreakDay: (id: string, date: string, mark: DayMark) => boolean;
+  /** Urge tool or setback log. A setback also records the day as a setback. */
+  logBreak: (l: Omit<UrgeLog, 'id' | 'at' | 'date'> & { date?: string }) => string;
+  deleteBreakLog: (id: string) => void;
+  startBreakChallenge: (c: Pick<BreakChallenge, 'habitId' | 'title' | 'days' | 'template'>) => string | null;
+  restartBreakChallenge: (id: string) => void;
+  removeBreakChallenge: (id: string) => void;
+  linkBreakChallenge: (id: string, eventId: string) => void;
+  /** Deletes every Break Bad Habits record on this device. */
+  wipeBreaks: () => void;
+  // ---- Quit Counter ----
+  addQuit: (p: Omit<Parameters<typeof newTimer>[0], 'id' | 'now'>) => string;
+  updateQuit: (id: string, p: Partial<Pick<QuitTimer, 'title' | 'goal' | 'limit' | 'money' | 'usage' | 'customMilestones' | 'plan' | 'safetyAck'>>) => void;
+  /** Move the start (never into the future). Backdated time earns badges, not XP. */
+  setQuitStart: (id: string, startedAt: number) => void;
+  /** Record a setback honestly; `restart` ends the current period and starts a new one. History stays. */
+  quitSetback: (id: string, l: Pick<QuitLog, 'trigger' | 'note'> & { at?: number; restart: boolean }) => string | null;
+  /** A craving handled (or not) with the urge tool. */
+  logQuitCraving: (id: string, l: Omit<QuitLog, 'id' | 'at' | 'date' | 'habitId' | 'kind'>) => string | null;
+  deleteQuitLog: (id: string, logId: string) => void;
+  logQuitUse: (id: string, amount: number) => void;
+  addQuitNote: (id: string, text: string, mood?: number) => void;
+  deleteQuitNote: (id: string, noteId: string) => void;
+  archiveQuit: (id: string, archived: boolean) => void;
+  deleteQuit: (id: string) => void;
+  markQuitSeen: (id: string, hours: number[]) => void;
+  /** Record milestones reached since the last check (once each, ever) and pay their XP once. */
+  checkQuitMilestones: (now?: number) => { timerId: string; hours: number }[];
+  setQuitNotif: (p: Partial<QuitNotif>) => void;
+  setQuitCloud: (on: boolean) => void;
+  wipeQuit: () => void;
   addTask: (t: Pick<Task, 'title' | 'priority' | 'time' | 'goalId' | 'category' | 'note'> & { date?: string }) => void;
   editTask: (id: string, p: Partial<Pick<Task, 'title' | 'priority' | 'time' | 'category' | 'note' | 'date'>>) => void;
   skipToday: (habitId: string) => void;
@@ -396,6 +466,8 @@ const initial: State = {
   inbox: [],
   notif: DEFAULT_NOTIF,
   notifMeta: { seen: [] },
+  breaks: EMPTY_BREAKS,
+  quit: EMPTY_QUIT,
   prefs: { sound: true, reduceCelebrations: false, tone: 'direct', quotes: true, quietStart: '22:30', quietEnd: '07:00', notify: { missions: true, group: true, level: true, challenge: true, friends: false, reading: true }, home: { missions: true, workout: true, progress: true, goals: true, community: true } },
 };
 
@@ -514,6 +586,7 @@ const appStore = create<State & Actions>()(
         }
         set({ xp: [...s.xp, ev], celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
         if (node) unlock(node);
+        if (la >= 2) unlock('first-level');
         if (ra.id === 'rookie') unlock('rookie');
         if (ra.id === 'grinder') unlock('grinder');
         return granted;
@@ -526,6 +599,8 @@ const appStore = create<State & Actions>()(
         const a = ACHIEVEMENTS.find((x) => x.id === id);
         if (a) get().notify({ key: `ach:${id}`, cat: 'progress', title: `Achievement unlocked: ${a.name}`, body: a.detail, href: '/achievements' });
       };
+
+      const setQuit = (id: string, fn: (t: QuitTimer) => QuitTimer) => set((s) => ({ quit: { ...s.quit, timers: s.quit.timers.map((t) => (t.id === id ? fn(t) : t)) } }));
 
       /** Completing a workout/reading/focus elsewhere ticks the matching mission for today. */
       const markMission = (mission: string) => {
@@ -550,7 +625,7 @@ const appStore = create<State & Actions>()(
           set((s) => ({ habits: made, routines, profile: { ...s.profile, onboarded: true, joinedAt: now } }));
         },
 
-        addHabit: (h) => { const id = uid(); set((s) => ({ habits: [...s.habits, { ...h, id, createdAt: Date.now() }] })); return id; },
+        addHabit: (h, opts) => { const id = uid(); set((s) => ({ habits: [...s.habits, { ...h, id, createdAt: Date.now() }] })); if (opts?.byUser) unlock('first-habit'); return id; },
         removeHabit: (id) => set((s) => ({ habits: s.habits.filter((h) => h.id !== id), routines: s.routines.map((r) => ({ ...r, habitIds: r.habitIds.filter((x) => x !== id) })) })),
 
         toggleHabit: (id, date = dateKey(), opts = {}) => {
@@ -734,6 +809,173 @@ const appStore = create<State & Actions>()(
         clearInbox: () => set({ inbox: [] }),
         setNotif: (p) => set((s) => ({ notif: { ...s.notif, ...p } })),
         setNotifMeta: (p) => set((s) => ({ notifMeta: { ...s.notifMeta, ...p } })),
+
+        // ---- Break Bad Habits ------------------------------------------------------------
+        // Private by design: nothing here posts to feeds or leaderboards, and XP labels (which
+        // the server mirrors) never name the habit. Rewards come from honest, recorded days.
+        addBadHabit: (h) => {
+          const id = uid();
+          set((s) => ({ breaks: { ...s.breaks, habits: [...s.breaks.habits, { ...h, id, createdAt: Date.now(), startDate: dateKey() }] } }));
+          unlock('break-start');
+          return id;
+        },
+        updateBadHabit: (id, p) => set((s) => ({ breaks: { ...s.breaks, habits: s.breaks.habits.map((h) => (h.id === id ? { ...h, ...p } : h)) } })),
+        archiveBadHabit: (id, archived) => set((s) => ({ breaks: { ...s.breaks, habits: s.breaks.habits.map((h) => (h.id === id ? { ...h, archivedAt: archived ? dateKey() : undefined } : h)) } })),
+        deleteBadHabit: (id) => set((s) => {
+          const marks = { ...s.breaks.marks };
+          delete marks[id];
+          return { breaks: { habits: s.breaks.habits.filter((h) => h.id !== id), marks, logs: s.breaks.logs.filter((l) => l.habitId !== id), challenges: s.breaks.challenges.filter((c) => c.habitId !== id) } };
+        }),
+        markBreakDay: (id, date, mark) => {
+          const s = get();
+          const h = s.breaks.habits.find((x) => x.id === id);
+          const today = dateKey();
+          if (!h || h.archivedAt || !canMark(h, date, today)) return false;
+          const before = s.breaks.marks[id]?.[date];
+          if (before === mark || (before === 'setback' && mark === 'clean')) return false;
+          const setMarks = (m: Record<string, DayMark>) => set((x) => ({ breaks: { ...x.breaks, marks: { ...x.breaks.marks, [id]: m } } }));
+          setMarks({ ...(s.breaks.marks[id] ?? {}), [date]: mark });
+          const marks = get().breaks.marks[id];
+
+          if (mark === 'setback') {
+            // Changing today's "in control" to a setback takes back what that day paid today.
+            if (before === 'clean') { revokePrefix(`ctrl:${id}:`); revokePrefix(`ctrlback:${id}:`); }
+            for (const c of get().breaks.challenges) {
+              if (c.habitId !== id || !c.completedAt || challengeProgress(c, marks).complete) continue;
+              set((x) => ({ breaks: { ...x.breaks, challenges: x.breaks.challenges.map((y) => (y.id === c.id ? { ...y, completedAt: undefined } : y)) } }));
+              revoke(`breakch:${c.id}`);
+            }
+            return true;
+          }
+
+          // In control: milestone XP once per habit per milestone, ever.
+          const run = currentRun(marks, today);
+          for (const [days, xp] of Object.entries(CONTROL_MILESTONES)) {
+            const ref = `ctrl:${id}:${days}`;
+            if (run >= Number(days) && !get().xp.some((e) => e.ref === ref)) {
+              award(xp, `Self-control: ${days} days`, 'self-control', ref, true, 'discipline');
+              get().notify({ key: ref, cat: 'streaks', title: `${days} days in control`, body: `“${h.title}”: ${cleanDays(marks)} successful days in total. Keep going.`, href: `/break/${id}` });
+            }
+          }
+          if (run >= 7) unlock('control-7');
+          if (run >= 30) unlock('control-30');
+          if (run >= 90) unlock('control-90');
+          // Comeback: in control again on the first recorded day after a setback.
+          const prev = Object.keys(marks).filter((d) => d < date).sort().at(-1);
+          if (prev && marks[prev] === 'setback' && !get().xp.some((e) => e.ref === `ctrlback:${id}:${prev}`)) {
+            award(COMEBACK_XP, 'Back in control', 'self-control', `ctrlback:${id}:${prev}`, false, 'discipline');
+            unlock('self-comeback');
+          }
+          for (const c of get().breaks.challenges) {
+            if (c.habitId !== id || c.completedAt || !challengeProgress(c, marks).complete) continue;
+            set((x) => ({ breaks: { ...x.breaks, challenges: x.breaks.challenges.map((y) => (y.id === c.id ? { ...y, completedAt: Date.now() } : y)) } }));
+            award(challengeXp(c.days), 'Self-control challenge complete', 'self-control', `breakch:${c.id}`, true, 'discipline');
+            unlock('break-challenge');
+            get().notify({ key: `breakch:${c.id}`, cat: 'progress', title: 'Challenge complete', body: c.title, href: `/break/${id}` });
+          }
+          return true;
+        },
+        logBreak: (l) => {
+          const id = uid();
+          const date = l.date ?? dateKey();
+          const entry: UrgeLog = { ...l, id, date, at: Date.now(), note: l.note?.trim() || undefined, trigger: { ...l.trigger, before: l.trigger.before?.trim() || undefined } };
+          set((s) => ({ breaks: { ...s.breaks, logs: [entry, ...s.breaks.logs].slice(0, 2000) } }));
+          if (l.kind === 'setback') { get().markBreakDay(l.habitId, date, 'setback'); return id; }
+          if (l.outcome === 'resisted' && (l.minutes ?? 0) > 0) {
+            const today = dateKey();
+            const paid = get().xp.filter((e) => e.source === 'urge' && e.date === today).length;
+            if (paid < URGE_XP_PER_DAY) award(URGE_XP, 'Handled an urge', 'urge', `urge:${id}`, false, 'mental');
+            unlock('urge-first');
+            if (get().breaks.logs.filter((x) => x.kind === 'urge' && x.outcome === 'resisted').length >= 10) unlock('urge-10');
+          }
+          return id;
+        },
+        deleteBreakLog: (id) => set((s) => ({ breaks: { ...s.breaks, logs: s.breaks.logs.filter((l) => l.id !== id) } })),
+        startBreakChallenge: (c) => {
+          const s = get();
+          if (!s.breaks.habits.some((h) => h.id === c.habitId) || s.breaks.challenges.some((x) => x.habitId === c.habitId && !x.completedAt)) return null;
+          const id = uid();
+          set((x) => ({ breaks: { ...x.breaks, challenges: [...x.breaks.challenges, { ...c, id, startDate: dateKey(), attempts: [] }] } }));
+          return id;
+        },
+        restartBreakChallenge: (id) => set((s) => ({
+          breaks: { ...s.breaks, challenges: s.breaks.challenges.map((c) => {
+            if (c.id !== id || c.completedAt || c.startDate === dateKey()) return c;
+            const p = challengeProgress(c, s.breaks.marks[c.habitId]);
+            return { ...c, startDate: dateKey(), attempts: [...c.attempts, { start: c.startDate, end: addDays(dateKey(), -1), clean: p.done }] };
+          }) },
+        })),
+        removeBreakChallenge: (id) => set((s) => ({ breaks: { ...s.breaks, challenges: s.breaks.challenges.filter((c) => c.id !== id) } })),
+        linkBreakChallenge: (id, eventId) => set((s) => ({ breaks: { ...s.breaks, challenges: s.breaks.challenges.map((c) => (c.id === id ? { ...c, sharedEventId: eventId } : c)) } })),
+        wipeBreaks: () => set({ breaks: EMPTY_BREAKS }),
+
+        // ---- Quit Counter ------------------------------------------------------------------
+        // Private like Break Bad Habits: never posted, never ranked; XP labels never say what it's for.
+        addQuit: (p) => {
+          const id = uid();
+          const now = Date.now();
+          set((s) => ({ quit: { ...s.quit, timers: [...s.quit.timers, newTimer({ ...p, id, now })] } }));
+          unlock('quit-start');
+          get().checkQuitMilestones(now);
+          return id;
+        },
+        updateQuit: (id, p) => setQuit(id, (t) => ({ ...t, ...p })),
+        setQuitStart: (id, startedAt) => {
+          setQuit(id, (t) => editStart(t, startedAt, Date.now()));
+          get().checkQuitMilestones();
+        },
+        quitSetback: (id, l) => {
+          const t = get().quit.timers.find((x) => x.id === id);
+          if (!t || t.archivedAt) return null;
+          const now = Date.now();
+          const at = Math.min(now, l.at ?? now);
+          const log: QuitLog = { id: uid(), habitId: id, at, date: dateKey(new Date(at)), kind: 'setback', trigger: { ...l.trigger, before: l.trigger.before?.trim() || undefined }, note: l.note?.trim() || undefined };
+          setQuit(id, (x) => applySetback(x, log, l.restart, now));
+          return log.id;
+        },
+        logQuitCraving: (id, l) => {
+          const t = get().quit.timers.find((x) => x.id === id);
+          if (!t || t.archivedAt) return null;
+          const log: QuitLog = { ...l, id: uid(), habitId: id, at: Date.now(), date: dateKey(), kind: 'urge', note: l.note?.trim() || undefined };
+          setQuit(id, (x) => ({ ...x, logs: [log, ...x.logs].slice(0, 2000) }));
+          if (l.outcome === 'resisted' && (l.minutes ?? 0) > 0) {
+            // Same rule as the Break Bad Habits urge tool: a few rewarded urges a day, shared between both.
+            const paid = get().xp.filter((e) => e.source === 'urge' && e.date === dateKey()).length;
+            if (paid < URGE_XP_PER_DAY) award(URGE_XP, 'Handled an urge', 'urge', `urge:${log.id}`, false, 'mental');
+            unlock('urge-first');
+          }
+          return log.id;
+        },
+        deleteQuitLog: (id, logId) => setQuit(id, (t) => ({ ...t, logs: t.logs.filter((l) => l.id !== logId) })),
+        logQuitUse: (id, amount) => setQuit(id, (t) => ({ ...t, uses: [{ at: Date.now(), amount: Math.max(0, amount) }, ...t.uses].slice(0, 2000) })),
+        addQuitNote: (id, text, mood) => { if (text.trim()) setQuit(id, (t) => ({ ...t, notes: [{ id: uid(), at: Date.now(), text: text.trim().slice(0, 2000), mood }, ...t.notes] })); },
+        deleteQuitNote: (id, noteId) => setQuit(id, (t) => ({ ...t, notes: t.notes.filter((n) => n.id !== noteId) })),
+        archiveQuit: (id, archived) => setQuit(id, (t) => ({ ...t, archivedAt: archived ? Date.now() : undefined })),
+        deleteQuit: (id) => set((s) => ({ quit: { ...s.quit, timers: s.quit.timers.filter((t) => t.id !== id) } })),
+        markQuitSeen: (id, hours) => setQuit(id, (t) => ({ ...t, seen: [...new Set([...t.seen, ...hours])] })),
+        checkQuitMilestones: (now = Date.now()) => {
+          const reached: { timerId: string; hours: number }[] = [];
+          for (const t of get().quit.timers) {
+            const due = dueMilestones(t, now);
+            if (!due.length) continue;
+            // Recorded first, so a second check (another screen, the next tick) finds nothing to do.
+            const backdated = due.filter((d) => d.at < t.xpFrom).map((d) => d.hours);
+            setQuit(t.id, (x) => ({ ...x, milestones: { ...x.milestones, ...Object.fromEntries(due.map((d) => [String(d.hours), Math.min(now, d.at)])) }, seen: [...new Set([...x.seen, ...backdated])] }));
+            for (const d of due) {
+              reached.push({ timerId: t.id, hours: d.hours });
+              if (d.at < t.xpFrom) continue; // time before tracking: a badge, quietly
+              if (d.xp > 0 && !get().xp.some((e) => e.ref === d.ref)) award(d.xp, `Quit milestone: ${d.hours >= 48 ? `${Math.round(d.hours / 24)} days` : `${d.hours} hours`}`, 'quit', d.ref, true, 'discipline');
+              const ach = ({ 24: 'quit-24h', 168: 'quit-7', 720: 'quit-30', 2160: 'quit-90', 8760: 'quit-365' } as Record<number, string>)[d.hours];
+              if (ach) unlock(ach);
+              const txt = quitText(t, 'milestone', get().quit.notif.privateText, { hours: d.hours, now });
+              get().notify({ key: `quit-ms:${t.id}:${d.hours}`, cat: 'streaks', title: txt.title, body: txt.body, href: `/break/quit/${t.id}`, at: Math.min(now, d.at) });
+            }
+          }
+          return reached;
+        },
+        setQuitNotif: (p) => set((s) => ({ quit: { ...s.quit, notif: { ...s.quit.notif, ...p } } })),
+        setQuitCloud: (on) => set((s) => ({ quit: { ...s.quit, cloud: on } })),
+        wipeQuit: () => set((s) => ({ quit: { ...EMPTY_QUIT, notif: s.quit.notif, cloud: s.quit.cloud } })),
 
         wipeTransformation: () => {
           const s = get();

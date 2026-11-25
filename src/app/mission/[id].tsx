@@ -4,10 +4,11 @@ import { Pressable, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming, ZoomIn } from 'react-native-reanimated';
 
 import { Companion, Falcon } from '@/components/companion';
+import { Option, Tray } from '@/components/choice';
 import { Icon } from '@/components/icon';
 import { missionTarget } from '@/components/mission';
 import { BigTimer, fmt, useTimer } from '@/components/timer';
-import { Button, Card, Chip, Empty, Pill, Row, Screen, success, tap, Toggle, TopBar, Txt } from '@/components/ui';
+import { Button, Card, Empty, Row, Screen, success, tap, Toggle, TopBar, Txt } from '@/components/ui';
 import { lessonFor, missionInfo } from '@/data/missions';
 import { pathById, pathOfHabit } from '@/data/paths';
 import { todaysMissions } from '@/lib/adapt';
@@ -19,7 +20,7 @@ import { isDone, totalXp, useApp } from '@/store/app';
 import { colors, pathColors, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
-const DIFF = { easy: 'EASY', medium: 'MEDIUM', hard: 'HARD' } as const;
+const DIFF = { easy: 'Easy', medium: 'Medium', hard: 'Hard' } as const;
 type Stage = 'intro' | 'learn' | 'do' | 'celebrate';
 
 /**
@@ -106,19 +107,23 @@ export default function MissionScreen() {
     const onQuiz = card >= lesson.cards.length;
     const q = lesson.quiz;
     const last = onQuiz || !q && card === lesson.cards.length - 1;
+    const steps = lesson.cards.length + (q ? 1 : 0);
     return (
       <Screen footer={onQuiz ? <Button label={pick === null ? 'Choose an answer' : 'Start the mission'} disabled={pick === null} onPress={begin} />
         : <Button label={last ? 'Start the mission' : 'Next'} onPress={() => { if (last) begin(); else setCard(card + 1); }} />}>
         <TopBar title="Quick lesson" />
-        <Row gap={6}>{Array.from({ length: lesson.cards.length + (q ? 1 : 0) }, (_, i) => <View key={i} style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: i <= card ? color : colors.bgRaised }} />)}</Row>
+        <Row gap={6}>{Array.from({ length: steps }, (_, i) => <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i <= card ? color : colors.bgRaised }} />)}</Row>
         {!onQuiz ? (
           <Animated.View key={card} entering={FadeInDown.duration(duration.base)} style={{ gap: 20, paddingTop: 20 }}>
-            <Falcon mood="happy" size={88} />
+            <Falcon mood="happy" size={72} />
             <Txt v="displayM">{lesson.cards[card]}</Txt>
+            <Row between>
+              <Txt v="bodyS" color={colors.textTertiary}>{card + 1} of {lesson.cards.length}</Txt>
+              <Pressable hitSlop={8} accessibilityRole="button" onPress={() => { tap(); begin(); }}><Txt v="bodyS" color={colors.textSecondary}>Skip</Txt></Pressable>
+            </Row>
           </Animated.View>
         ) : q ? (
           <Animated.View entering={FadeInDown.duration(duration.base)} style={{ gap: 12, paddingTop: 12 }}>
-            <Txt v="hudS" color={color}>QUICK CHECK</Txt>
             <Txt v="headingL">{q.q}</Txt>
             {q.options.map((o, i) => {
               const right = pick !== null && i === q.answer;
@@ -174,33 +179,48 @@ export default function MissionScreen() {
   return (
     <Screen footer={footer}>
       <TopBar title="" />
-      <View style={{ alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 110, height: 110, borderRadius: 55, backgroundColor: tint(color, 0.2), borderWidth: 3, borderBottomWidth: 7, borderColor: color, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name={done ? 'check' : h.icon} size={50} color={color} />
+      <Row gap={14} style={{ alignItems: 'center' }}>
+        <View style={{ width: 56, height: 56, borderRadius: radius.lg, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color : tint(color, 0.14) }}>
+          <Icon name={done ? 'check' : h.icon} size={26} color={done ? colors.bgBase : color} strokeWidth={done ? 3 : 2} />
         </View>
-        <Txt v="hudS" color={color}>{done ? 'COMPLETED TODAY' : path.mission.toUpperCase()}</Txt>
-        <Txt v="poster" center>{title}</Txt>
-        <Row gap={6}><Pill label={`${minutes} MIN`} /><Pill label={DIFF[h.difficulty]} /><Pill label={`+${XP.habit[h.difficulty]} XP`} color={colors.accentLight} /></Row>
-      </View>
-      {!done && <Companion line={intro.line} mood={intro.mood} size={64} />}
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Txt v="bodyS" color={color}>{done ? 'Completed today' : path.mission}</Txt>
+          <Txt v="displayM" numberOfLines={2}>{title}</Txt>
+        </View>
+      </Row>
+      <Txt v="bodyM" color={colors.textSecondary}>{minutes} min · {DIFF[h.difficulty]} · +{XP.habit[h.difficulty]} XP</Txt>
+      {!done && <Companion line={intro.line} mood={intro.mood} size={48} />}
       {info && (
-        <Card style={{ gap: 10 }}>
-          <Txt v="hudS" color={color}>OBJECTIVE</Txt>
-          <Txt v="bodyM">{info.done}</Txt>
-          <Txt v="hudS" color={color}>WHY IT MATTERS</Txt>
-          <Txt v="bodyM" color={colors.textSecondary}>{info.why}</Txt>
-          {info.levels && <Txt v="bodyS" color={colors.textTertiary}>Your level: {info.levels[level]}</Txt>}
+        <Card style={{ gap: 14 }}>
+          <View style={{ gap: 4 }}>
+            <Txt v="bodyS" color={colors.textTertiary}>Done when</Txt>
+            <Txt v="bodyMStrong">{info.done}</Txt>
+          </View>
+          <View style={{ gap: 4 }}>
+            <Txt v="bodyS" color={colors.textTertiary}>Why it matters</Txt>
+            <Txt v="bodyM" color={colors.textSecondary}>{info.why}</Txt>
+          </View>
+          {info.levels && <Txt v="bodyS" color={colors.textTertiary}>At your level: {info.levels[level]}</Txt>}
         </Card>
       )}
       {!done && (
         <>
-          <Pressable onPress={() => setAdjust(!adjust)} style={{ alignSelf: 'center', padding: 6 }}><Txt v="bodyS" color={colors.textTertiary}>{adjust ? 'Hide options' : 'Adjust this mission'}</Txt></Pressable>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: adjust }} hitSlop={8} onPress={() => { tap(); setAdjust(!adjust); }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 4 }}>
+            <Txt v="bodyS" color={colors.textSecondary}>{adjust ? 'Hide options' : 'Adjust this mission'}</Txt>
+            <View style={{ transform: [{ rotate: adjust ? '180deg' : '0deg' }] }}><Icon name="chevD" size={14} color={colors.textTertiary} /></View>
+          </Pressable>
           {adjust && (
             <Card style={{ gap: 10 }}>
               {info && <Row between><View style={{ flex: 1, paddingRight: 12 }}><Txt v="bodyMStrong">Short version</Txt><Txt v="bodyS" color={colors.textTertiary}>{info.short.title} · {info.short.minutes} min</Txt></View><Toggle label="Short version" value={!!h.useShort} onChange={(v) => s.updateHabit(h.id, { useShort: v })} /></Row>}
-              {info?.levels && <Row gap={8}>{(['beginner', 'intermediate', 'advanced'] as const).map((l) => <Chip key={l} label={l[0].toUpperCase() + l.slice(1)} selected={level === l} onPress={() => s.updateHabit(h.id, { level: l })} />)}</Row>}
-              <Txt v="bodyS" color={colors.textSecondary}>Reminder</Txt>
-              <Row gap={8} style={{ flexWrap: 'wrap' }}>{([null, 5, 10, 30] as const).map((b) => <Chip key={String(b)} label={b === null ? 'Off' : `${b} min before`} selected={(h.remind?.before ?? 10) === b} onPress={() => s.updateHabit(h.id, { remind: { before: b, overdue: h.remind?.overdue ?? true } })} />)}</Row>
+              {info?.levels && (
+                <>
+                  <Txt v="bodyS" color={colors.textSecondary}>Your level</Txt>
+                  <Tray>{(['beginner', 'intermediate', 'advanced'] as const).map((l) => <Option key={l} label={l === 'intermediate' ? 'Middle' : l[0].toUpperCase() + l.slice(1)} on={level === l} onPress={() => s.updateHabit(h.id, { level: l })} />)}</Tray>
+                </>
+              )}
+              <Txt v="bodyS" color={colors.textSecondary}>Reminder before it starts</Txt>
+              <Tray>{([null, 5, 10, 30] as const).map((b) => <Option key={String(b)} label={b === null ? 'Off' : `${b} min`} on={(h.remind?.before ?? 10) === b} onPress={() => s.updateHabit(h.id, { remind: { before: b, overdue: h.remind?.overdue ?? true } })} />)}</Tray>
               <Button label="Not today — move to tomorrow" kind="secondary" onPress={() => { s.skipToday(h.id); router.back(); }} />
               <Txt v="caption" color={colors.textTertiary}>Moving a mission isn’t a miss. It’s back tomorrow.</Txt>
             </Card>

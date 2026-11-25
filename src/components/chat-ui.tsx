@@ -55,7 +55,7 @@ export function Composer({ value, onChange, onSend, placeholder, onAttach, conte
             <Icon name="image" size={18} color={colors.textSecondary} />
           </Pressable>
         )}
-        <TextInput
+        <TextInput maxFontSizeMultiplier={1.3}
           ref={input}
           value={value}
           onChangeText={(t) => { onChange(t); onTyping?.(); }}
@@ -117,7 +117,7 @@ function EditTextForm({ onClose, initial, title, maxLength, onSave }: { onClose:
     <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end', paddingBottom: Platform.OS === 'ios' ? kb : 0 }}>
       <Pressable onPress={() => {}} style={{ backgroundColor: colors.bgSurface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 16, paddingBottom: insets.bottom + 16, gap: 12, borderWidth: 1, borderColor: colors.glassBorder }}>
         <Txt v="headingM">{title}</Txt>
-        <TextInput value={text} onChangeText={setText} multiline autoFocus maxLength={maxLength} accessibilityLabel={title}
+        <TextInput maxFontSizeMultiplier={1.3} value={text} onChangeText={setText} multiline autoFocus maxLength={maxLength} accessibilityLabel={title}
           style={[type.bodyL, { minHeight: 96, maxHeight: 220, color: colors.textPrimary, backgroundColor: colors.bgElevated, borderRadius: radius.lg, padding: 12, textAlignVertical: 'top' }]} placeholderTextColor={colors.textTertiary} />
         <Txt v="caption" color={colors.textTertiary} style={{ textAlign: 'right' }}>{text.length}/{maxLength}</Txt>
         {err && <Txt v="bodyS" color={colors.danger}>{err}</Txt>}

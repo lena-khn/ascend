@@ -10,11 +10,11 @@ const STYLES = [
   { id: 'calm', label: 'Balanced', sub: 'Steady, no pressure', icon: 'sun' },
 ] as const;
 
-/** Step 5 of 5 (optional): how the coach talks. */
+/** Step 5 of 5 (optional): how the app talks to you. */
 export default function Style() {
   const d = useDraft();
   return (
-    <OnboardingStep step={5} title="How should your coach talk to you?" cta="Build my journey" onNext={() => router.push('/building' as never)}>
+    <OnboardingStep step={5} title="How should ASCEND talk to you?" cta="Build my journey" onNext={() => router.push('/building' as never)}>
       <View style={{ gap: 10 }}>
         {STYLES.map((s) => <OptionRow key={s.id} label={s.label} sub={s.sub} icon={s.icon} selected={d.coach === s.id} onPress={() => d.set({ coach: s.id })} />)}
       </View>

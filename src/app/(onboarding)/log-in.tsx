@@ -1,5 +1,4 @@
-import * as Linking from 'expo-linking';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
@@ -13,9 +12,9 @@ import { colors } from '@/theme';
 
 /** The app's one log-in screen. `next` = the page to return to afterwards. */
 export default function LogIn() {
-  const { next } = useLocalSearchParams<{ next?: string }>();
+  const { next, email: emailParam } = useLocalSearchParams<{ next?: string; email?: string }>();
   const auth = useAuth();
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(emailParam ?? '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
@@ -51,15 +50,8 @@ export default function LogIn() {
     } catch (e) { setError((e as Error).message); setBusy(null); }
   };
 
-  // Account recovery: Supabase emails a link that opens /reset-password in the app.
-  const forgot = async () => {
-    setError(null); setInfo(null);
-    if (!supabase) { setError('Account recovery needs the backend, which isn’t connected in this build.'); return; }
-    if (!email.trim().includes('@')) { setError('Type your email above first.'); return; }
-    const { error: e } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: Linking.createURL('/reset-password') });
-    if (e) { setError(friendly(e.message)); return; }
-    setInfo('If that email has an account, a reset link is on its way. Open it on this device.');
-  };
+  // Account recovery lives on its own screen (emails a link that opens /reset-password).
+  const forgot = () => router.push({ pathname: '/forgot-password', params: email.trim() ? { email: email.trim() } : {} } as never);
 
   if (auth.status === 'loading') return <Screen><ActivityIndicator color={colors.textTertiary} style={{ marginTop: 80 }} /></Screen>;
 

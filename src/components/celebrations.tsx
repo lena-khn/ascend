@@ -9,7 +9,8 @@ import { CountUp, RankBadge } from '@/components/rpg';
 import { Button, Orb, success, Txt } from '@/components/ui';
 import { Crest } from '@/components/character';
 import { bossById } from '@/data/bosses';
-import { ACHIEVEMENTS } from '@/data/content';
+import { ACHIEVEMENTS, PRIVATE_ACHIEVEMENTS, STARTER_ACHIEVEMENTS } from '@/data/content';
+import { Medal, nextStarterAfter, type StarterId } from '@/components/starter';
 import { COSMETICS, unlockedAtLevel } from '@/data/cosmetics';
 import { pathById, pathGains } from '@/data/paths';
 import { dateKey } from '@/lib/dates';
@@ -49,7 +50,7 @@ export function CelebrationHost() {
   useEffect(() => {
     if (!current) return;
     const body = current.type === 'level' ? `reached Level ${current.level}.` : current.type === 'rank' ? `was promoted to ${current.rank}.`
-      : current.type === 'boss' ? `defeated ${bossById(current.id)?.name ?? 'a boss'}.` : current.type === 'achievement' ? `unlocked ${ACHIEVEMENTS.find((x) => x.id === current.id)?.name ?? 'an achievement'}.`
+      : current.type === 'boss' ? `defeated ${bossById(current.id)?.name ?? 'a boss'}.` : current.type === 'achievement' ? (PRIVATE_ACHIEVEMENTS.has(current.id) ? null : `unlocked ${ACHIEVEMENTS.find((x) => x.id === current.id)?.name ?? 'an achievement'}.`)
         : current.type === 'allDone' ? 'completed all of today’s missions.' : null;
     if (body && online()) postActivity(current.type === 'allDone' ? 'missions_done' : current.type, body[0].toUpperCase() + body.slice(1)).catch(() => {});
   }, [current]);
@@ -148,15 +149,20 @@ export function CelebrationHost() {
   if (current.type === 'achievement') {
     const a = ACHIEVEMENTS.find((x) => x.id === current.id);
     if (!a) { pop(); return null; }
+    const starter = (STARTER_ACHIEVEMENTS as readonly string[]).includes(a.id);
+    const upNext = nextStarterAfter(a.id, useApp.getState().achievements);
     return (
       <Animated.View entering={FadeInDown.duration(duration.slow).easing(easing.enter)} exiting={FadeOut.duration(duration.fast)}
         style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, borderRadius: radius.xl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderStrong }}>
         <Pressable onPress={pop} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={24} color={colors.accentLight} /></View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Txt v="hudS" color={colors.accentLight}>ACHIEVEMENT UNLOCKED</Txt>
-            <Txt v="headingS">{a.name}</Txt>
-            <Txt v="bodyS" color={colors.textSecondary}>{a.detail}</Txt>
+          {starter
+            ? <Animated.View entering={ZoomIn.duration(duration.slow).easing(easing.enter)}><Medal id={a.id as StarterId} earned size={52} /></Animated.View>
+            : <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="star" size={24} color={colors.accentLight} /></View>}
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Txt v="hudS" color={colors.accentLight}>{starter ? 'FIRST MARK EARNED' : 'ACHIEVEMENT UNLOCKED'}</Txt>
+            <Txt v="headingS" numberOfLines={1}>{a.name}</Txt>
+            <Txt v="bodyS" color={colors.textSecondary} numberOfLines={2}>{a.detail}</Txt>
+            {upNext && <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>Next: {upNext.name}</Txt>}
           </View>
         </Pressable>
       </Animated.View>

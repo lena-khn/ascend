@@ -3,7 +3,7 @@ ASCEND – Google Play store listing (copy and paste)
 Every claim below was checked against the release build (versionCode 9).
 Not advertised because they don't work in this release: Google sign-in (switched off in
 Supabase), lock-screen push for community activity (needs Firebase), Premium (coming soon),
-and an AI coach (the in-app coach uses built-in guidance, not AI).
+and an AI coach (removed from the app).
 
 APP NAME (6/30)
 ASCEND

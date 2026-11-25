@@ -124,11 +124,11 @@ function Edit({ c, onSaved }: { c: ch.ChallengeInfo; onSaved: () => void }) {
     <>
       <SectionHeader title="Edit" />
       <Card style={{ gap: 8 }}>
-        <TextInput value={title} onChangeText={setTitle} maxLength={80} placeholder="Title" placeholderTextColor={colors.textTertiary} accessibilityLabel="Title" style={[type.bodyM, input]} />
-        <TextInput value={desc} onChangeText={setDesc} maxLength={500} multiline placeholder="Description" placeholderTextColor={colors.textTertiary} accessibilityLabel="Description" style={[type.bodyM, input, { minHeight: 64, textAlignVertical: 'top', paddingTop: 10 }]} />
-        <TextInput value={rules} onChangeText={setRules} multiline placeholder="Rules, one per line" placeholderTextColor={colors.textTertiary} accessibilityLabel="Rules" style={[type.bodyM, input, { minHeight: 64, textAlignVertical: 'top', paddingTop: 10 }]} />
+        <TextInput maxFontSizeMultiplier={1.3} value={title} onChangeText={setTitle} maxLength={80} placeholder="Title" placeholderTextColor={colors.textTertiary} accessibilityLabel="Title" style={[type.bodyM, input]} />
+        <TextInput maxFontSizeMultiplier={1.3} value={desc} onChangeText={setDesc} maxLength={500} multiline placeholder="Description" placeholderTextColor={colors.textTertiary} accessibilityLabel="Description" style={[type.bodyM, input, { minHeight: 64, textAlignVertical: 'top', paddingTop: 10 }]} />
+        <TextInput maxFontSizeMultiplier={1.3} value={rules} onChangeText={setRules} multiline placeholder="Rules, one per line" placeholderTextColor={colors.textTertiary} accessibilityLabel="Rules" style={[type.bodyM, input, { minHeight: 64, textAlignVertical: 'top', paddingTop: 10 }]} />
         <Row gap={8}>{(['public', 'invite'] as const).map((v) => <Chip key={v} label={v === 'public' ? 'Anyone can join' : 'Invitation only'} selected={vis === v || (v === 'invite' && vis === 'private')} onPress={() => setVis(v)} />)}</Row>
-        <TextInput value={cap} onChangeText={(t) => setCap(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Participant limit (empty = no limit)" placeholderTextColor={colors.textTertiary} accessibilityLabel="Participant limit" style={[type.bodyM, input]} />
+        <TextInput maxFontSizeMultiplier={1.3} value={cap} onChangeText={(t) => setCap(t.replace(/\D/g, ''))} keyboardType="number-pad" placeholder="Participant limit (empty = no limit)" placeholderTextColor={colors.textTertiary} accessibilityLabel="Participant limit" style={[type.bodyM, input]} />
         <Txt v="caption" color={colors.textTertiary}>Dates, scoring and rewards are locked once the challenge starts, so it stays fair for everyone who joined.</Txt>
         <Button label={busy ? 'Saving…' : 'Save changes'} disabled={busy || title.trim().length < 3} onPress={save} />
         {err && <Txt v="bodyS" color={colors.danger}>{err}</Txt>}
@@ -153,7 +153,7 @@ function CancelBox({ onCancel }: { onCancel: (reason: string) => void }) {
   return (
     <Card style={{ gap: 8 }}>
       <Txt v="bodyS" color={colors.textSecondary}>Cancel this challenge for everyone? Participants are told, and everything already earned stays in their history.</Txt>
-      <TextInput value={reason} onChangeText={setReason} maxLength={200} placeholder="Short reason (optional)" placeholderTextColor={colors.textTertiary} accessibilityLabel="Reason" style={[type.bodyM, input]} />
+      <TextInput maxFontSizeMultiplier={1.3} value={reason} onChangeText={setReason} maxLength={200} placeholder="Short reason (optional)" placeholderTextColor={colors.textTertiary} accessibilityLabel="Reason" style={[type.bodyM, input]} />
       <Row gap={8}><Button label="Cancel challenge" kind="secondary" style={{ flex: 1 }} onPress={() => onCancel(reason.trim())} /><Button label="Keep it" kind="ghost" style={{ flex: 1 }} onPress={() => setOpen(false)} /></Row>
     </Card>
   );

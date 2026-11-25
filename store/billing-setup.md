@@ -25,13 +25,13 @@ accounts and payments profile. Never put the service-account key in the app or i
    - Enable the **Google Play Android Developer API** in Google Cloud Console → APIs & Services.
    - Create a service account (e.g. `ascend-billing`) and then a **JSON key** for it.
    - In Play Console → Users and permissions → Invite new users, add the service-account email. Give it app access to ASCEND with **View financial data** and **Manage orders and subscriptions**. It can take up to 24 hours to start working.
-5. **Supabase: deploy the backend.** Run these from `ascend/`:
+5. **Supabase: deploy the backend.** ✅ Done on 25 Nov 2026 through the dashboard, because the CLI account can't manage ASCEND. The migration was run in the SQL editor. `play-billing` and `play-rtdn` were deployed in the browser editor with `play.ts` next to `index.ts` (import `./play.ts`), and the legacy JWT check is **off** for both. `play-billing` checks the caller itself, and `play-rtdn` uses `RTDN_SECRET`. What's still left is the secrets (Dashboard → Edge Functions → Secrets): `GOOGLE_PLAY_SERVICE_ACCOUNT` (the whole JSON key) and `RTDN_SECRET`. With a CLI account that can manage ASCEND, the equivalent commands are:
    ```
    npx supabase link --project-ref pjboihymcwdunfifnwcb
    npx supabase db push
    npx supabase secrets set GOOGLE_PLAY_SERVICE_ACCOUNT="$(cat path/to/key.json)"
    npx supabase secrets set RTDN_SECRET=<long random string>
-   npx supabase functions deploy play-billing
+   npx supabase functions deploy play-billing --no-verify-jwt
    npx supabase functions deploy play-rtdn --no-verify-jwt
    ```
    Then delete the downloaded key file from your computer, or keep it somewhere safe outside the project.

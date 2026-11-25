@@ -64,7 +64,7 @@ export function todaysMissions(s: S) {
 
 export type Suggestion = { key: string; habitId: string; kind: 'level-up' | 'simplify'; title: string; body: string };
 
-/** Coach suggestions from the last 14 days. One per mission at most, never more than 2 shown. */
+/** Suggestions from the last 14 days. One per mission at most, never more than 2 shown. */
 export function suggestions(s: S): Suggestion[] {
   const days = lastDays(14).slice(0, -1);
   const week = Math.floor(Date.now() / (7 * 86_400_000));

@@ -2,7 +2,7 @@ import type { Mood } from '@/components/companion';
 import type { Tone } from '@/store/app';
 
 // What the falcon says. Lines rotate by day and moment so they don't repeat back to back,
-// and the coach tone the user picked changes the voice.
+// and the tone the user picked changes the voice.
 
 type Moment = 'start' | 'progress' | 'done' | 'complete' | 'comeback' | 'rest' | 'levelup' | 'lesson';
 

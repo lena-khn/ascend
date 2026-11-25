@@ -34,6 +34,13 @@ export default function AuthCallback() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url]);
 
+  // Never leave anyone on "Signing you in…": if nothing has finished after 45 s (no sign-in details
+  // in the link, or the server never answered), say so and offer the way back.
+  useEffect(() => {
+    const t = setTimeout(() => setError((e) => e ?? 'Signing in took too long. Check your connection and try again.'), 45_000);
+    return () => clearTimeout(t);
+  }, []);
+
   // Once the shared session says we're signed in, continue automatically.
   useEffect(() => {
     if (!exchanged || auth.status !== 'signedIn' || !auth.userId) return;

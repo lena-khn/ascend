@@ -10,6 +10,7 @@ import { AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
+import { PremiumPromoHost } from '@/components/premium-promo';
 import { useEntitlementSync } from '@/lib/billing';
 import { scheduleAll, syncCommunity, syncInbox, useNotificationRouting } from '@/lib/notify';
 import { ensureDevice } from '@/lib/e2ee';
@@ -114,9 +115,13 @@ function RootApp() {
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="(onboarding)" options={{ animation: 'fade' }} />
             <Stack.Screen name="habit/log" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.62, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.bgSurface } }} />
+            {/* Premium slides up as a full-height sheet with its own close button; it never opens by itself. */}
+            <Stack.Screen name="premium" options={{ presentation: 'modal', animation: 'slide_from_bottom', gestureEnabled: true }} />
             <Stack.Screen name="quick-add" options={{ presentation: 'formSheet', sheetAllowedDetents: [0.6, 0.95], sheetGrabberVisible: true, sheetCornerRadius: 28, contentStyle: { backgroundColor: colors.bgSurface } }} />
           </Stack>
           <CelebrationHost />
+          {/* Automatic Premium popup for Free users; only on main tabs, never mid-task (src/lib/promo-core.ts). */}
+          <PremiumPromoHost />
         </View>
       </ThemeProvider>
     </GestureHandlerRootView>

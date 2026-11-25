@@ -1,60 +1,23 @@
 import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View, type ScrollViewInstance } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
 import { Heatmap, TrendBars } from '@/components/habits';
 import { ACHIEVEMENTS } from '@/data/content';
 import { Icon, type IconName } from '@/components/icon';
-import { Card, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
-import { RING_DAYS, YearRing, type RingDay } from '@/components/year-ring';
+import { Card, Label, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
+import { YearRing, type RingDay } from '@/components/year-ring';
+import { useYear } from '@/lib/year';
 import { addDays, dateKey, fromKey, prettyDate } from '@/lib/dates';
 import { bestStreakOf, isArchived, isFlexible, nextMilestone, rateOf, statusOn, streakOf } from '@/lib/habits';
-import { dayStats, streak, useApp } from '@/store/app';
+import { dayStats, useApp } from '@/store/app';
 import { colors, fonts, radius, tint } from '@/theme';
 
-const N = RING_DAYS;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const STREAK_MILESTONES = [3, 7, 14, 21, 30, 60, 90, 180, 365];
 type Tab = 'overview' | 'habits' | 'calendar' | 'milestones';
 type Day = RingDay;
-
-/** The last 365 days, from the real records. Recomputed only when the history itself changes. */
-function useYear() {
-  const habits = useApp((x) => x.habits);
-  const completions = useApp((x) => x.completions);
-  const recovered = useApp((x) => x.recovered);
-  const paused = useApp((x) => x.paused);
-  const skipped = useApp((x) => x.skipped);
-  const bestStreak = useApp((x) => x.bestStreak);
-  const today = dateKey();
-  return useMemo(() => {
-    const s = { habits, completions, recovered, paused, skipped };
-    const days: Day[] = Array.from({ length: N }, (_, i) => {
-      const date = addDays(today, i - (N - 1));
-      const st = dayStats(s, date);
-      return { date, planned: st.planned, done: st.done, perfect: st.planned > 0 && st.done >= st.planned, active: st.done > 0 || st.recovered, inStreak: false };
-    });
-    // Mark runs of active days (rest days without a check-in don't break a run).
-    let best = 0;
-    let run = 0;
-    for (const d of days) {
-      if (d.active) { run++; best = Math.max(best, run); } else if (d.planned > 0 && d.date !== today) run = 0;
-    }
-    for (let i = N - 1, on = true; i >= 0; i--) { if (days[i].active) days[i].inStreak = on; else if (days[i].planned > 0 && days[i].date !== today) on = false; }
-    for (let i = 0; i < N; i++) if (days[i].active && ((i > 0 && days[i - 1].active) || (i < N - 1 && days[i + 1].active))) days[i].inStreak = true;
-    const planned = days.reduce((a, d) => a + d.planned, 0);
-    const done = days.reduce((a, d) => a + Math.min(d.done, d.planned || d.done), 0);
-    return {
-      days,
-      perfect: days.filter((d) => d.perfect).length,
-      active: days.filter((d) => d.active).length,
-      rate: planned ? Math.round((done / planned) * 100) : 0,
-      best: Math.max(best, bestStreak),
-      current: streak(s),
-    };
-  }, [habits, completions, recovered, paused, skipped, bestStreak, today]);
-}
 
 function Tile({ icon, value, label }: { icon: IconName; value: string; label: string }) {
   return (
@@ -103,8 +66,8 @@ export default function Streaks() {
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
         {(['overview', 'habits', 'calendar', 'milestones'] as Tab[]).map((x) => (
           <Pressable key={x} accessibilityRole="tab" accessibilityState={{ selected: tab === x }} onPress={() => { tap(); setTab(x); }}
-            style={{ flex: 1, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === x ? colors.accent : 'transparent' }}>
-            <Txt v="bodyMStrong" color={tab === x ? colors.textOnAccent : colors.textSecondary}>{x[0].toUpperCase() + x.slice(1)}</Txt>
+            style={{ flex: 1, minWidth: 0, minHeight: 40, paddingHorizontal: 4, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: tab === x ? colors.accent : 'transparent' }}>
+            <Label v="bodyS" center color={tab === x ? colors.textOnAccent : colors.textSecondary} style={{ alignSelf: 'stretch', fontFamily: fonts.semibold, fontSize: 13 }}>{x[0].toUpperCase() + x.slice(1)}</Label>
           </Pressable>
         ))}
       </View>

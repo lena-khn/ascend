@@ -9,6 +9,7 @@ import { doneInWeek, isActiveOn, isFlexible, MILESTONES, plannedOn, streakOf, ta
 import { inbox as fetchInbox } from '@/lib/chat';
 import { history as challengeHistory, me as challengeMe } from '@/lib/challenges';
 import { openFromPush } from '@/lib/push';
+import { planQuitNotifications } from '@/lib/quit-core';
 import { fetchEvents, fetchFeed, fetchFriends, fetchMyLeague, fetchMyPlace, fetchNotes, leagueById, markNotesRead, noteText, online, saveMyProfile } from '@/lib/social';
 import { levelFromXp } from '@/lib/xp';
 import { dayStats, isDone, isSkipped, totalXp, useApp, type Habit, type NotiCat } from '@/store/app';
@@ -186,7 +187,13 @@ export async function askPermission(): Promise<boolean> {
 const IMPORTANCE_DEFAULT = 5;
 const IMPORTANCE_LOW = 4;
 let channelsReady = false;
+let categoriesReady = false;
 async function ensureChannels() {
+  if (!categoriesReady) {
+    // Craving support carries an "I'm having an urge" button that opens the urge tool.
+    await Notifications.setNotificationCategoryAsync('quit-craving', [{ identifier: 'urge', buttonTitle: 'I’m having an urge', options: { opensAppToForeground: true } }]).catch(() => {});
+    categoriesReady = true;
+  }
   if (Platform.OS !== 'android' || channelsReady) return;
   await Notifications.setNotificationChannelAsync('reminders', { name: 'Reminders', importance: IMPORTANCE_DEFAULT });
   await Notifications.setNotificationChannelAsync('progress', { name: 'Progress & milestones', importance: IMPORTANCE_DEFAULT });
@@ -213,6 +220,16 @@ export function scheduleAll(s: S = useApp.getState()) {
         trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: x.at, channelId: channelOf(x.cat) },
       });
     }
+    // Quit Counter: milestones are scheduled from the saved start time, so they arrive with the app
+    // closed; each has a stable id (quit-ms:<timer>:<hours>) and is only planned while not yet reached.
+    for (const q of planQuitNotifications(useApp.getState().quit, now)) {
+      const cat: NotiCat = q.kind === 'milestone' ? 'streaks' : 'motivation';
+      await Notifications.scheduleNotificationAsync({
+        identifier: q.key,
+        content: { title: q.title, body: q.body, data: { href: q.href, key: q.key, cat }, ...(q.craving ? { categoryIdentifier: 'quit-craving' } : {}) },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(q.at), channelId: q.kind === 'milestone' ? 'progress' : 'reminders' },
+      });
+    }
   };
   pending = (pending ?? Promise.resolve()).then(run).catch(() => {});
   return pending;
@@ -237,6 +254,8 @@ const PROMOS = [
 export function syncInbox(s: S = useApp.getState()) {
   const now = Date.now();
   const today = dateKey();
+  // Quit milestones reached while the app was closed: recorded once, into this inbox.
+  s.checkQuitMilestones(now);
   // Reminders that were due today and are still relevant right now.
   for (const x of planReminders(s, today)) {
     if (x.at.getTime() <= now && deliverable(s, x)) s.notify({ key: x.key, cat: x.cat, title: x.title, body: x.body, href: x.href, at: x.at.getTime() });
@@ -343,6 +362,14 @@ function syncQuietHours(me: string, s: S) {
   sentQuiet = key;
   saveMyProfile(me, { quiet_start: s.prefs.quietStart, quiet_end: s.prefs.quietEnd, time_zone: tz }).catch(() => { sentQuiet = ''; });
 }
+
+// Quit timers change outside the layout's scheduling triggers: reschedule when they do.
+let quitTimer: ReturnType<typeof setTimeout> | null = null;
+useApp.subscribe((st, prev) => {
+  if (st.quit === prev.quit) return;
+  if (quitTimer) clearTimeout(quitTimer);
+  quitTimer = setTimeout(() => { scheduleAll(useApp.getState()); }, 1500);
+});
 
 // ---- Tapping a notification ----------------------------------------------------------------
 function open(data: unknown) {

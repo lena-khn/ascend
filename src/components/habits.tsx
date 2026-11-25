@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Rect } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
+import { Burst, useOnTurnOn } from '@/components/motion';
 import { IconTile, success, tap, Txt } from '@/components/ui';
 import { addDays, dateKey, fromKey } from '@/lib/dates';
 import { doneInWeek, isFlexible, MILESTONE_SHORT, MILESTONES, scheduleLabel, statuses, streakOf, target, weekStart, type DayStatus, type HabitHistory } from '@/lib/habits';
@@ -98,15 +99,18 @@ export function Legend({ color }: { color: string }) {
 }
 
 /** The big satisfying check button. Pops on completion (skipped with reduce motion). */
-export function CheckButton({ done, color, onPress, label, count, disabled, late }: { done: boolean; color: string; onPress: () => void; label: string; count?: string; disabled?: boolean; late?: boolean }) {
+export function CheckButton({ done, doneAt, color, onPress, label, count, disabled, late }: { done: boolean; doneAt?: number; color: string; onPress: () => void; label: string; count?: string; disabled?: boolean; late?: boolean }) {
   const reduce = useReducedMotion();
   const scale = useSharedValue(1);
-  useEffect(() => {
-    if (done && !reduce) scale.value = withSequence(withTiming(1.16, { duration: duration.fast, easing: easing.enter }), withTiming(1, { duration: duration.base, easing: easing.standard }));
-  }, [done, reduce, scale]);
+  // Pop only when it's actually ticked, not when an already-done card mounts or re-renders.
+  const pop = useCallback(() => {
+    if (!reduce) scale.set(withSequence(withTiming(1.16, { duration: duration.fast, easing: easing.enter }), withTiming(1, { duration: duration.base, easing: easing.standard })));
+  }, [reduce, scale]);
+  useOnTurnOn(done, doneAt, pop);
   const st = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled }} accessibilityLabel={label} hitSlop={6} disabled={disabled} onPress={onPress}>
+      <Burst fire={done} at={doneAt} color={color} size={48} />
       <Animated.View style={[{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color : tint(color, 0.12), borderWidth: done ? 0 : 1.5, borderColor: late ? tint(color, 0.35) : tint(color, 0.5), borderStyle: late ? 'dashed' : 'solid', opacity: disabled ? 0.35 : 1 }, st]}>
         {count && !done ? <Txt v="hudS" color={color} style={{ letterSpacing: 0 }}>{count}</Txt> : <Icon name="check" size={24} color={done ? colors.textOnAccent : tint(color, 0.75)} strokeWidth={done ? 3 : 2.4} />}
       </Animated.View>
@@ -164,7 +168,7 @@ export const HabitCard = memo(function HabitCard({ habit, date: dateProp, compac
             {!done && st === 'missed' && <Txt v="caption" color={tint(colors.danger, 0.9)}>Missed</Txt>}
           </View>
         </View>
-        <CheckButton done={done} color={color} onPress={onCheck} label={`${done ? 'Edit' : canLate ? 'Log late' : 'Complete'} ${habit.title}`} count={flex ? `${week}/${target(habit)}` : undefined} disabled={!done && !recordable} late={canLate && !done} />
+        <CheckButton done={done} doneAt={log?.loggedAt} color={color} onPress={onCheck} label={`${done ? 'Edit' : canLate ? 'Log late' : 'Complete'} ${habit.title}`} count={flex ? `${week}/${target(habit)}` : undefined} disabled={!done && !recordable} late={canLate && !done} />
       </View>
       {!compact && <Heatmap habit={habit} />}
     </Pressable>

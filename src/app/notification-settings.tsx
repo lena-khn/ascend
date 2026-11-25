@@ -167,6 +167,17 @@ export default function NotificationSettings() {
 
       {auth.userId && <PushSettings me={auth.userId} />}
 
+      <Card onPress={() => router.push('/break/quit/settings' as never)}>
+        <Row gap={10}>
+          <Icon name="clock" size={16} color={colors.textSecondary} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Txt v="bodyMStrong">Quit Counter reminders</Txt>
+            <Txt v="bodyS" color={colors.textTertiary}>Milestones, craving support, private wording, quiet hours</Txt>
+          </View>
+          <Icon name="chevR" size={16} color={colors.textTertiary} />
+        </Row>
+      </Card>
+
       {/* Smart timing */}
       <SectionHeader title="Smart timing" />
       <Card style={{ gap: 6 }}>

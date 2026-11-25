@@ -114,7 +114,8 @@ export function pathOfEvent(e: XpEvent, habits: Habit[]): PathId | null {
   if (e.source === 'reading' || e.ref?.startsWith('book:')) return 'intelligence';
   if (e.source === 'focus') return e.stat === 'intellect' ? 'intelligence' : 'productivity';
   if (e.source === 'task' || e.source === 'goal' || e.source === 'milestone') return e.stat ? STAT_PATH[e.stat] ?? 'productivity' : 'productivity';
-  if (e.source === 'comeback' || e.source === 'reset') return 'resilience';
+  if (e.source === 'comeback' || e.source === 'reset' || e.source === 'urge') return 'resilience';
+  if (e.source === 'self-control') return 'discipline';
   if (e.source === 'routine' || e.source === 'checkin' || e.source === 'reflection' || e.source === 'quest') return 'discipline';
   return e.stat ? STAT_PATH[e.stat] ?? null : null;
 }

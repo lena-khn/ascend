@@ -109,7 +109,7 @@ function Wizard({ renewalOf, onDone }: { renewalOf?: string; onDone: () => void 
     <Animated.View key={step} entering={FadeInDown.duration(300)} style={{ gap: 12 }}>
       <Txt v="displayM">{title}</Txt>
       <Txt v="bodyM" color={colors.textSecondary}>{hint}</Txt>
-      <TextInput value={value} onChangeText={set} multiline autoFocus placeholder={placeholder} placeholderTextColor={colors.textTertiary}
+      <TextInput maxFontSizeMultiplier={1.3} value={value} onChangeText={set} multiline autoFocus placeholder={placeholder} placeholderTextColor={colors.textTertiary}
         style={[type.bodyL, { color: colors.textPrimary, minHeight: 150, padding: 16, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'top' }]} />
     </Animated.View>
   );
@@ -137,7 +137,7 @@ function Wizard({ renewalOf, onDone }: { renewalOf?: string; onDone: () => void 
             {[...new Set([...habits, ...commitments])].map((c) => <Chip key={c} label={c} selected={commitments.includes(c)} onPress={() => setCommitments(commitments.includes(c) ? commitments.filter((x) => x !== c) : [...commitments, c])} />)}
           </View>
           <Row gap={8}>
-            <TextInput value={custom} onChangeText={setCustom} placeholder="Add a commitment" placeholderTextColor={colors.textTertiary} onSubmitEditing={() => { if (custom.trim()) { setCommitments([...commitments, custom.trim()]); setCustom(''); } }}
+            <TextInput maxFontSizeMultiplier={1.3} value={custom} onChangeText={setCustom} placeholder="Add a commitment" placeholderTextColor={colors.textTertiary} onSubmitEditing={() => { if (custom.trim()) { setCommitments([...commitments, custom.trim()]); setCustom(''); } }}
               style={[type.bodyM, { flex: 1, color: colors.textPrimary, height: 46, paddingHorizontal: 16, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
             <Pressable accessibilityLabel="Add commitment" onPress={() => { if (custom.trim()) { tap(); setCommitments([...commitments, custom.trim()]); setCustom(''); } }} style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
               <Icon name="plus" size={20} color={colors.textOnAccent} />
@@ -170,11 +170,11 @@ function Wizard({ renewalOf, onDone }: { renewalOf?: string; onDone: () => void 
       {step === 6 && (
         <Animated.View key={step} entering={FadeInDown.duration(300)} style={{ gap: 14 }}>
           <Txt v="displayM">Your promise</Txt>
-          <TextInput value={statement} onChangeText={setStatement} multiline
+          <TextInput maxFontSizeMultiplier={1.3} value={statement} onChangeText={setStatement} multiline
             style={[type.bodyM, { color: colors.textPrimary, fontStyle: 'italic', minHeight: 130, padding: 16, lineHeight: 22, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'top' }]} />
           <Txt v="caption" color={colors.textTertiary}>Make it yours — edit the words if you like.</Txt>
           <Txt v="bodyS" color={colors.textSecondary}>Your name</Txt>
-          <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.textTertiary}
+          <TextInput maxFontSizeMultiplier={1.3} value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.textTertiary}
             style={[type.bodyL, { color: colors.textPrimary, height: 50, paddingHorizontal: 18, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
           <Txt v="bodyS" color={colors.textSecondary}>Signature</Txt>
           <SignaturePad value={signature} onChange={setSignature} />

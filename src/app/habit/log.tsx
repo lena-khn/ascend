@@ -74,7 +74,7 @@ export default function LogHabit() {
           </View>
           <View style={{ gap: 8 }}>
             <Txt v="bodyS" color={colors.textSecondary}>Note (optional)</Txt>
-            <TextInput value={note} onChangeText={setNote} multiline placeholder="How did it go? 25 pages, felt focused…" placeholderTextColor={colors.textTertiary}
+            <TextInput maxFontSizeMultiplier={1.3} value={note} onChangeText={setNote} multiline placeholder="How did it go? 25 pages, felt focused…" placeholderTextColor={colors.textTertiary}
               style={[type.bodyM, { color: colors.textPrimary, minHeight: 84, padding: 14, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'top' }]} />
           </View>
           <Button label={done ? 'Save' : late ? 'Log for yesterday' : 'Complete'} icon={done ? undefined : 'check'} onPress={save} />

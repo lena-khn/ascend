@@ -3,10 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, View } from 'react-native';
 
 import { SharedStreak } from '@/components/challenges';
+import { EmptyPanel } from '@/components/community/empty';
 import { PostCard, PostComposer } from '@/components/feed';
 import { Icon, type IconName } from '@/components/icon';
-import { Loading, PlayerAvatar } from '@/components/social';
-import { Card, Chip, tap, Txt } from '@/components/ui';
+import { Loading, PlayerAvatar, Segmented } from '@/components/social';
+import { Card, tap, Txt } from '@/components/ui';
 import * as ch from '@/lib/challenges';
 import * as chat from '@/lib/chat';
 import { fetchFeed, fetchFriends, fetchOnlineFriends, liveFeed, myServers, useLoad, type Activity, type FeedFilter } from '@/lib/social';
@@ -15,8 +16,10 @@ import { colors, radius } from '@/theme';
 const FILTERS: { id: FeedFilter; label: string }[] = [
   { id: 'all', label: 'For you' }, { id: 'friends', label: 'Friends' }, { id: 'following', label: 'Following' }, { id: 'discover', label: 'Popular' },
 ];
+const EMPTY_TITLE: Partial<Record<FeedFilter, string>> = { all: 'Your feed is quiet', friends: 'No posts from friends yet', following: 'Not following anyone yet', discover: 'Nothing popular right now' };
+const EMPTY_ICON: Partial<Record<FeedFilter, IconName>> = { all: 'sparkles', friends: 'users', following: 'eye', discover: 'flame' };
 const EMPTY: Record<string, string> = {
-  all: 'Nothing yet. Add friends or follow people and their progress shows up here — or share the first update.',
+  all: 'Add friends or follow people and their progress shows up here — or share the first update.',
   friends: 'Your friends haven’t posted yet. Be the first to share a win.',
   following: 'Follow people from their profile to see their public posts here.',
   discover: 'No public posts in the last two weeks yet.',
@@ -65,7 +68,7 @@ export function CommunityHome({ me, goTo }: { me: string; goTo: (s: 'discover' |
         </View>
       )}
 
-      <LiveFeed me={me} />
+      <LiveFeed me={me} goToDiscover={() => goTo('discover')} />
     </>
   );
 }
@@ -93,11 +96,12 @@ function MyChallenges() {
 }
 
 /** The activity feed with filters, paging, and new posts arriving live (shown behind a pill so the list never jumps). */
-function LiveFeed({ me }: { me: string }) {
+function LiveFeed({ me, goToDiscover }: { me: string; goToDiscover: () => void }) {
   const [filter, setFilter] = useState<FeedFilter>('all');
   const [rows, setRows] = useState<Activity[]>([]);
   const [state, setState] = useState<'loading' | 'idle' | 'more' | 'end' | { error: string }>('loading');
   const [incoming, setIncoming] = useState<number[]>([]);
+  const [compose, setCompose] = useState(0); // >0 opens the composer (from the empty state)
   const gen = useRef(0);
 
   const load = useCallback(async (reset: boolean, f: FeedFilter, before: string | null) => {
@@ -126,10 +130,8 @@ function LiveFeed({ me }: { me: string }) {
 
   return (
     <View style={{ gap: 12 }}>
-      <PostComposer me={me} compact onPosted={() => load(true, filter, null)} />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-        {FILTERS.map((f) => <Chip key={f.id} label={f.label} selected={filter === f.id} onPress={() => { if (f.id !== filter) { setState('loading'); setFilter(f.id); } }} />)}
-      </ScrollView>
+      <PostComposer key={compose} me={me} compact={!compose} initialKind={compose ? 'progress' : undefined} onPosted={() => { setCompose(0); load(true, filter, null); }} />
+      <Segmented items={FILTERS} value={filter} onChange={(f) => { if (f !== filter) { setState('loading'); setFilter(f); } }} />
       {fresh.length > 0 && filter !== 'discover' && (
         <Pressable accessibilityRole="button" onPress={() => { tap(); load(true, filter, null); }} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.accent }}>
           <Icon name="refresh" size={14} color={colors.textOnAccent} /><Txt v="bodyS" color={colors.textOnAccent}>{fresh.length} new post{fresh.length === 1 ? '' : 's'}</Txt>
@@ -140,7 +142,10 @@ function LiveFeed({ me }: { me: string }) {
           <Txt v="bodyS" color={colors.danger} center>Couldn’t load the feed: {state.error}</Txt>
           <Pressable accessibilityRole="button" onPress={() => { setState('loading'); load(true, filter, null); }}><Txt v="bodyMStrong" color={colors.accentLight}>Try again</Txt></Pressable>
         </Card>
-      ) : rows.length === 0 ? <Txt v="bodyS" color={colors.textTertiary} center style={{ paddingVertical: 12 }}>{EMPTY[filter]}</Txt> : (
+      ) : rows.length === 0 ? (
+        <EmptyPanel icon={EMPTY_ICON[filter] ?? 'sparkles'} title={EMPTY_TITLE[filter] ?? 'Nothing here yet'} body={EMPTY[filter]}
+          secondary={{ label: 'Find people', icon: 'users', onPress: goToDiscover }} primary={{ label: 'Post', icon: 'edit', onPress: () => setCompose((n) => n + 1) }} />
+      ) : (
         <>
           {rows.map((a) => <PostCard key={a.id} a={a} me={me} onChange={() => load(true, filter, null)} />)}
           {state === 'more' ? <ActivityIndicator color={colors.textTertiary} /> : state === 'idle' ? (

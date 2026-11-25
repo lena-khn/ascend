@@ -53,14 +53,14 @@ function Morning() {
           {open.slice(0, 5).map((h) => <Chip key={h.id} label={h.title} selected={mission === h.title} onPress={() => setMission(h.title)} />)}
         </View>
       )}
-      <TextInput value={mission} onChangeText={setMission} placeholder="Or the one thing you want to get done" placeholderTextColor={colors.textTertiary} style={field} />
+      <TextInput maxFontSizeMultiplier={1.3} value={mission} onChangeText={setMission} placeholder="Or the one thing you want to get done" placeholderTextColor={colors.textTertiary} style={field} />
 
       <Txt v="headingM">Did you keep your promises yesterday?</Txt>
       <Txt v="bodyS" color={colors.textSecondary}>{y.planned ? `Yesterday: ${y.done} of ${y.planned} habits done.` : 'Yesterday was a rest day.'} {kept === 'no' ? 'That’s okay. Today is a fresh page.' : ''}</Txt>
       <Row gap={8}>{KEPT.map((k) => <Chip key={k.id} label={k.label} selected={kept === k.id} onPress={() => setKept(k.id)} />)}</Row>
 
       <Txt v="headingM">Grateful for <Txt v="bodyS" color={colors.textTertiary}>(optional)</Txt></Txt>
-      <TextInput value={grateful} onChangeText={setGrateful} placeholder="One thing, however small" placeholderTextColor={colors.textTertiary} style={field} />
+      <TextInput maxFontSizeMultiplier={1.3} value={grateful} onChangeText={setGrateful} placeholder="One thing, however small" placeholderTextColor={colors.textTertiary} style={field} />
     </Screen>
   );
 }
@@ -81,7 +81,7 @@ function Evening() {
       <TopBar title="Evening check-in" />
       {morning && <Txt v="bodyS" color={colors.textSecondary}>This morning’s mission: <Txt v="bodyS" color={colors.textPrimary}>{morning.mission}</Txt></Txt>}
       <Txt v="headingM">What did you accomplish?</Txt>
-      <TextInput value={accomplished} onChangeText={setAccomplished} multiline placeholder="Workout, 20 pages, finished the report…" placeholderTextColor={colors.textTertiary} style={[field, { minHeight: 90 }]} />
+      <TextInput maxFontSizeMultiplier={1.3} value={accomplished} onChangeText={setAccomplished} multiline placeholder="Workout, 20 pages, finished the report…" placeholderTextColor={colors.textTertiary} style={[field, { minHeight: 90 }]} />
 
       <Txt v="headingM">Any proof to record?</Txt>
       <Row gap={8}>
@@ -90,7 +90,7 @@ function Evening() {
       <Txt v="caption" color={colors.textTertiary}>Optional. A photo, a number or a few words. Private unless you choose otherwise.</Txt>
 
       <Txt v="headingM">One thing to improve tomorrow</Txt>
-      <TextInput value={improve} onChangeText={setImprove} placeholder="Start earlier, phone in the other room…" placeholderTextColor={colors.textTertiary} style={field} />
+      <TextInput maxFontSizeMultiplier={1.3} value={improve} onChangeText={setImprove} placeholder="Start earlier, phone in the other room…" placeholderTextColor={colors.textTertiary} style={field} />
 
       <Txt v="headingM">Happy with today’s effort?</Txt>
       <Row between>

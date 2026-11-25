@@ -6,8 +6,8 @@ import { recommendProgram, type Equipment, type Program } from '@/data/training'
 import { XP, type Difficulty } from '@/lib/xp';
 import type { Pillar } from '@/theme';
 
-// Rule-based plan engine. It runs on-device from the onboarding answers; the Premium AI coach
-// can later refine it. Every number scales with the time the user actually has.
+// Rule-based plan engine. It runs on-device from the onboarding answers; nothing server-side
+// rewrites it. Every number scales with the time the user actually has.
 
 export type Assessment = {
   age: string; // one of AGE_RANGES

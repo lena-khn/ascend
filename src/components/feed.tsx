@@ -8,7 +8,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { ActionSheet, EditTextSheet, reactionIcon, reactionLabel, ReportSheet } from '@/components/chat-ui';
 import { Icon, type IconName } from '@/components/icon';
 import { PlayerAvatar } from '@/components/social';
-import { Button, Card, Chip, Row, tap, Txt } from '@/components/ui';
+import { Button, Card, Chip, Label, Row, tap, Txt } from '@/components/ui';
 import { ago, createPost, deletePost, editPost, photoUrl, react, report, uploadPostPhoto, uploadPostVideo, type Activity, type PostKind, type Visibility } from '@/lib/social';
 import { useApp } from '@/store/app';
 import { colors, radius, type } from '@/theme';
@@ -109,9 +109,10 @@ export function PostCard({ a, me, onChange, detail }: { a: Activity; me: string;
 }
 
 /** Write a post: type, text, optional photo, audience. Encourages useful updates over noise. */
-export function PostComposer({ me, onPosted, compact }: { me: string; onPosted: () => void; compact?: boolean }) {
+export function PostComposer({ me, onPosted, compact, initialKind }: { me: string; onPosted: () => void; compact?: boolean; initialKind?: PostKind }) {
   const [open, setOpen] = useState(!compact);
-  const [kind, setKind] = useState<PostKind>('progress');
+  const [kind, setKind] = useState<PostKind>(initialKind ?? 'progress');
+  const myName = useApp((s) => s.profile.name) || 'You';
   const [body, setBody] = useState('');
   const [vis, setVis] = useState<Visibility>('friends');
   const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null);
@@ -121,9 +122,22 @@ export function PostComposer({ me, onPosted, compact }: { me: string; onPosted: 
   const minor = useApp((s) => s.assessment?.age === '13–17'); // photo features are off for under-18s
   if (!open) {
     return (
-      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-        <Icon name="edit" size={16} color={colors.textTertiary} /><Txt v="bodyM" color={colors.textTertiary}>Share progress or ask for advice…</Txt>
-      </Pressable>
+      <View style={{ gap: 12, padding: 12, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Write a post" onPress={() => { tap(); setOpen(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <PlayerAvatar name={myName} size={36} userId={me} hideLevel />
+          <View style={{ flex: 1, minWidth: 0, height: 40, borderRadius: radius.pill, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle }}>
+            <Txt v="bodyM" color={colors.textTertiary} numberOfLines={1}>Share a win or ask for advice…</Txt>
+          </View>
+        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {([['progress', 'bolt', 'Progress'], ['question', 'message', 'Ask'], ['workout', 'dumbbell', 'Workout']] as const).map(([k, icon, label]) => (
+            <Pressable key={k} accessibilityRole="button" accessibilityLabel={`New ${label.toLowerCase()} post`} onPress={() => { tap(); setKind(k); setOpen(true); }}
+              style={({ pressed }) => ({ flex: 1, minWidth: 0, height: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radius.pill, backgroundColor: pressed ? colors.bgRaised : colors.bgElevated })}>
+              <Icon name={icon} size={14} color={colors.textSecondary} /><Label v="bodyS" color={colors.textSecondary} style={{ flexShrink: 1 }}>{label}</Label>
+            </Pressable>
+          ))}
+        </View>
+      </View>
     );
   }
   const pick = async () => {
@@ -156,7 +170,7 @@ export function PostComposer({ me, onPosted, compact }: { me: string; onPosted: 
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {(['progress', 'question', 'workout', 'learning', 'habit', 'post'] as const).map((k) => <Chip key={k} label={KIND[k].label} selected={kind === k} onPress={() => setKind(k)} />)}
       </View>
-      <TextInput value={body} onChangeText={setBody} multiline maxLength={500} placeholder={kind === 'question' ? 'What do you want advice on?' : kind === 'workout' ? 'What did you train? Any PRs?' : 'What moved forward today?'}
+      <TextInput maxFontSizeMultiplier={1.3} value={body} onChangeText={setBody} multiline maxLength={500} placeholder={kind === 'question' ? 'What do you want advice on?' : kind === 'workout' ? 'What did you train? Any PRs?' : 'What moved forward today?'}
         placeholderTextColor={colors.textTertiary} accessibilityLabel="Post text" style={[type.bodyL, { minHeight: 80, maxHeight: 180, color: colors.textPrimary, padding: 14, borderRadius: radius.lg, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'top' }]} />
       {photo && (
         <View>

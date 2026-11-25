@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { LinearGradient as LG } from 'expo-linear-gradient';
 
 import { Icon } from '@/components/icon';
-import { Card, Row, Txt } from '@/components/ui';
+import { Card, Label, Row, Txt } from '@/components/ui';
 import { levelFromXp, rankFromXp, RANKS } from '@/lib/xp';
 import { colors, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
@@ -137,8 +137,8 @@ export function StatTile({ value, label, icon, color = colors.accent }: { value:
   return (
     <Card style={{ flex: 1, gap: 4, padding: 14 }}>
       {icon && <Icon name={icon} size={18} color={color} />}
-      <Txt v="hudL">{value}</Txt>
-      <Txt v="bodyS" color={colors.textSecondary}>{label}</Txt>
+      <Txt v="hudL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{value}</Txt>
+      <Label v="bodyS" color={colors.textSecondary}>{label}</Label>
     </Card>
   );
 }
@@ -166,8 +166,8 @@ export function AchievementBadge({ name, rarity, locked, detail }: { name: strin
       <View style={{ width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center', backgroundColor: tint(c, 0.16), borderWidth: 1.5, borderColor: tint(c, 0.6) }}>
         <Icon name={locked ? 'lock' : 'star'} size={26} color={c} strokeWidth={1.8} />
       </View>
-      <Txt v="bodyS" center numberOfLines={1}>{name}</Txt>
-      <Txt v="hudS" color={c}>{locked ? 'LOCKED' : rarity.toUpperCase()}</Txt>
+      <Txt v="bodyS" center numberOfLines={2}>{name}</Txt>
+      <Label v="hudS" color={c}>{locked ? 'LOCKED' : rarity.toUpperCase()}</Label>
       {detail && <Txt v="caption" color={colors.textTertiary} center numberOfLines={2}>{detail}</Txt>}
     </View>
   );

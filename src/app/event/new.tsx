@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
@@ -86,6 +86,11 @@ function Form() {
     setRule(t.streakRule ?? 'percent'); setPercent(t.streakPercent ?? 80); setXp(Math.min(300, t.xp));
     setMilestones(MILESTONE_OPTIONS.filter((m) => m <= t.days && m >= 7).slice(0, 5));
   };
+  // Opened from a template link (e.g. "Invite friends" on a self-control challenge): prefill it, invite-only.
+  const { template: fromLink } = useLocalSearchParams<{ template?: string }>();
+  const [linked, setLinked] = useState<string | null>(null);
+  const linkedTemplate = TEMPLATES.find((x) => x.id === fromLink);
+  if (linkedTemplate && linked !== linkedTemplate.id) { setLinked(linkedTemplate.id); use(linkedTemplate); setVisibility('invite'); }
 
   const submit = async () => {
     setErr(null);

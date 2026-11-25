@@ -2,11 +2,12 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { BuildBreakSwitch } from '@/components/break';
 import { HabitCard, habitColor } from '@/components/habits';
 import { Icon } from '@/components/icon';
 import { ProgressSection } from '@/components/progress-section';
 import { ProgressBar, Ring } from '@/components/rpg';
-import { Button, Card, Chip, IconTile, Row, Screen, SectionHeader, success, tap, Txt } from '@/components/ui';
+import { Button, Card, Chip, IconTile, Label, Row, Screen, SectionHeader, success, tap, Txt } from '@/components/ui';
 import { challengeOfWeek, SUGGESTED_HABITS } from '@/data/habits';
 import { addDays, dateKey, dayShort, fromKey, prettyDate } from '@/lib/dates';
 import { ALL_DONE_XP, bestStreakOf, doneInWeek, isArchived, isFlexible, isPausedNow, needsFreshStart, scheduleLabel, statusOn, target } from '@/lib/habits';
@@ -45,7 +46,7 @@ export default function Habits() {
   const doneFixed = groups.done.filter((h) => !isFlexible(h)).length;
   const allDone = planned > 0 && doneFixed === planned;
   const habitXpToday = s.xp.filter((e) => e.date === today && (e.source === 'habit' || e.source === 'streak' || e.source === 'habit-day')).reduce((a, e) => a + e.amount, 0);
-  const fresh = isToday ? live.find((h) => !isPausedNow(h) && needsFreshStart(h, s)) : undefined;
+  const fresh = isToday ? live.find((h) => !isPausedNow(h) && !isDone(s, h.id, today) && needsFreshStart(h, s)) : undefined;
 
   const { week, challenge } = challengeOfWeek(today);
   const cp = challenge.progress(s, week);
@@ -55,20 +56,22 @@ export default function Habits() {
 
   return (
     <Screen tabs>
-      <Row between>
-        <Txt v="displayM">Habits</Txt>
-        <Row gap={8}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Stats" onPress={() => { tap(); router.push('/stats' as never); }} style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+      <Row between gap={8}>
+        <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Habits</Txt>
+        <Row gap={8} style={{ flexShrink: 0 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Stats" onPress={() => { tap(); router.push('/stats' as never); }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
             <Icon name="chart" size={16} color={colors.textPrimary} />
           </Pressable>
-          <Pressable accessibilityLabel={`${s.freezeBank} streak freezes`} onPress={() => { tap(); router.push('/habit/freezes' as never); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, height: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+          <Pressable accessibilityLabel={`${s.freezeBank} streak freezes`} onPress={() => { tap(); router.push('/habit/freezes' as never); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 5, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
             <Icon name="snow" size={14} color={s.freezeBank ? '#9CD3F0' : colors.textTertiary} /><Txt v="bodyMStrong">{s.freezeBank}</Txt>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="New habit" onPress={() => { tap(); router.push('/habit/new'); }} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel="New habit" onPress={() => { tap(); router.push('/habit/new'); }} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
             <Icon name="plus" size={18} color={colors.textOnAccent} strokeWidth={2.6} />
           </Pressable>
         </Row>
       </Row>
+
+      <BuildBreakSwitch />
 
       {/* The last 7 days: tap to look back. Today is on the right, where your thumb is. */}
       <Row gap={6}>
@@ -80,11 +83,17 @@ export default function Habits() {
           const pct = p.length ? dn / p.length : 0;
           return (
             <Pressable key={d} onPress={() => { tap(); setDay(d); setView('day'); }} accessibilityLabel={`${prettyDate(d)}, ${dn} of ${p.length} done`}
-              style={{ flex: 1, paddingVertical: 8, borderRadius: radius.lg, alignItems: 'center', gap: 4, backgroundColor: on ? colors.accent : colors.glassCard, borderWidth: 1, borderColor: on ? colors.accent : colors.glassBorder }}>
-              <Txt v="caption" color={on ? colors.textOnAccent : colors.textTertiary} numberOfLines={1}>{d === today ? 'Today' : dayShort(d)}</Txt>
+              style={{ flex: 1, minWidth: 0, paddingVertical: 8, paddingHorizontal: 2, borderRadius: radius.lg, alignItems: 'center', gap: 4, backgroundColor: on ? colors.accent : colors.glassCard, borderWidth: 1, borderColor: on ? colors.accent : colors.glassBorder }}>
+              <Label v="caption" center color={on ? colors.textOnAccent : colors.textTertiary} style={{ alignSelf: 'stretch' }}>{d === today ? 'Today' : dayShort(d)}</Label>
               <Txt v="hudM" color={on ? colors.textOnAccent : colors.textPrimary}>{fromKey(d).getDate()}</Txt>
-              <View style={{ width: 22, height: 4, borderRadius: 2, backgroundColor: on ? tint('#000000', 0.15) : colors.bgRaised, overflow: 'hidden' }}>
-                <View style={{ width: `${pct * 100}%`, height: 4, backgroundColor: on ? colors.textOnAccent : colors.accentLight }} />
+              <View style={{ height: 12, justifyContent: 'center' }}>
+                {p.length > 0 && pct >= 1
+                  ? <Icon name="check" size={12} color={on ? colors.textOnAccent : colors.success} strokeWidth={3} />
+                  : (
+                    <View style={{ width: 20, height: 3, borderRadius: 2, backgroundColor: on ? tint('#000000', 0.15) : colors.bgRaised, overflow: 'hidden' }}>
+                      <View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: on ? colors.textOnAccent : colors.accentLight }} />
+                    </View>
+                  )}
               </View>
             </Pressable>
           );
@@ -98,28 +107,47 @@ export default function Habits() {
 
       {view === 'all' ? <AllHabits /> : (
         <>
-          {/* Daily summary */}
-          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-            <Ring progress={planned ? doneFixed / planned : 0} size={76} stroke={8}>
-              <Txt v="hudM">{doneFixed}/{planned}</Txt>
+          {/* Daily summary: progress ring, one clear status line, and today's XP in one place */}
+          <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16, ...(allDone ? { borderColor: tint(colors.success, 0.35), backgroundColor: tint(colors.success, 0.06) } : null) }}>
+            <Ring progress={planned ? doneFixed / planned : 0} size={72} stroke={7} color={allDone ? colors.success : undefined}>
+              {allDone
+                ? <Icon name="check" size={26} color={colors.success} strokeWidth={2.8} />
+                : <Txt v="hudM" allowFontScaling={false}>{doneFixed}/{planned}</Txt>}
             </Ring>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Txt v="headingS">{planned === 0 ? 'Rest day' : allDone ? (isToday ? 'Every habit done' : 'Day complete') : isToday ? `${planned - doneFixed} to go today` : `${doneFixed} of ${planned} done`}</Txt>
+            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+              <Txt v="headingS" numberOfLines={1}>{planned === 0 ? 'Rest day' : allDone ? (isToday ? 'Every habit done' : 'Day complete') : isToday ? `${planned - doneFixed} to go today` : `${doneFixed} of ${planned} done`}</Txt>
               <Txt v="bodyS" color={colors.textSecondary}>
-                {planned === 0 ? 'Nothing scheduled. Rest counts too.' : isToday ? (allDone ? `Daily reward earned${planned >= 2 ? ` · +${ALL_DONE_XP} XP` : ''}. See you tomorrow.` : `Finish all to unlock the daily reward${planned >= 2 ? ` (+${ALL_DONE_XP} XP)` : ''}.`) : day === addDays(today, -1) ? 'Forgot to log something? You can still record yesterday (half XP).' : 'Past days are locked: they show what really happened.'}
+                {planned === 0 ? 'Nothing scheduled. Rest counts too.'
+                  : isToday ? (allDone ? (planned >= 2 ? 'Daily bonus earned. See you tomorrow.' : 'See you tomorrow.') : planned >= 2 ? `Finish all for a +${ALL_DONE_XP} XP daily bonus.` : 'One check and the day is yours.')
+                    : day === addDays(today, -1) ? 'Forgot something? You can still log yesterday at half XP.' : 'Past days are locked: they show what really happened.'}
               </Txt>
-              {isToday && habitXpToday > 0 && <Txt v="caption" color={colors.accentLight}>+{habitXpToday} XP from habits today</Txt>}
+              {isToday && habitXpToday > 0 && (
+                <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2, paddingHorizontal: 8, minHeight: 22, borderRadius: radius.pill, backgroundColor: colors.bgElevated }}>
+                  <Icon name="bolt" size={11} color={colors.accentLight} />
+                  <Txt v="caption" color={colors.accentLight} numberOfLines={1}>+{habitXpToday} XP today</Txt>
+                </View>
+              )}
             </View>
           </Card>
 
           {/* Fresh start: gentle, never a guilt trip */}
-          {fresh && (
-            <Card accent={habitColor(fresh)}>
-              <Row gap={10}><Icon name="sun" size={18} color={habitColor(fresh)} /><Txt v="hudS" color={habitColor(fresh)}>FRESH START</Txt></Row>
-              <Txt v="bodyM">“{fresh.title}” slipped for a couple of days. That’s normal. Today, just do the smallest version — two minutes counts.</Txt>
-              <Txt v="bodyS" color={colors.textSecondary}>Your best run of {bestStreakOf(fresh, s)} {isFlexible(fresh) ? 'weeks' : 'days'} is still yours. </Txt>
-            </Card>
-          )}
+          {fresh && (() => {
+            const best = bestStreakOf(fresh, s);
+            const unit = isFlexible(fresh) ? 'week' : 'day';
+            return (
+              <View style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+                <View style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name="sun" size={18} color={colors.textPrimary} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+                  <Txt v="hudS" color={colors.textSecondary}>FRESH START</Txt>
+                  <Txt v="bodyMStrong" numberOfLines={2}>{fresh.title}</Txt>
+                  <Txt v="bodyS" color={colors.textSecondary}>Slipped for a couple of days. That’s normal. Just do the smallest version today; two minutes counts.</Txt>
+                  {best > 0 && <Txt v="caption" color={colors.textTertiary}>Your best run of {best} {unit}{best === 1 ? '' : 's'} is still yours.</Txt>}
+                </View>
+              </View>
+            );
+          })()}
 
           {groups.todo.length > 0 && <Section title={isToday ? 'To do' : 'Open'} count={groups.todo.length} />}
           {groups.todo.map((h) => <HabitCard key={h.id} habit={h} date={day} />)}
@@ -181,9 +209,14 @@ export default function Habits() {
 
 function Section({ title, count, hint }: { title: string; count: number; hint?: string }) {
   return (
-    <Row between style={{ marginTop: 4 }}>
-      <Txt v="headingM">{title} <Txt v="headingM" color={colors.textTertiary}>{count}</Txt></Txt>
-      {hint && <Txt v="caption" color={colors.textTertiary}>{hint}</Txt>}
+    <Row between style={{ marginTop: 6 }}>
+      <Row gap={8} style={{ flexShrink: 1 }}>
+        <Txt v="headingM" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Txt>
+        <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
+          <Txt v="caption" allowFontScaling={false} color={colors.textSecondary}>{count}</Txt>
+        </View>
+      </Row>
+      {hint && <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{hint}</Txt>}
     </Row>
   );
 }
@@ -230,6 +263,7 @@ function FirstHabit() {
   return (
     <Screen tabs>
       <Txt v="displayM">Habits</Txt>
+      <BuildBreakSwitch />
       <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 24 }}>
         <IconTile icon="flame" color={colors.accent} size={52} />
         <Txt v="headingL" center>Start with one habit</Txt>
