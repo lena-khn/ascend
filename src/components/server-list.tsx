@@ -28,7 +28,7 @@ export function ServerList({ me, limit }: { me: string; limit?: number }) {
               <Txt v="bodyMStrong">{sv.name}</Txt>
               <Row gap={8}>
                 {(s?.active ?? 0) > 0 && <Row gap={4}><View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: '#3DDC97' }} /><Txt v="caption" color={colors.textSecondary}>{s!.active} online</Txt></Row>}
-                <Txt v="caption" color={colors.textTertiary}>{s?.members ?? 0} members{s?.messages_today ? ` · ${s.messages_today} msgs today` : ''}</Txt>
+                <Txt v="caption" color={colors.textTertiary}>{s?.members ?? 0} member{(s?.members ?? 0) === 1 ? '' : 's'}{s?.messages_today ? ` · ${s.messages_today} msgs today` : ''}</Txt>
               </Row>
             </View>
             {isMember && <Txt v="caption" color={colors.accentLight}>JOINED</Txt>}

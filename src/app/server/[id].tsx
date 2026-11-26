@@ -248,7 +248,7 @@ function Room({ me, server, custom, onChanged }: { me: string; server: Sv; custo
           <Txt v="bodyS" color={colors.textSecondary}>{server.blurb} Joining is free for everyone.</Txt>
           {custom?.visibility === 'private' && <Txt v="bodyS" color={colors.textTertiary}>Private server — admins approve new members.</Txt>}
           {joinNote && <Txt v="bodyS" color={colors.textSecondary}>{joinNote}</Txt>}
-          <Button label={custom?.visibility === 'private' ? 'Request to join' : 'Join server'} disabled={!!joinNote} onPress={async () => {
+          <Button label={custom?.visibility === 'private' ? 'Request to join' : 'Join group'} disabled={!!joinNote} onPress={async () => {
             try {
               if (custom) { const r = await joinServer(server.id); if (r === 'requested') { setJoinNote('Request sent. You’ll get a notification when you’re in.'); return; } onChanged?.(); }
               else await setServer(me, server.id, true);
@@ -272,7 +272,7 @@ function Room({ me, server, custom, onChanged }: { me: string; server: Sv; custo
           </View>
         ))}
         {custom && myRank >= 3 && <Button label={`Server settings${custom.pending ? ` · ${custom.pending} request${custom.pending > 1 ? 's' : ''}` : ''}`} kind="secondary" icon="settings" onPress={() => { setDrawer(null); router.push(`/server-settings/${server.id}` as never); }} />}
-        {member && !isPrivateRoom && <Button label={custom?.my_role === 'owner' ? 'Leave (ownership passes on)' : 'Leave server'} kind="ghost" onPress={async () => { await setServer(me, server.id, false); joined.reload(); setDrawer(null); if (custom) router.replace('/servers' as never); }} />}
+        {member && !isPrivateRoom && <Button label={custom?.my_role === 'owner' ? 'Leave (ownership passes on)' : 'Leave group'} kind="ghost" onPress={async () => { await setServer(me, server.id, false); joined.reload(); setDrawer(null); if (custom) router.replace('/servers' as never); }} />}
         {custom && custom.my_role !== 'owner' && <Button label="Report server" kind="ghost" onPress={() => { setDrawer(null); setReportingServer(true); }} />}
       </Drawer>
 

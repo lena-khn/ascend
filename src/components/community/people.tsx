@@ -75,7 +75,7 @@ export function People({ me, initialTab = 'friends' }: { me: string; initialTab?
               <Card key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Pressable onPress={() => router.push(`/player/${p.id}` as never)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                   <PlayerAvatar name={p.name} crest={p.crest} size={40} userId={p.id} />
-                  <View><Txt v="bodyMStrong">{p.name || 'Player'}</Txt>{p.username && <Txt v="caption" color={colors.textTertiary}>@{p.username}</Txt>}</View>
+                  <View><Txt v="bodyMStrong">{p.name || 'Player'}</Txt>{(p.username || (p.crest?.streak ?? 0) > 0) && <Txt v="caption" color={colors.textTertiary}>{[p.username ? `@${p.username}` : null, (p.crest?.streak ?? 0) > 0 ? `🔥 ${p.crest!.streak}-day streak` : null].filter(Boolean).join(' · ')}</Txt>}</View>
                 </Pressable>
                 <Pressable onPress={async () => { try { setNote((await addFriend(p.id)) === 'friends' ? 'You are now friends.' : 'Request sent.'); f.reload(); } catch (e) { setNote((e as Error).message); } }} style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}>
                   <Txt v="bodyS" color={colors.textOnAccent}>Add</Txt>

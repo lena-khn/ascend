@@ -9,8 +9,8 @@ import { Card, Row, Txt } from '@/components/ui';
 import { colors } from '@/theme';
 
 /** Community → Discover: find members (friends, requests, search) and groups to join. */
-export function Discover({ me, requests }: { me: string; requests: number }) {
-  const [tab, setTab] = useState<'people' | 'groups'>('people');
+export function Discover({ me, requests, initial }: { me: string; requests: number; initial?: 'people' | 'groups' }) {
+  const [tab, setTab] = useState<'people' | 'groups'>(initial ?? 'people');
   return (
     <>
       <Segmented items={[{ id: 'people', label: `People${requests ? ` · ${requests}` : ''}` }, { id: 'groups', label: 'Groups' }] as const} value={tab} onChange={setTab} />

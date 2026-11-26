@@ -19,6 +19,7 @@ import { supabase } from '@/lib/supabase';
 import { heartbeat } from '@/lib/social';
 import { onBeforeSignOut, AuthProvider, useAuth } from '@/lib/session';
 import { releaseLocal } from '@/lib/local-owner';
+import { useStreakShare } from '@/lib/streak-share';
 import { flushSync, forgetSession, restoreOnce, startSync } from '@/lib/sync';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
@@ -68,6 +69,8 @@ function RootApp() {
     return () => { sub.remove(); clearInterval(timer); };
   }, [hydrated, userId]);
   useNotificationRouting();
+  // Streak milestones go to the Community feed; 30/60/90 days unlock creating groups.
+  useStreakShare(hydrated ? userId : null);
   // Premium mirrors the server entitlement (Google Play, verified on the server). No-op while billing is off.
   useEntitlementSync(hydrated ? userId : null, hydrated && auth.status === 'signedOut');
 

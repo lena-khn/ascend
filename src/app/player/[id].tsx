@@ -36,9 +36,13 @@ function Profile({ id, me }: { id: string; me: string }) {
   const self = d.id === me;
   const l = leagueById(d.league);
   const run = async (fn: () => Promise<unknown>, ok: string) => { try { await fn(); setNote(ok); p.reload(); } catch (e) { setNote((e as Error).message); } };
-  const message = async () => { try { const c = await startDirect(d.id); router.push(`/dm/${c}` as never); } catch (e) { setNote((e as Error).message); } };
+  // Their privacy setting can limit who may message them; say so plainly and what to do instead.
+  const friendlyChatError = (m: string) => /only accepts messages from friends/i.test(m)
+    ? `${d.name || 'This player'} only accepts messages from friends. Send a friend request; you can message once they accept.`
+    : /not accept|nobody/i.test(m) ? `${d.name || 'This player'} isn’t accepting messages right now.` : m;
+  const message = async () => { try { const c = await startDirect(d.id); router.push(`/dm/${c}` as never); } catch (e) { setNote(friendlyChatError((e as Error).message)); } };
   const challenge = async () => {
-    try { const c = await sendTo(me, d.id, { t: 'challenge', b: 'I challenge you: most XP this week. Real missions only — may the most consistent player win.', d: { kind: 'week-xp' } }); router.push(`/dm/${c}` as never); } catch (e) { setNote((e as Error).message); }
+    try { const c = await sendTo(me, d.id, { t: 'challenge', b: 'I challenge you: most XP this week. Real missions only — may the most consistent player win.', d: { kind: 'week-xp' } }); router.push(`/dm/${c}` as never); } catch (e) { setNote(friendlyChatError((e as Error).message)); }
   };
 
   const actions: { icon: IconName; label: string; onPress: () => void; primary?: boolean }[] = self ? [] : [
@@ -61,6 +65,13 @@ function Profile({ id, me }: { id: string; me: string }) {
         <Row gap={8}><Txt v="poster">{(d.name || 'Player')}</Txt>{isOnline(d.last_active) && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: '#3DDC97' }} />}</Row>
         {d.username && <Txt v="bodyS" color={colors.textTertiary}>@{d.username}{d.country ? ` · ${d.country}` : ''}</Txt>}
         <Txt v="hudS" color={colors.accentLight}>{[d.crest.rankName, d.crest.title].filter(Boolean).join(' · ').toUpperCase()}</Txt>
+        {(d.crest.streak ?? 0) > 0 && (
+          <Row gap={6}>
+            <Icon name="flame" size={14} color={colors.textPrimary} filled />
+            <Txt v="bodyMStrong">{d.crest.streak}-day streak</Txt>
+            {(d.crest.streak ?? 0) >= 30 && <Txt v="caption" color={colors.textTertiary}>· {(d.crest.streak ?? 0) >= 90 ? '90+' : (d.crest.streak ?? 0) >= 60 ? '60+' : '30+'} club</Txt>}
+          </Row>
+        )}
         {d.bio ? <Txt v="bodyM" color={colors.textSecondary} center>{d.bio}</Txt> : null}
         {!isOnline(d.last_active) && d.last_active && <Txt v="caption" color={colors.textTertiary}>Active {ago(d.last_active)} ago</Txt>}
       </View>

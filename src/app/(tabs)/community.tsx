@@ -43,7 +43,7 @@ function Count({ n }: { n: number }) {
 }
 
 function Hub({ me }: { me: string }) {
-  const params = useLocalSearchParams<{ s?: string }>();
+  const params = useLocalSearchParams<{ s?: string; tab?: string }>();
   const section: Section = isSection(params.s) ? params.s : 'home';
   const go = (s: Section) => { tap(); router.setParams({ s } as never); };
 
@@ -96,7 +96,7 @@ function Hub({ me }: { me: string }) {
       </View>
 
       {section === 'home' && <CommunityHome me={me} goTo={go} />}
-      {section === 'discover' && <Discover me={me} requests={requests} />}
+      {section === 'discover' && <Discover me={me} requests={requests} initial={params.tab === 'groups' ? 'groups' : undefined} />}
       {section === 'messages' && <Inbox me={me} />}
       {section === 'challenges' && <ChallengesHub />}
       {section === 'rankings' && <Rankings me={me} />}

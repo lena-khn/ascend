@@ -109,6 +109,8 @@ describe('video posts', () => {
 describe('user-created servers', () => {
   let pub, priv;
   test('create public and private servers with channels', async () => {
+    // Owning 2 groups needs a 60-day verified streak (20261208000000_streak_groups.sql).
+    await db.query(`insert into public.xp_events (user_id, day, amount, label, source, ref) select $1, (now() at time zone 'utc')::date - g, 10, 'x', 'habit', 'seed-' || g from generate_series(0, 59) g`, [A]);
     pub = (await as(db, A, `select public.server_create('Morning Runners', 'Early miles together', 'sun', '#7FB8A3', 'public', $1) as id`, [['general', 'Race Plans!']]))[0].id;
     priv = (await as(db, A, `select public.server_create('Inner Circle', 'Invite only', 'lock', '#FFFFFF', 'private')`))[0].server_create;
     const info = (await as(db, A, 'select * from public.server_info($1)', [pub]))[0];
