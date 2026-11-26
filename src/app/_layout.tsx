@@ -18,7 +18,8 @@ import { registerForPush, unregisterPush } from '@/lib/push';
 import { supabase } from '@/lib/supabase';
 import { heartbeat } from '@/lib/social';
 import { onBeforeSignOut, AuthProvider, useAuth } from '@/lib/session';
-import { restoreOnce, startSync } from '@/lib/sync';
+import { releaseLocal } from '@/lib/local-owner';
+import { flushSync, forgetSession, restoreOnce, startSync } from '@/lib/sync';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
 
@@ -80,8 +81,15 @@ function RootApp() {
       .finally(() => { if (alive) stop = startSync(userId); });
     return () => { alive = false; stop(); };
   }, [hydrated, userId]);
-  // Before an intentional sign-out: stop push to this phone for this account.
-  useEffect(() => onBeforeSignOut(async () => { await unregisterPush(); }), []);
+  // Before an intentional sign-out: stop push to this phone for this account, save the latest
+  // progress to the account, then put this account's progress away (src/lib/local-owner.ts) so the
+  // next person on this phone never sees it and it is never uploaded into another account.
+  useEffect(() => onBeforeSignOut(async (uid) => {
+    await unregisterPush().catch(() => {});
+    await flushSync();
+    await releaseLocal(uid);
+    forgetSession();
+  }), []);
 
   // Presence: a heartbeat every minute while the app is in front (the server hides it if you
   // turned online status off). Also make sure this device has its encryption keys registered.

@@ -15,6 +15,9 @@ let lastSent = '';
 // Never push before the server copy was checked: an empty new phone must not delete the cloud timers.
 let checked = '';
 
+/** Logged out: the next account starts from a fresh check of its own server copy. */
+export function resetQuitSync() { lastSent = ''; checked = ''; }
+
 /** What the server keeps about a timer: numbers and units, never free-text notes. */
 function row(t: QuitTimer) {
   return {

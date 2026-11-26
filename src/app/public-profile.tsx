@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -10,7 +10,8 @@ import { Button, Card, Chip, Input, Row, Screen, SectionHeader, Toggle, TopBar, 
 import { SKILL_PATHS as PATHS } from '@/data/paths';
 import { removeAvatar, uploadAvatar } from '@/lib/avatars';
 import { useApp } from '@/store/app';
-import { fetchBlocks, fetchMyProfile, saveMyProfile, unblockPlayer, useLoad, type MyProfile } from '@/lib/social';
+import { useAuth } from '@/lib/session';
+import { fetchBlocks, fetchMyProfile, saveMyProfile, unblockPlayer, useLoad, usernameAvailable, type MyProfile, type UsernameStatus } from '@/lib/social';
 import { colors } from '@/theme';
 
 /** Public profile and privacy: what others can see, who can message you, presence and receipts. */
@@ -29,18 +30,35 @@ function Form({ me }: { me: string }) {
   const [edit, setF] = useState<MyProfile | null>(null);
   const f = edit ?? prof.data;
   const [msg, setMsg] = useState<string | null>(null);
+  const auth = useAuth();
+  // Live check while typing (after a short pause), so "taken" shows before saving. Format and
+  // "that's already yours" are decided here; only real availability asks the server.
+  const typed = (f?.username ?? '').trim().toLowerCase();
+  const local: UsernameStatus | null = !/^[a-z0-9_]{3,20}$/.test(typed) ? 'invalid' : typed === prof.data?.username ? 'yours' : null;
+  const [check, setCheck] = useState<{ u: string; st: UsernameStatus | 'offline' } | null>(null);
+  useEffect(() => {
+    if (local) return;
+    let alive = true;
+    const t = setTimeout(() => { usernameAvailable(typed).then((st) => { if (alive) setCheck({ u: typed, st }); }, () => { if (alive) setCheck({ u: typed, st: 'offline' }); }); }, 400);
+    return () => { alive = false; clearTimeout(t); };
+  }, [typed, local]);
   if (prof.loading || !f) return <Loading error={prof.error} />;
+  const st = local ?? (check?.u === typed ? check.st : 'checking');
+  const userNote = st === 'invalid' ? '3–20 characters: lowercase letters, numbers or _' : st === 'taken' ? `@${typed} is taken. Try another.`
+    : st === 'reserved' ? `@${typed} is reserved. Try another.` : st === 'available' ? `@${typed} is available` : st === 'yours' ? `This is your username: @${typed}` : st === 'offline' ? 'Couldn’t check right now; it will be checked when you save.' : 'Checking…';
+  const userOk = st === 'available' || st === 'yours' || st === 'offline';
   const set = <K extends keyof MyProfile>(k: K, v: MyProfile[K]) => setF({ ...f, [k]: v });
 
   const save = async () => {
-    const u = (f.username ?? '').trim().toLowerCase();
-    if (u && !/^[a-z0-9_]{3,20}$/.test(u)) { setMsg('Username: 3–20 letters, numbers or _'); return; }
+    const u = typed;
+    if (!userOk) { setMsg(st === 'checking' ? 'Checking your username… try again in a moment.' : `Username: ${userNote}`); return; }
     const c = (f.country ?? '').trim().toUpperCase();
     if (c && !/^[A-Z]{2}$/.test(c)) { setMsg('Country: two-letter code, e.g. PK, US, GB'); return; }
     try {
-      await saveMyProfile(me, { username: u || null, country: c || null, bio: f.bio.trim().slice(0, 160), share_stats: f.share_stats, private_profile: f.private_profile, dm_policy: f.dm_policy,
+      await saveMyProfile(me, { username: u, country: c || null, bio: f.bio.trim().slice(0, 160), share_stats: f.share_stats, private_profile: f.private_profile, dm_policy: f.dm_policy,
         show_online: f.show_online, read_receipts: f.read_receipts, typing_indicators: f.typing_indicators, interests: f.interests, share_achievements: f.share_achievements !== false });
       setMsg('Saved.');
+      if (u !== prof.data?.username) auth.refreshProfile().catch(() => {});
     } catch (e) { setMsg((e as Error).message); }
   };
   const toggle = (label: string, sub: string, k: 'share_stats' | 'private_profile' | 'show_online' | 'read_receipts' | 'typing_indicators' | 'share_achievements') => (
@@ -50,7 +68,13 @@ function Form({ me }: { me: string }) {
   return (
     <>
       <PhotoPicker me={me} name={f.name} />
-      <Input label="Username (lets friends find and @mention you)" value={f.username ?? ''} onChangeText={(t) => set('username', t)} placeholder="sam_lifts" />
+      <View style={{ gap: 6 }}>
+        <Input label="Username · unique to you (friends find and @mention you by it)" value={f.username ?? ''} onChangeText={(t) => set('username', t.replace(/\s/g, '').toLowerCase())} placeholder="sam_lifts" />
+        <Row gap={6}>
+          {(st === 'available' || st === 'yours') && <Icon name="check" size={13} color={colors.success} />}
+          <Txt v="caption" color={st === 'available' || st === 'yours' ? colors.success : st === 'checking' || st === 'offline' ? colors.textTertiary : colors.danger} style={{ flex: 1 }}>{userNote}</Txt>
+        </Row>
+      </View>
       <Input label="Country (for country rankings, optional)" value={f.country ?? ''} onChangeText={(t) => set('country', t)} placeholder="PK" />
       <Input label="Bio" value={f.bio} onChangeText={(t) => set('bio', t)} multiline placeholder="What I’m working on this season" />
 

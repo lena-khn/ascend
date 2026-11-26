@@ -112,7 +112,8 @@ export function CheckButton({ done, doneAt, color, onPress, label, count, disabl
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled }} accessibilityLabel={label} hitSlop={6} disabled={disabled} onPress={onPress}>
       <Burst fire={done} at={doneAt} color={color} size={48} />
       <Animated.View style={[{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color : tint(color, 0.12), borderWidth: done ? 0 : 1.5, borderColor: late ? tint(color, 0.35) : tint(color, 0.5), borderStyle: late ? 'dashed' : 'solid', opacity: disabled ? 0.35 : 1 }, st]}>
-        {count && !done ? <Txt v="hudS" color={color} style={{ letterSpacing: 0 }}>{count}</Txt> : <Icon name="check" size={24} color={done ? colors.textOnAccent : tint(color, 0.75)} strokeWidth={done ? 3 : 2.4} />}
+        {/* Not done = an empty box (a faint tick would read as "already done"). */}
+        {count && !done ? <Txt v="hudS" color={color} style={{ letterSpacing: 0 }}>{count}</Txt> : done ? <Icon name="check" size={24} color={colors.textOnAccent} strokeWidth={3} /> : null}
       </Animated.View>
     </Pressable>
   );

@@ -5,7 +5,7 @@ import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { PressScale } from '@/components/motion';
 import { Button, Card, IconTile, Row, tap, Txt, Label } from '@/components/ui';
-import { BEFORE, EMOTIONS, PEOPLE, PLACES, setbackMessage, type DayMark, type TriggerInfo } from '@/lib/break-core';
+import { BEFORE, currentRun, EMOTIONS, PEOPLE, PLACES, setbackMessage, type DayMark, type TriggerInfo } from '@/lib/break-core';
 import { addDays, dateKey, fromKey } from '@/lib/dates';
 import { useApp } from '@/store/app';
 import { colors, fonts, radius, tint, type } from '@/theme';
@@ -210,6 +210,72 @@ export function BuildBreakSwitch() {
     <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
       {seg('Build good habits', 'flame', true)}
       {seg('Break bad habits', 'shield', false, () => router.push('/break' as never), open)}
+    </View>
+  );
+}
+
+/**
+ * Home's "Habits to break": each habit you're changing with today's honest check-in, one tap for
+ * "In control", one for a setback (which opens the kind setback flow). Plus your quit timer and the
+ * urge button. Private: nothing here is shared or ranked. Hidden until you've started one, except
+ * for a single quiet line that opens Break Bad Habits.
+ */
+export function BreakToday({ quitCard }: { quitCard?: ReactNode }) {
+  const breaks = useApp((x) => x.breaks);
+  const mark = useApp((x) => x.markBreakDay);
+  const today = dateKey();
+  const yesterday = addDays(today, -1);
+  const live = breaks.habits.filter((h) => !h.archivedAt);
+  if (!live.length && !quitCard) {
+    return (
+      <Pressable accessibilityRole="button" onPress={() => { tap(); router.push('/break' as never); }} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44 }}>
+        <Icon name="shield" size={14} color={colors.textSecondary} />
+        <Txt v="bodyS" color={colors.textSecondary}>Want to stop or cut down a habit? Start here</Txt>
+        <Icon name="chevR" size={13} color={colors.textTertiary} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 8 }}>
+      <Row between>
+        <Row gap={8}><Txt v="headingM">Habits to break</Txt><Icon name="lock" size={12} color={colors.textTertiary} /></Row>
+        <Pressable accessibilityRole="button" accessibilityLabel="I’m having an urge" onPress={() => { tap(); router.push('/break/urge' as never); }}
+          style={{ height: 32, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}>
+          <Txt v="caption" color={colors.textOnAccent} style={{ fontFamily: fonts.bold }}>Having an urge?</Txt>
+        </Pressable>
+      </Row>
+      {quitCard}
+      {live.map((h) => {
+        const marks = breaks.marks[h.id];
+        const run = currentRun(marks, today);
+        // Yesterday first if it was never answered (and today isn't yet), same rule as the Break hub.
+        const day = h.startDate <= yesterday && !marks?.[yesterday] && !marks?.[today] ? yesterday : today;
+        const m = marks?.[day];
+        const when = day === today ? 'today' : 'yesterday';
+        return (
+          <View key={h.id} style={{ gap: 10, padding: 12, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${h.title}: ${run} days in control. Open details.`} onPress={() => { tap(); router.push(`/break/${h.id}` as never); }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, opacity: pressed ? 0.7 : 1 })}>
+              <IconTile icon={h.icon} color={colors.accent} size={38} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt v="bodyMStrong" numberOfLines={1}>{h.title}</Txt>
+                <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{run} day{run === 1 ? '' : 's'} in control · {h.goal === 'stop' ? 'stopping' : 'cutting down'}</Txt>
+              </View>
+              <Icon name="chevR" size={14} color={colors.textTertiary} />
+            </Pressable>
+            {m ? (
+              <Txt v="bodyS" color={m === 'clean' ? colors.success : colors.textSecondary}>
+                {m === 'clean' ? `In control ${when}. Well done.` : `Setback recorded ${when}. Your progress is still here.`}
+              </Txt>
+            ) : (
+              <Row gap={8}>
+                <Button label={day === today ? 'In control today' : 'In control yesterday'} icon="check" style={{ flex: 1, height: 42 }} onPress={() => { tap(); mark(h.id, day, 'clean'); }} />
+                <Button label="Slipped" kind="secondary" style={{ height: 42, paddingHorizontal: 16 }} onPress={() => router.push(`/break/setback?habit=${h.id}&date=${day}` as never)} />
+              </Row>
+            )}
+          </View>
+        );
+      })}
     </View>
   );
 }

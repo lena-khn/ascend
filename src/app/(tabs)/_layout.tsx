@@ -44,8 +44,8 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={SCREEN_OPTIONS} tabBar={renderTabBar}>
       <Tabs.Screen name="index" />
-      <Tabs.Screen name="habits" />
       <Tabs.Screen name="journey" />
+      <Tabs.Screen name="progress" />
       <Tabs.Screen name="community" />
       <Tabs.Screen name="profile" />
     </Tabs>

@@ -210,6 +210,7 @@ export type Celebration =
   | { type: 'path'; id: string; level: number }
   | { type: 'accepted'; title: string }
   | { type: 'newDay'; count: number }
+  | { type: 'undo'; title: string; xp: number }
   | { type: 'streak'; habitId: string; title: string; days: number; unit: 'day' | 'week'; xp: number };
 
 export type Profile = {
@@ -300,6 +301,12 @@ type Actions = {
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>, opts?: { byUser?: boolean }) => string;
   removeHabit: (id: string) => void;
   toggleHabit: (id: string, date?: string, opts?: { at?: number; note?: string }) => void;
+  /**
+   * One-tap undo of *today's* check-in (a mistaken tap). Same path as a correction: the completion,
+   * its XP (habit, streak bonus, daily bonus, routine) and its note go, and the undo is recorded in
+   * the corrections history. Never touches earlier days; returns false when there's nothing to undo.
+   */
+  undoHabit: (id: string) => boolean;
   /** Edit an existing check-in's time or note (today or yesterday). */
   editHabitLog: (id: string, date: string, p: { at?: number; note?: string }) => void;
   pauseHabit: (id: string) => void;
@@ -707,6 +714,20 @@ const appStore = create<State & Actions>()(
           if (k >= 3) unlock('three-days');
           if (k >= 7) unlock('week-strong');
           if (k >= 30) unlock('month-strong');
+        },
+
+        undoHabit: (id) => {
+          const today = dateKey();
+          const s = get();
+          const h = s.habits.find((x) => x.id === id);
+          if (!h || !isDone(s, id, today)) return false;
+          const xpBefore = totalXp(s);
+          get().correctHabit(id, 'Undone with a tap', today);
+          if (isDone(get(), id, today)) return false;
+          const removed = xpBefore - totalXp(get());
+          // Drop toasts still queued for this check-in, then say clearly what happened.
+          set((x) => ({ celebrations: [...x.celebrations.filter((c) => !(c.type === 'xp' && c.label.startsWith(h.title)) && !(c.type === 'allDone') && !(c.type === 'streak' && c.habitId === id)), { type: 'undo', title: h.title, xp: removed }] }));
+          return true;
         },
 
         editHabitLog: (id, date, p) => {

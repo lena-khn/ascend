@@ -21,21 +21,19 @@ const PRICES = PREMIUM_PRICES;
 const TRIAL_DAYS = 0;
 
 const FEATURES = {
-  programs: { title: 'Training programs', body: 'Structured 4–12 week programs for each hero path, with progression and rest built in.' },
   limits: { title: 'Unlimited habits and goals', body: 'Free includes 5 habits and 3 active goals — plenty to build a solid routine. Premium removes the limits.' },
-  insights: { title: 'Deep insights', body: 'Monthly reports, best times of day, and what predicts your missed days.' },
 } as const;
 
 const BENEFITS = PREMIUM_BENEFITS; // shared with the Premium popup (src/data/premium.ts)
 
+// Honest comparison: only the habit and goal limits differ today (src/lib/xp.ts FREE_LIMITS).
 const COMPARE: [string, string, string][] = [
-  ['Habits and goals', '5 · 3', 'Unlimited'],
+  ['Active habits', '5', 'Unlimited'],
+  ['Active goals', '3', 'Unlimited'],
   ['XP, levels, ranks, streaks', '✓', '✓'],
-  ['Community, guilds, rankings', '✓', '✓'],
-  ['Challenges', 'Public', '+ Custom'],
-  ['Progress reports', 'Weekly', '+ Monthly'],
-  ['Training programs', '—', '✓'],
-  ['Themes and extras', 'Basic', 'All'],
+  ['Progress and statistics', '✓', '✓'],
+  ['Community, challenges, rankings', '✓', '✓'],
+  ['Training, reading, transformation', '✓', '✓'],
 ];
 
 const store = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';

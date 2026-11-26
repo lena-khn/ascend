@@ -25,7 +25,7 @@ export default function History() {
 
   return (
     <Screen>
-      <TopBar title="Mission history" />
+      <TopBar title="Completion history" />
       {list.length === 0 && <Card><Txt v="bodyM" color={colors.textSecondary}>Nothing completed in the last {days} days yet. Your first mission will show up here.</Txt></Card>}
       {list.map((x) => (
         <View key={x.d} style={{ gap: 8 }}>

@@ -44,7 +44,7 @@ export default function QuestLog() {
 
   return (
     <Screen>
-      <TopBar title="Quest log" right={<IconButton icon="clock" label="Mission history" onPress={() => router.push('/history' as never)} />} />
+      <TopBar title="Bonus missions" right={<IconButton icon="clock" label="Completion history" onPress={() => router.push('/history' as never)} />} />
       <View style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
         {TABS.map((t) => (
           <Pressable key={t} accessibilityRole="tab" accessibilityState={{ selected: tab === t }} onPress={() => { tap(); setTab(t); }}
@@ -124,7 +124,7 @@ export default function QuestLog() {
           ) : <Empty icon="target" title="No main quest yet" body="Main quests are your big life goals. Daily missions move you towards them." action="Add a main quest" onAction={() => router.push('/goal/new')} />}
           {nextNodes.length > 0 && (
             <>
-              <SectionHeader title="Personal milestones" action="Skill tree" onAction={() => router.push('/tree' as never)} />
+              <SectionHeader title="Personal milestones" action="Skills" onAction={() => router.push('/tree' as never)} />
               <Card style={{ gap: 10 }}>
                 {nextNodes.map(({ p, n }) => <Row key={p.id} gap={10}><Icon name={p.icon} size={16} color={colors.accentLight} /><Txt v="bodyM" style={{ flex: 1 }}>{p.name} {n!.level}: {n!.title}</Txt><Txt v="bodyS" color={colors.textTertiary}>{p.toNext} XP</Txt></Row>)}
               </Card>
@@ -135,7 +135,7 @@ export default function QuestLog() {
 
       {tab === 'Side' && (
         <>
-          <SectionHeader title="Side quests" action="Mission board" onAction={() => router.push('/planner')} />
+          <SectionHeader title="Extra missions" action="Planner" onAction={() => router.push('/planner')} />
           <Txt v="bodyS" color={colors.textSecondary}>Everyday responsibilities: shopping, assignments, appointments. They keep life running; only goal-linked ones earn XP.</Txt>
           {side.length ? <View style={{ gap: 8 }}>{side.slice(0, 12).map((t) => <TaskRow key={t.id} task={t} onToggle={() => s.toggleTask(t.id)} />)}</View>
             : <Empty icon="check" title="Nothing on the board" body="Add a side quest with the + button." />}

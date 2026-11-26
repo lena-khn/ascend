@@ -59,6 +59,7 @@ export function CelebrationHost() {
     if (!current) return;
     const smallStreak = current.type === 'streak' && !bigStreak(current);
     if (smallStreak) { success(); playSound('complete'); const t = setTimeout(pop, 3200); return () => clearTimeout(t); }
+    if (current.type === 'undo') { const t = setTimeout(pop, 2200); return () => clearTimeout(t); }
     if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr' || current.type === 'path' || current.type === 'accepted' || current.type === 'newDay') {
       if (current.type === 'path' || current.type === 'accepted') success();
       if (current.type === 'achievement' || current.type === 'path') playSound('complete');
@@ -85,6 +86,22 @@ export function CelebrationHost() {
         <View style={{ flex: 1 }}>
           <Txt v="hudS" color={colors.accentLight}>{top}</Txt>
           <Txt v="bodyMStrong" numberOfLines={1}>{sub}</Txt>
+        </View>
+      </Animated.View>
+    );
+  }
+
+  if (current.type === 'undo') {
+    return (
+      <Animated.View key={`undo-${current.title}`} entering={FadeInDown.duration(duration.base).easing(easing.enter)} exiting={FadeOutUp.duration(duration.fast)} pointerEvents="none"
+        accessibilityLiveRegion="polite"
+        style={[{ position: 'absolute', top: insets.top + 8, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, maxWidth: '92%', paddingLeft: 12, paddingRight: 18, borderRadius: radius.pill, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderStrong }, glow]}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.bgRaised, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="refresh" size={16} color={colors.textPrimary} />
+        </View>
+        <View style={{ flexShrink: 1 }}>
+          <Txt v="bodyMStrong" numberOfLines={1}>Undone: {current.title}</Txt>
+          <Txt v="caption" color={colors.textSecondary}>{current.xp > 0 ? `${current.xp} XP removed · tap again to complete` : 'Tap again to complete'}</Txt>
         </View>
       </Animated.View>
     );

@@ -208,7 +208,9 @@ describe('accounts and profiles', () => {
     assert.equal((await db.query('select name from public.profiles where id = $1', [g])).rows[0].name, 'Jamie Lee');
     await db.query('delete from public.profiles where id = $1', [g]); // simulate an account missing its row
     const [p] = await as(db, g, 'select * from public.ensure_profile()');
-    assert.equal(p.name, 'Jamie Lee'); assert.equal(p.email, 'jamie.lee@gmail.com'); assert.equal(p.profile_complete, false);
+    assert.equal(p.name, 'Jamie Lee'); assert.equal(p.email, 'jamie.lee@gmail.com');
+    // Every account gets a unique username straight away (20261207000000_unique_usernames.sql), so it's complete.
+    assert.match(p.username, /^jamielee/); assert.equal(p.profile_complete, true);
     await as(db, g, 'select * from public.ensure_profile()');
     assert.equal((await db.query('select count(*)::int as n from public.profiles where id = $1', [g])).rows[0].n, 1);
     const n = crypto.randomUUID();

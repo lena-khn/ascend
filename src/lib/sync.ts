@@ -2,7 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { backupMode, sealForUpload } from '@/lib/backup';
 import { openSnapshot, type SealedSnapshot } from '@/lib/backup-core';
-import { pullQuit, pushQuit } from '@/lib/quit-sync';
+import { claimLocal, ownsLocal, SYNCED_KEY } from '@/lib/local-owner';
+import { pullQuit, pushQuit, resetQuitSync } from '@/lib/quit-sync';
 import { supabase } from '@/lib/supabase';
 import { BOSSES } from '@/data/bosses';
 import { COSMETICS } from '@/data/cosmetics';
@@ -15,7 +16,14 @@ import { rankOf, streak, totalXp, useApp } from '@/store/app';
 //  2. restore it on a fresh install after sign-in,
 //  3. mirror every XP event through award_xp(), so leaderboards use server-checked XP.
 
-const SYNCED_KEY = 'ascend-synced-xp-refs';
+// XP that stays personal: it counts toward your own level on the phone (and is inside your private,
+// optionally end-to-end encrypted backup) but is never mirrored to the server's public XP ledger, so
+// it can't reach rankings, leagues, guilds or challenges. Self-control and urge XP come from Break Bad
+// Habits / Quit Counter recovery work, which must stay private. ('quit' has its own private ledger.)
+export const PRIVATE_XP_SOURCES = new Set(['self-control', 'urge']);
+/** Server answers that will never change for the same request: don't let them block newer XP. */
+const PERMANENT = /bad source|bad ref/i;
+const REJECTED_KEY = (uid: string) => `ascend-xp-rejected:${uid}`;
 
 // Shared auth state lives in src/lib/session.tsx; kept here as a re-export for existing imports.
 export { useSession } from '@/lib/session';
@@ -47,16 +55,23 @@ export function snapshot(opts: { encrypted?: boolean } = {}) {
 const hasLocalProgress = () => { const s = useApp.getState(); return s.profile.onboarded || s.habits.length > 0; };
 
 /** Put a restored snapshot into the app. */
-export async function applySnapshot(data: Record<string, unknown> & { xp?: { ref?: string }[] }) {
+export async function applySnapshot(userId: string, data: Record<string, unknown> & { xp?: { ref?: string }[] }) {
   useApp.setState({ ...data, celebrations: [] } as never);
-  await AsyncStorage.setItem(SYNCED_KEY, JSON.stringify((data.xp ?? []).map((e) => e.ref).filter(Boolean)));
+  await AsyncStorage.setItem(SYNCED_KEY(userId), JSON.stringify((data.xp ?? []).map((e) => e.ref).filter(Boolean)));
 }
 
 const restoring = new Map<string, Promise<'restored' | 'none' | 'locked'>>();
 /** restoreIfEmpty, run at most once per account per app start (layout and sign-in screens share it). */
 export function restoreOnce(userId: string) {
-  if (!restoring.has(userId)) restoring.set(userId, restoreIfEmpty(userId).catch(() => 'none' as const));
+  // First make sure the progress on this phone is this account's (src/lib/local-owner.ts).
+  if (!restoring.has(userId)) restoring.set(userId, claimLocal(userId).then(() => restoreIfEmpty(userId)).catch(() => 'none' as const));
   return restoring.get(userId)!;
+}
+
+/** After logging out: the next sign-in (even the same account) checks ownership and restores again. */
+export function forgetSession() {
+  restoring.clear();
+  resetQuitSync();
 }
 
 /**
@@ -70,24 +85,50 @@ export async function restoreIfEmpty(userId: string): Promise<'restored' | 'none
   const { data } = await supabase.from('user_snapshots').select('data, enc').eq('user_id', userId).maybeSingle();
   if (data?.enc) {
     if (mode?.kind !== 'encrypted') return 'locked';
-    await applySnapshot(openSnapshot(mode.key, userId, data.enc as SealedSnapshot));
+    await applySnapshot(userId, openSnapshot(mode.key, userId, data.enc as SealedSnapshot));
     return 'restored';
   }
   if (!data?.data) return 'none';
-  await applySnapshot(data.data);
+  await applySnapshot(userId, data.data);
   return 'restored';
 }
 
-async function pushXp() {
+/** XP label as the server stores it: private habits never name themselves there. */
+function serverLabel(e: { label: string; ref?: string }) {
+  const id = /^(habit|streak):([^:]+):/.exec(e.ref ?? '')?.[2];
+  const h = id ? useApp.getState().habits.find((x) => x.id === id) : undefined;
+  if (h && (h.private || h.kind === 'break')) return e.ref!.startsWith('streak:') ? 'Streak milestone' : 'Habit';
+  return e.label.slice(0, 120);
+}
+
+async function pushXp(userId: string) {
   if (!supabase) return;
-  const synced = new Set<string>(JSON.parse((await AsyncStorage.getItem(SYNCED_KEY)) ?? '[]'));
+  const synced = new Set<string>(JSON.parse((await AsyncStorage.getItem(SYNCED_KEY(userId))) ?? '[]'));
+  // Refs the server refused for good, with the day they were last tried: retried once a day (a newer
+  // server may accept them), and always after everything else, so they can never hold up newer XP.
+  const rejected: Record<string, string> = JSON.parse((await AsyncStorage.getItem(REJECTED_KEY(userId))) ?? '{}');
   const today = new Date().toISOString().slice(0, 10);
-  const pending = useApp.getState().xp.filter((e) => e.ref && !synced.has(e.ref) && e.date >= today.slice(0, 8) + '01');
-  for (const e of pending.slice(0, 40)) {
-    const { error } = await supabase.rpc('award_xp', { p_amount: e.amount, p_label: e.label.slice(0, 120), p_source: e.source, p_ref: e.ref });
-    if (!error) synced.add(e.ref!);
+  // Corrections and undos first: an XP event that was mirrored but no longer exists on the phone was
+  // taken back there, so take it back on the server too (revoke_xp: owner only, today only). It also
+  // leaves the synced list, so completing the habit again is mirrored again instead of skipped.
+  // Done before new awards, so an undo followed by a redo (even offline) ends up correct on both sides.
+  const local = new Set(useApp.getState().xp.map((e) => e.ref).filter(Boolean));
+  for (const ref of [...synced].filter((r) => !local.has(r)).slice(0, 40)) {
+    if (!ownsLocal(userId)) break;
+    const { error } = await supabase.rpc('revoke_xp', { p_ref: ref });
+    if (!error) synced.delete(ref);
   }
-  await AsyncStorage.setItem(SYNCED_KEY, JSON.stringify([...synced]));
+  const pending = useApp.getState().xp
+    .filter((e) => e.ref && !synced.has(e.ref) && !PRIVATE_XP_SOURCES.has(e.source) && e.date >= today.slice(0, 8) + '01' && rejected[e.ref] !== today)
+    .sort((a, b) => Number(!!rejected[a.ref!]) - Number(!!rejected[b.ref!]));
+  for (const e of pending.slice(0, 40)) {
+    if (!ownsLocal(userId)) break; // logged out / switched account mid-way
+    const { error } = await supabase.rpc('award_xp', { p_amount: e.amount, p_label: serverLabel(e), p_source: e.source, p_ref: e.ref });
+    if (!error) { synced.add(e.ref!); delete rejected[e.ref!]; }
+    else if (PERMANENT.test(error.message)) rejected[e.ref!] = today;
+  }
+  await AsyncStorage.setItem(SYNCED_KEY(userId), JSON.stringify([...synced]));
+  await AsyncStorage.setItem(REJECTED_KEY(userId), JSON.stringify(rejected));
 }
 
 /** Starts background sync for a signed-in user. Returns a stop function. */
@@ -96,6 +137,8 @@ export function startSync(userId: string): () => void {
   const client = supabase;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const flush = async () => {
+    // Never upload progress that isn't this account's (another account's, or a logged-out phone).
+    if (!ownsLocal(userId)) return;
     const s = useApp.getState();
     if (hasLocalProgress()) {
       // Never overwrite the backup with an empty device, and never replace an encrypted backup
@@ -107,12 +150,19 @@ export function startSync(userId: string): () => void {
       // public card. Presence comes from heartbeat().
       await client.from('profiles').update({ name: s.profile.name, private_profile: s.profile.privateProfile, crest: publicCrest() }).eq('id', userId);
     }
-    await pushXp();
-    await pushQuit(client, userId).catch(() => {});
+    await pushXp(userId);
+    if (ownsLocal(userId)) await pushQuit(client, userId).catch(() => {});
   };
   const unsub = useApp.subscribe(() => { if (timer) clearTimeout(timer); timer = setTimeout(flush, 4000); });
   pullQuit(client, userId).catch(() => {}).finally(flush);
-  return () => { unsub(); if (timer) clearTimeout(timer); };
+  syncNow = async () => { if (timer) clearTimeout(timer); timer = null; await flush(); };
+  return () => { unsub(); if (timer) clearTimeout(timer); syncNow = null; };
+}
+
+let syncNow: (() => Promise<void>) | null = null;
+/** Upload pending changes right away (used just before logging out). Resolves even when offline. */
+export async function flushSync() {
+  await syncNow?.().catch(() => {});
 }
 
 /** Weekly leaderboard from server-checked XP. Null when not connected. */

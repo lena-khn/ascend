@@ -75,7 +75,7 @@ export default function Character() {
       </View>
       <Txt v="caption" color={colors.textTertiary}>Everything here is earned by real progress. Nothing can be bought, and XP is never spent.</Txt>
 
-      <SectionHeader title="Attributes" action="Skill tree" onAction={() => router.push('/tree' as never)} />
+      <SectionHeader title="Attributes" action="Skills" onAction={() => router.push('/tree' as never)} />
       <Card style={{ gap: 10 }}>
         {c.paths.slice(0, 6).map((p) => (
           <View key={p.id} style={{ gap: 4 }}>

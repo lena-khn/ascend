@@ -257,9 +257,16 @@ export const myProfileCached = () => (myProfileCache ??= fetchMyProfile().catch(
 export async function saveMyProfile(me: string, patch: Partial<Omit<MyProfile, 'id' | 'role' | 'avatar_path'>>) {
   if (!supabase) return;
   const { error } = await supabase.from('profiles').update(patch).eq('id', me);
-  if (error) throw new Error(error.message.includes('duplicate') ? 'That username is taken.' : error.message);
+  if (error) {
+    const m = error.message;
+    throw new Error(/duplicate|unique/i.test(m) ? 'That username is taken. Try another.' : /reserved/i.test(m) ? 'That username is reserved. Try another.' : /required|null value/i.test(m) ? 'Everyone needs a username.' : m);
+  }
   myProfileCache = null;
 }
+
+export type UsernameStatus = 'available' | 'taken' | 'reserved' | 'invalid' | 'yours';
+/** Whether a username is free (checked on the server, which sees every account, including private ones). */
+export const usernameAvailable = (u: string) => rpc<UsernameStatus>('username_available', { u });
 
 // ---- Friends extras ------------------------------------------------------------------------------
 export const removeFriend = (id: string) => rpc('friend_remove', { other: id });

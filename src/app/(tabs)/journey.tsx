@@ -1,309 +1,330 @@
-import { LinearGradient } from 'expo-linear-gradient';
-import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import Animated, { cancelAnimation, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
-import { Companion } from '@/components/companion';
+import { BreakEntry } from '@/components/break';
+import { GroupTitle, groupHabits, HabitRow } from '@/components/habit-row';
 import { Icon, type IconName } from '@/components/icon';
-import { StarterMarks } from '@/components/starter';
-import { Card, Row, Screen, SectionHeader, tap, Txt } from '@/components/ui';
-import { BOSSES } from '@/data/bosses';
-import { pathOfHabit, pathStats, type PathId } from '@/data/paths';
+import { QuitHomeCard } from '@/components/quit';
+import { ProgressBar } from '@/components/rpg';
+import { Button, Card, Chip, Empty, IconTile, Label, Row, Screen, success, tap, Txt } from '@/components/ui';
+import { AREAS, PATHS } from '@/data/content';
+import { challengeOfWeek } from '@/data/habits';
+import { pathStats } from '@/data/paths';
 import { NEXT_LEVEL, suggestions, todaysMissions } from '@/lib/adapt';
-import { bossProgress } from '@/lib/boss';
-import { currentRun } from '@/lib/break-core';
-import { dateKey } from '@/lib/dates';
-import { isDone, useApp, type Habit } from '@/store/app';
-import { colors, fonts, pathColors, radius, tint } from '@/theme';
+import { addDays, dateKey, dayShort, daysBetween, fromKey, prettyDate } from '@/lib/dates';
+import { isFlexible, scheduleLabel, statusOn } from '@/lib/habits';
+import { isDone, useApp } from '@/store/app';
+import { colors, pathColors, pillarColors, radius, tint } from '@/theme';
 
-const OFFSETS = [0, 62, 92, 62, 0, -62, -92, -62]; // the winding road
-const ROAD_W = 300;
-type NodeState = 'done' | 'current' | 'open' | 'locked';
-
-/** Gentle repeating pulse (skipped with reduce motion). Stops as soon as it's no longer wanted. */
-function usePulse(on: boolean, amount = 1.06) {
-  const reduce = useReducedMotion();
-  const v = useSharedValue(1);
-  useEffect(() => {
-    if (!on || reduce) return;
-    v.value = withRepeat(withSequence(withTiming(amount, { duration: 900 }), withTiming(1, { duration: 900 })), -1, false);
-    return () => { cancelAnimation(v); v.value = 1; };
-  }, [v, on, reduce, amount]);
-  return useAnimatedStyle(() => ({ transform: [{ scale: v.value }] }));
-}
+const SECTIONS = [
+  { id: 'habits', label: 'Habits', icon: 'flame' },
+  { id: 'goals', label: 'Goals', icon: 'target' },
+  { id: 'plan', label: 'Plan', icon: 'calendar' },
+] as const satisfies readonly { id: string; label: string; icon: IconName }[];
+type Section = (typeof SECTIONS)[number]['id'];
+const isSection = (x: unknown): x is Section => SECTIONS.some((s) => s.id === x);
 
 /**
- * A journey node with a soft raised edge. Done = filled with a check; current = a calm halo and a
- * slow pulse; locked = quiet grey, smaller, so the road ahead doesn't shout.
- */
-function Node({ icon, color, state, size = 72, label, onPress }: { icon: IconName; color: string; state: NodeState; size?: number; label: string; onPress?: () => void }) {
-  const pulse = usePulse(state === 'current');
-  const locked = state === 'locked';
-  const bg = state === 'done' ? color : locked ? colors.bgSurface : tint(color, 0.18);
-  const edge = state === 'done' ? tint('#000000', 0.35) : locked ? colors.borderSubtle : tint(color, 0.45);
-  return (
-    <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-      {state === 'current' && <View pointerEvents="none" style={{ position: 'absolute', width: size + 20, height: size + 20, borderRadius: (size + 20) / 2, backgroundColor: tint(color, 0.08), borderWidth: 1, borderColor: tint(color, 0.25) }} />}
-      <Animated.View style={[pulse, { borderRadius: size / 2 }]}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`${label}${state === 'done' ? ', done' : locked ? ', locked' : ''}`} disabled={!onPress} onPress={() => { tap(); onPress?.(); }}
-          style={({ pressed }) => ({
-            width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center',
-            borderWidth: locked ? 1 : 2, borderColor: locked ? colors.borderStrong : color, borderBottomWidth: pressed || locked ? 2 : 5, borderBottomColor: pressed ? color : edge,
-            transform: [{ translateY: pressed ? 3 : 0 }],
-          })}>
-          <Icon name={state === 'done' ? 'check' : locked ? 'lock' : icon} size={size * 0.38} color={state === 'done' ? colors.bgBase : locked ? colors.textTertiary : color} strokeWidth={state === 'done' ? 3 : 2} />
-        </Pressable>
-      </Animated.View>
-    </View>
-  );
-}
-
-/** The trail between two nodes: a solid line once walked, fine dots ahead. Stops short of labels. */
-function Trail({ from, to, color, walked }: { from: number; to: number; color: string; walked: boolean }) {
-  const h = 50;
-  const pad = 10;
-  const x1 = ROAD_W / 2 + from;
-  const x2 = ROAD_W / 2 + to;
-  return (
-    <Svg width={ROAD_W} height={h} pointerEvents="none">
-      <Path d={`M${x1} ${pad} C ${x1} ${h / 2}, ${x2} ${h / 2}, ${x2} ${h - pad}`} stroke={walked ? color : colors.borderStrong} strokeWidth={walked ? 5 : 4} strokeLinecap="round" strokeDasharray={walked ? undefined : '0.5 10'} fill="none" opacity={walked ? 0.65 : 1} />
-    </Svg>
-  );
-}
-
-function HereTag({ color, text = 'YOU ARE HERE' }: { color: string; text?: string }) {
-  return (
-    <View style={{ paddingHorizontal: 10, minHeight: 22, borderRadius: radius.pill, backgroundColor: color, justifyContent: 'center', marginTop: 2 }}>
-      <Txt v="hudS" allowFontScaling={false} numberOfLines={1} color={colors.bgBase} style={{ fontSize: 10, letterSpacing: 1.2 }}>{text}</Txt>
-    </View>
-  );
-}
-
-/**
- * The journey: your skill paths first, as a road you walk level by level (with a boss on the
- * way), then today's quest as a winding path ending in the daily reward.
+ * Journey: everything you're working on, in three plain sections.
+ *   Habits — the habit tracker: every habit, any of the last 7 days, add / edit / pause / archive.
+ *   Goals  — what you're aiming for and how far along each one is.
+ *   Plan   — your personal plan, bonus missions, skills and tools.
+ * `?s=goals` (etc.) opens a section directly. The old `/habits` link lands on Habits.
  */
 export default function Journey() {
-  const s = useApp();
-  const today = dateKey();
-  const plan = useMemo(() => todaysMissions(s), [s]);
-  const missions = [...plan.main];
-  const next = missions.find((h) => !isDone(s, h.id, today));
-  const doneCount = missions.filter((h) => isDone(s, h.id, today)).length;
-  const paths = pathStats(s);
-  const breakLive = s.breaks.habits.filter((h) => !h.archivedAt);
-  const breakBest = Math.max(0, ...breakLive.map((h) => currentRun(s.breaks.marks[h.id], today)));
-  const breakLine = breakLive.length ? `${breakLive.length} habit${breakLive.length > 1 ? 's' : ''} you’re changing · best current run ${breakBest} day${breakBest === 1 ? '' : 's'}` : 'Take control: reduce or stop a habit that holds you back.';
-  const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
-  const mine = paths.filter((p) => (!p.private || spiritual) && (s.habits.some((h) => pathOfHabit(h) === p.id) || p.xp > 0));
-  const shown = (mine.length ? mine : paths.filter((p) => !p.private).slice(0, 4)).sort((a, b) => b.xp - a.xp);
-  const [sel, setSel] = useState<PathId | null>(null);
-  const path = paths.find((p) => p.id === (sel ?? shown[0]?.id)) ?? paths[0];
-  const color = pathColors[path.id];
-  const practice = s.habits.filter((h) => pathOfHabit(h) === path.id);
-  const boss = BOSSES.find((b) => b.path === path.id);
-  const run = boss ? s.bosses[boss.id] : undefined;
-  const bp = boss && run ? bossProgress(boss.id, run, s) : null;
-  const tips = suggestions(s);
-  const chestOpen = missions.length > 0 && !next;
-  const chest = usePulse(chestOpen, 1.05);
-  const currentIdx = path.nodes.findIndex((n, i) => !(path.xp > 0 && path.level >= n.level) && (i === 0 || (path.xp > 0 && path.level >= path.nodes[i - 1].level)));
+  const params = useLocalSearchParams<{ s?: string }>();
+  const section: Section = isSection(params.s) ? params.s : 'habits';
+  const go = (s: Section) => { tap(); router.setParams({ s } as never); };
+  const add = section === 'goals' ? { label: 'New goal', href: '/goal/new' } : { label: 'New habit', href: '/habit/new' };
 
   return (
     <Screen tabs>
-      <Row between gap={10}>
-        <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Your journey</Txt>
-        <Pressable onPress={() => router.push('/tree' as never)} style={{ flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 34, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-          <Icon name="target" size={14} color={colors.accentLight} /><Txt v="bodyS" numberOfLines={1}>Skill tree</Txt>
-        </Pressable>
+      <Row between gap={8}>
+        <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Journey</Txt>
+        {section !== 'plan' && (
+          <Pressable accessibilityRole="button" accessibilityLabel={add.label} onPress={() => { tap(); router.push(add.href as never); }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accent }}>
+            <Icon name="plus" size={16} color={colors.textOnAccent} strokeWidth={2.6} />
+            <Txt v="bodyMStrong" color={colors.textOnAccent}>{add.label}</Txt>
+          </Pressable>
+        )}
       </Row>
 
-      {/* Beginner marks: goals to unlock, hidden once all six are earned */}
-      <StarterMarks compact />
-
-      {/* Skill paths: big, colourful, swipeable, right at the top */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
-        {shown.map((p) => {
-          const c = pathColors[p.id];
-          const on = p.id === path.id;
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+        {SECTIONS.map((x) => {
+          const on = x.id === section;
           return (
-            <Pressable key={p.id} onPress={() => { tap(); setSel(p.id); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${p.name}, level ${p.level}`}
-              style={({ pressed }) => [{ width: 138, borderRadius: radius.xxl, overflow: 'hidden', borderWidth: on ? 2 : 1, borderColor: on ? c : colors.glassBorder, transform: [{ scale: pressed ? 0.97 : 1 }] }]}>
-              <LinearGradient colors={[tint(c, on ? 0.42 : 0.2), colors.bgSurface]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={{ padding: 14, gap: 10, height: 150 }}>
-                <Row between>
-                  <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: on ? c : tint(c, 0.25), alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name={p.icon} size={22} color={on ? colors.bgBase : c} />
-                  </View>
-                  <View style={{ minWidth: 34, height: 26, paddingHorizontal: 8, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
-                    <Txt v="hudS" color={c} style={{ letterSpacing: 0 }}>LV{p.level}</Txt>
-                  </View>
-                </Row>
-                <View style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}>
-                  <Txt v="headingS" numberOfLines={1}>{p.name}</Txt>
-                  <View style={{ height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
-                    <View style={{ width: `${Math.max(4, (p.xp > 0 ? p.progress : 0) * 100)}%`, height: 7, borderRadius: 4, backgroundColor: c }} />
-                  </View>
-                  <Txt v="caption" color={colors.textSecondary}>{p.max ? 'Max level' : `${p.toNext} XP to LV${p.level + 1}`}</Txt>
-                </View>
-              </LinearGradient>
+            <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={x.label} onPress={() => go(x.id)}
+              style={{ flex: 1, minWidth: 0, minHeight: 42, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: on ? colors.accent : 'transparent' }}>
+              <Icon name={x.icon} size={15} color={on ? colors.textOnAccent : colors.textSecondary} />
+              <Label v="bodyMStrong" color={on ? colors.textOnAccent : colors.textSecondary}>{x.label}</Label>
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
 
-      {/* The selected path: banner + road */}
-      <Animated.View key={path.id} entering={FadeInDown.duration(320)} style={{ gap: 6 }}>
-        <View style={{ borderRadius: radius.xxl, overflow: 'hidden', borderWidth: 1, borderColor: tint(color, 0.5) }}>
-          <LinearGradient colors={[tint(color, 0.35), colors.heroMid]} start={{ x: 1, y: 0 }} end={{ x: 0, y: 1 }} style={{ padding: 16, flexDirection: 'row', alignItems: 'center', gap: 14 }}>
-            <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={path.icon} size={28} color={colors.bgBase} />
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Txt v="hudS" color={color} numberOfLines={1}>{path.mission.toUpperCase()}</Txt>
-              <Txt v="headingL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>{path.name} · Level {path.level}</Txt>
-              <Txt v="bodyS" color={colors.textSecondary} numberOfLines={2}>{path.blurb}</Txt>
-            </View>
-          </LinearGradient>
-        </View>
+      {section === 'habits' && <Habits />}
+      {section === 'goals' && <Goals />}
+      {section === 'plan' && <Plan />}
+    </Screen>
+  );
+}
 
-        <View style={{ alignItems: 'center', paddingTop: 18 }}>
-          {path.nodes.map((n, i) => {
-            const got = path.xp > 0 && path.level >= n.level;
-            const current = i === currentIdx;
-            const off = OFFSETS[(i * 2) % OFFSETS.length] * 0.8;
-            const prevOff = OFFSETS[((i - 1) * 2 + OFFSETS.length) % OFFSETS.length] * 0.8;
-            const won = !!run?.wonAt;
-            return (
-              <View key={n.level} style={{ alignItems: 'center' }}>
-                {i > 0 && !(i === 2 && boss) && <Trail from={prevOff} to={off} color={color} walked={got || current} />}
-                <View style={{ alignItems: 'center', gap: 4, transform: [{ translateX: off }] }}>
-                  <Node icon={path.icon} color={color} state={got ? 'done' : current ? 'current' : 'locked'} size={got || current ? 72 : 56} label={`${n.title}, level ${n.level}`} onPress={current || got ? () => router.push(`/tree/${path.id}` as never) : undefined} />
-                  <Txt v="bodyMStrong" numberOfLines={1} center style={{ maxWidth: 180, marginTop: 6 }} color={got || current ? colors.textPrimary : colors.textTertiary}>{n.title}</Txt>
-                  {current && <HereTag color={color} />}
-                  <Txt v="caption" color={colors.textTertiary} center numberOfLines={2} style={{ maxWidth: 170 }}>{got ? n.meaning : current ? `${path.toNext} XP to go · ${practice.length} practice habit${practice.length === 1 ? '' : 's'}` : `Level ${n.level}`}</Txt>
-                </View>
-                {i === 1 && boss && (
-                  <>
-                    <Trail from={off} to={0} color={won ? color : colors.danger} walked={!!run} />
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Boss: ${boss.name}`} onPress={() => { tap(); router.push(`/boss/${boss.id}` as never); }} style={{ alignItems: 'center', gap: 4 }}>
-                      {/* A 45° turned square needs ~1.42x its size: this box keeps its corners off the label */}
-                      <View style={{ width: 106, height: 106, alignItems: 'center', justifyContent: 'center' }}>
-                        <View style={{ width: 70, height: 70, borderRadius: 20, transform: [{ rotate: '45deg' }], backgroundColor: won ? color : tint(colors.danger, 0.12), borderWidth: 2, borderBottomWidth: 5, borderColor: won ? color : tint(colors.danger, 0.7), alignItems: 'center', justifyContent: 'center' }}>
-                          <View style={{ transform: [{ rotate: '-45deg' }] }}><Icon name={won ? 'check' : 'swords'} size={28} color={won ? colors.bgBase : colors.danger} /></View>
-                        </View>
-                      </View>
-                      <Txt v="hudS" color={won ? color : colors.danger}>{won ? 'BOSS DEFEATED' : 'BOSS'}</Txt>
-                      <Txt v="bodyMStrong" numberOfLines={1} center style={{ maxWidth: 240 }}>{boss.name}</Txt>
-                      {!won && bp && (
-                        <View style={{ width: 120, height: 6, borderRadius: 3, backgroundColor: colors.bgRaised, overflow: 'hidden', marginTop: 2 }}>
-                          <View style={{ width: `${Math.round(bp.hp * 100)}%`, height: 6, backgroundColor: colors.danger }} />
-                        </View>
-                      )}
-                      <Txt v="caption" color={colors.textTertiary}>{won ? 'Trophy earned' : bp ? `${Math.round(bp.hp * 100)}% health left` : 'Tap to start the fight'}</Txt>
-                    </Pressable>
-                    <Trail from={0} to={OFFSETS[((i + 1) * 2) % OFFSETS.length] * 0.8} color={color} walked={won} />
-                  </>
-                )}
+// ---- Habits: the tracker ------------------------------------------------------------------------
+
+function Habits() {
+  const s = useApp();
+  const today = dateKey();
+  const [day, setDay] = useState(today);
+  const [showArchived, setShowArchived] = useState(false);
+  const isToday = day === today;
+  const isYesterday = day === addDays(today, -1);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const g = groupHabits(s, day);
+  const planned = g.open.length + g.missed.length + g.done.filter((h) => !isFlexible(h)).length;
+  const doneFixed = g.done.filter((h) => !isFlexible(h)).length;
+
+  if (s.habits.length === 0) {
+    return (
+      <>
+        <Empty icon="flame" title="No habits yet" body="A habit is something you repeat: daily, on certain days, or a few times a week. Start with one small one." action="Add my first habit" onAction={() => router.push('/habit/new')} />
+        <BreakArea />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {/* Last 7 days: tap a day to see (or late-log yesterday). Today is on the right. */}
+      <Row gap={6}>
+        {week.map((d) => {
+          const on = d === day;
+          const live = s.habits.filter((h) => !h.archivedAt && !isFlexible(h));
+          const p = live.filter((h) => ['done', 'pending', 'missed', 'frozen'].includes(statusOn(h, s, d)));
+          const dn = p.filter((h) => isDone(s, h.id, d)).length;
+          const pct = p.length ? dn / p.length : 0;
+          return (
+            <Pressable key={d} onPress={() => { tap(); setDay(d); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${prettyDate(d)}, ${dn} of ${p.length} done`}
+              style={{ flex: 1, minWidth: 0, minHeight: 64, paddingVertical: 8, borderRadius: radius.lg, alignItems: 'center', gap: 4, backgroundColor: on ? colors.accent : colors.glassCard, borderWidth: 1, borderColor: on ? colors.accent : colors.glassBorder }}>
+              <Label v="caption" center color={on ? colors.textOnAccent : colors.textTertiary} style={{ alignSelf: 'stretch' }}>{d === today ? 'Today' : dayShort(d)}</Label>
+              <Txt v="hudM" color={on ? colors.textOnAccent : colors.textPrimary}>{fromKey(d).getDate()}</Txt>
+              <View style={{ height: 10, justifyContent: 'center' }}>
+                {p.length > 0 && pct >= 1
+                  ? <Icon name="check" size={11} color={on ? colors.textOnAccent : colors.success} strokeWidth={3} />
+                  : <View style={{ width: 18, height: 3, borderRadius: 2, backgroundColor: on ? tint('#000000', 0.15) : colors.bgRaised, overflow: 'hidden' }}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: on ? colors.textOnAccent : colors.accentLight }} /></View>}
               </View>
-            );
-          })}
-        </View>
-      </Animated.View>
+            </Pressable>
+          );
+        })}
+      </Row>
 
-      {/* Build good habits, break bad ones */}
-      <Card onPress={() => router.push('/break' as never)}>
-        <Row>
-          <Icon name="shield" size={22} color={colors.accent} />
-          <View style={{ flex: 1, gap: 2 }}>
-            <Txt v="headingS">Break Bad Habits</Txt>
-            <Txt v="bodyS" color={colors.textSecondary}>{breakLine}</Txt>
-          </View>
-          <Icon name="chevR" size={18} color={colors.textTertiary} />
-        </Row>
-      </Card>
+      <Row between>
+        <Txt v="headingS">{isToday ? 'Today' : prettyDate(day)} · {planned ? `${doneFixed} of ${planned} done` : 'nothing scheduled'}</Txt>
+        {!isToday && <Pressable hitSlop={8} onPress={() => { tap(); setDay(today); }}><Txt v="bodyS" color={colors.accentLight}>Back to today</Txt></Pressable>}
+      </Row>
+      {!isToday && <Txt v="caption" color={colors.textTertiary}>{isYesterday ? 'Forgot one yesterday? You can still log it (half XP).' : 'Earlier days are locked so your history stays real.'}</Txt>}
 
-      {/* Today's quest */}
-      <SectionHeader title="Today’s quest" action={missions.length ? `${doneCount}/${missions.length}` : undefined} />
-      {missions.length > 0 ? (
-        <View style={{ alignItems: 'center', paddingVertical: 4 }}>
-          <View style={{ width: '100%', height: 6, borderRadius: 3, backgroundColor: colors.bgRaised, overflow: 'hidden', marginBottom: 18 }}>
-            <View style={{ width: `${(doneCount / missions.length) * 100}%`, height: 6, borderRadius: 3, backgroundColor: colors.accent }} />
+      {g.open.length > 0 && <GroupTitle title={isToday ? 'To do' : 'Open'} count={g.open.length} />}
+      {g.open.map((h) => <HabitRow key={h.id} habit={h} date={day} />)}
+      {g.missed.length > 0 && <GroupTitle title={isYesterday ? 'Not logged' : 'Missed'} count={g.missed.length} />}
+      {g.missed.map((h) => <HabitRow key={h.id} habit={h} date={day} />)}
+      {g.weekly.length > 0 && <GroupTitle title="Any day this week" count={g.weekly.length} />}
+      {g.weekly.map((h) => <HabitRow key={h.id} habit={h} date={day} />)}
+      {g.done.length > 0 && <GroupTitle title="Done" count={g.done.length} hint={isToday ? 'Tap ✓ again to undo' : undefined} />}
+      {g.done.map((h) => <HabitRow key={h.id} habit={h} date={day} subtle />)}
+      {g.rest.length > 0 && (
+        <>
+          <GroupTitle title={isToday ? 'Not today' : 'Rest day'} count={g.rest.length} hint="Not scheduled · never missed" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {g.rest.map((h) => (
+              <Pressable key={h.id} accessibilityRole="button" accessibilityLabel={`${h.title}, ${scheduleLabel(h)}. Open history.`} onPress={() => router.push(`/habit/${h.id}`)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+                <Icon name={h.icon} size={14} color={colors.textTertiary} /><Txt v="bodyS" color={colors.textSecondary}>{h.title}</Txt>
+              </Pressable>
+            ))}
           </View>
-          {missions.map((h: Habit, i) => {
-            const c = pathColors[pathOfHabit(h)];
-            const state: NodeState = isDone(s, h.id, today) ? 'done' : h === next ? 'current' : 'open';
-            const off = OFFSETS[i % OFFSETS.length];
-            return (
-              <View key={h.id} style={{ alignItems: 'center' }}>
-                {i > 0 && <Trail from={OFFSETS[(i - 1) % OFFSETS.length]} to={off} color={c} walked={isDone(s, missions[i - 1].id, today)} />}
-                <View style={{ alignItems: 'center', gap: 4, transform: [{ translateX: off }] }}>
-                  <Node icon={h.icon} color={c} state={state} size={state === 'current' ? 72 : 64} label={h.title} onPress={() => router.push(`/mission/${h.id}` as never)} />
-                  <Txt v="bodyS" numberOfLines={2} color={state === 'current' ? colors.textPrimary : colors.textSecondary} center style={{ maxWidth: 150, marginTop: 6, fontFamily: state === 'current' ? fonts.semibold : fonts.medium }}>{h.title}</Txt>
-                  {state === 'current' && <HereTag color={c} text="NEXT UP" />}
-                </View>
-              </View>
-            );
-          })}
-          <Trail from={OFFSETS[(missions.length - 1) % OFFSETS.length]} to={0} color={colors.accent} walked={chestOpen} />
-          <Animated.View style={[{ alignItems: 'center', gap: 6 }, chest]}>
-            <View style={{ width: 68, height: 60, borderRadius: 18, backgroundColor: chestOpen ? colors.accent : colors.bgSurface, borderWidth: chestOpen ? 2 : 1, borderBottomWidth: chestOpen ? 5 : 2, borderColor: chestOpen ? colors.accent : colors.borderStrong, borderBottomColor: chestOpen ? tint('#000000', 0.35) : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name={chestOpen ? 'crown' : 'lock'} size={26} color={chestOpen ? colors.bgBase : colors.textTertiary} />
-            </View>
-            <Txt v="hudS" color={chestOpen ? colors.textPrimary : colors.textTertiary}>{chestOpen ? 'DAY COMPLETE' : 'DAILY REWARD'}</Txt>
-            <Txt v="caption" color={colors.textTertiary}>{chestOpen ? 'Every mission done today.' : 'Finish every mission to open it.'}</Txt>
-          </Animated.View>
-        </View>
-      ) : (
-        <Card><Txt v="bodyM" color={colors.textSecondary}>No missions today. Rest is part of the journey.</Txt></Card>
+        </>
       )}
+
+      <Txt v="caption" color={colors.textTertiary} center>Tap ✓ to complete · tap again to undo · tap a habit for its streak and calendar</Txt>
+
+      {/* Paused and archived: still here, never lost */}
+      {(g.paused.length > 0 || g.archived.length > 0 || s.routines.length > 0) && (
+        <View style={{ borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }}>
+          {g.paused.map((h, i) => (
+            <ManageRow key={h.id} first={i === 0} icon="pause" title={h.title} sub="Paused · no days count as missed" onPress={() => router.push(`/habit/${h.id}`)} />
+          ))}
+          {g.archived.length > 0 && (
+            <ManageRow first={g.paused.length === 0} icon="archive" title={`Archived habits · ${g.archived.length}`} sub={showArchived ? 'Tap one to restore it' : 'History kept'} chevron={showArchived ? 'chevD' : 'chevR'} onPress={() => setShowArchived(!showArchived)} />
+          )}
+          {showArchived && g.archived.map((h) => (
+            <ManageRow key={h.id} icon={h.icon} title={h.title} sub={`Archived ${prettyDate(h.archivedAt!)}`} onPress={() => router.push(`/habit/${h.id}`)} />
+          ))}
+          {s.routines.map((r, i) => (
+            <ManageRow key={r.id} first={i === 0 && g.paused.length === 0 && g.archived.length === 0} icon="clock" title={r.name} sub={`Routine · ${r.time} · ${r.habitIds.length} habits`} onPress={() => router.push(`/routine/${r.id}`)} />
+          ))}
+        </View>
+      )}
+
+      <BreakArea />
+    </>
+  );
+}
+
+function ManageRow({ icon, title, sub, onPress, first, chevron = 'chevR' }: { icon: IconName; title: string; sub: string; onPress: () => void; first?: boolean; chevron?: IconName }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={title} onPress={() => { tap(); onPress(); }}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingHorizontal: 14, borderTopWidth: first ? 0 : 1, borderColor: colors.borderSubtle, backgroundColor: pressed ? colors.bgElevated : 'transparent' })}>
+      <Icon name={icon} size={17} color={colors.textSecondary} />
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt v="bodyMStrong" numberOfLines={1}>{title}</Txt>
+        <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{sub}</Txt>
+      </View>
+      <Icon name={chevron} size={14} color={colors.textTertiary} />
+    </Pressable>
+  );
+}
+
+/** Habits you want to stop or cut down: private, kept apart from the ones you're building. */
+function BreakArea() {
+  const hasQuit = useApp((s) => s.quit.timers.some((t) => !t.archivedAt));
+  return (
+    <View style={{ gap: 8, marginTop: 6 }}>
+      <GroupTitle title="Habits to break" hint="Private" />
+      {hasQuit && <QuitHomeCard />}
+      <BreakEntry />
+    </View>
+  );
+}
+
+// ---- Goals ----------------------------------------------------------------------------------------
+
+function Goals() {
+  const goals = useApp((s) => s.goals);
+  const [done, setDone] = useState(false);
+  const list = goals.filter((g) => (done ? !!g.completedAt : !g.completedAt));
+  const today = dateKey();
+  return (
+    <>
+      <Txt v="bodyM" color={colors.textSecondary}>A goal is something you want to reach by a date. Break it into steps and tick them off.</Txt>
+      <Row gap={8}>
+        <Chip label={`Active · ${goals.filter((g) => !g.completedAt).length}`} selected={!done} onPress={() => setDone(false)} />
+        <Chip label={`Reached · ${goals.filter((g) => g.completedAt).length}`} selected={done} onPress={() => setDone(true)} />
+      </Row>
+      {list.length === 0 ? (
+        <Empty icon="target" title={done ? 'No goals reached yet' : 'Set your first goal'} body="Pick something that matters in the next 30–90 days." action={done ? undefined : 'Create a goal'} onAction={done ? undefined : () => router.push('/goal/new')} />
+      ) : list.map((g) => {
+        const d = g.milestones.filter((m) => m.done).length;
+        const pct = d / Math.max(1, g.milestones.length);
+        const left = daysBetween(today, g.deadline);
+        const area = AREAS.find((a) => a.pillar === g.pillar);
+        return (
+          <Card key={g.id} onPress={() => router.push(`/goal/${g.id}`)} style={{ gap: 10 }}>
+            <Row>
+              <IconTile icon={area?.icon ?? 'target'} color={pillarColors[g.pillar]} size={36} />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Txt v="headingS" numberOfLines={2}>{g.title}</Txt>
+                <Txt v="bodyS" color={colors.textTertiary} numberOfLines={1}>{g.completedAt ? 'Reached' : left >= 0 ? `${left} days left · ${prettyDate(g.deadline)}` : 'Past the deadline — adjust it?'}</Txt>
+              </View>
+              <Txt v="hudM">{Math.round(pct * 100)}%</Txt>
+            </Row>
+            <ProgressBar progress={pct} height={6} color={pillarColors[g.pillar]} />
+            <Txt v="caption" color={colors.textSecondary}>{d} of {g.milestones.length} steps done</Txt>
+          </Card>
+        );
+      })}
+    </>
+  );
+}
+
+// ---- Plan -----------------------------------------------------------------------------------------
+
+function Plan() {
+  const s = useApp();
+  const today = dateKey();
+  const plan = todaysMissions(s);
+  const missions = s.habits.filter((h) => h.mission && !h.archivedAt);
+  const tip = suggestions(s)[0];
+  const tipHabit = tip ? s.habits.find((x) => x.id === tip.habitId) : undefined;
+  const { week, challenge } = challengeOfWeek(today);
+  const cp = challenge.progress(s, week);
+  const claimed = s.xp.some((e) => e.ref === `hchallenge:${week}`);
+  const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
+  const paths = pathStats(s).filter((p) => !p.private || spiritual).sort((a, b) => b.xp - a.xp).slice(0, 5);
+  const chosen = PATHS.filter((p) => s.profile.paths.includes(p.id)).map((p) => p.name);
+
+  return (
+    <>
+      {/* Your plan */}
+      <Card onPress={() => router.push(s.plan ? '/your-plan' : '/about')} style={{ gap: 8 }}>
+        <Row between><Txt v="headingS">Your plan</Txt><Icon name="chevR" size={16} color={colors.textTertiary} /></Row>
+        <Txt v="bodyS" color={colors.textSecondary}>
+          {s.plan ? `${missions.length} mission${missions.length === 1 ? '' : 's'} from your answers${chosen.length ? ` · ${chosen.join(', ')}` : ''}. Missions are habits with a short guided session; they show up in Today’s habits.` : 'Answer 5 quick questions and ASCEND builds a starting plan for you.'}
+        </Txt>
+        <Button label={s.plan ? 'Edit my plan' : 'Build my plan'} kind="secondary" onPress={() => router.push(s.plan ? '/your-plan' : '/about')} />
+      </Card>
 
       {plan.more.length > 0 && (
         <Card onPress={() => router.push('/quests')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <Icon name="plus" size={18} color={colors.accentLight} />
-          <Txt v="bodyM" style={{ flex: 1 }}>{plan.more.length} bonus mission{plan.more.length > 1 ? 's' : ''} if you have time</Txt>
+          <Txt v="bodyM" style={{ flex: 1 }}>{plan.more.length} bonus mission{plan.more.length > 1 ? 's' : ''} today if you have time</Txt>
           <Icon name="chevR" size={16} color={colors.textTertiary} />
         </Card>
       )}
 
-      {/* The falcon's suggestions to adjust difficulty (accept or not) */}
-      {tips.slice(0, 1).map((t) => {
-        const h = s.habits.find((x) => x.id === t.habitId);
-        return (
-          <View key={t.key} style={{ gap: 8 }}>
-            <Companion line={t.body} mood={t.kind === 'level-up' ? 'proud' : 'calm'} size={64} />
-            <Row gap={10} style={{ justifyContent: 'flex-end' }}>
-              <Pressable onPress={() => { tap(); s.dismissAdapt(t.key); }}><Txt v="bodyS" color={colors.textTertiary}>Not now</Txt></Pressable>
-              <Pressable onPress={() => { tap(); if (h) s.updateHabit(h.id, t.kind === 'level-up' ? { level: NEXT_LEVEL[h.level ?? 'beginner'], useShort: false, minutes: Math.round((h.minutes ?? 10) * 1.25) } : { useShort: true }); s.dismissAdapt(t.key); }}
-                style={{ paddingHorizontal: 14, height: 34, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}>
-                <Txt v="bodyS" color={colors.textOnAccent}>{t.kind === 'level-up' ? 'Level it up' : 'Make it easier'}</Txt>
-              </Pressable>
-            </Row>
-          </View>
-        );
-      })}
+      {/* One suggestion to make the plan fit you better */}
+      {tip && tipHabit && (
+        <Card style={{ gap: 10 }}>
+          <Txt v="caption" color={colors.textTertiary}>Suggestion</Txt>
+          <Txt v="bodyM">{tip.body}</Txt>
+          <Row gap={10} style={{ justifyContent: 'flex-end' }}>
+            <Button label="Not now" kind="ghost" style={{ height: 40, paddingHorizontal: 14 }} onPress={() => s.dismissAdapt(tip.key)} />
+            <Button label={tip.kind === 'level-up' ? 'Make it harder' : 'Make it easier'} style={{ height: 40, paddingHorizontal: 16 }}
+              onPress={() => { s.updateHabit(tipHabit.id, tip.kind === 'level-up' ? { level: NEXT_LEVEL[tipHabit.level ?? 'beginner'], useShort: false, minutes: Math.round((tipHabit.minutes ?? 10) * 1.25) } : { useShort: true }); s.dismissAdapt(tip.key); }} />
+          </Row>
+        </Card>
+      )}
 
-      {/* Everything else, one tap away */}
-      <SectionHeader title="More" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
-        {([
-          { icon: 'pen', label: 'Transformation', href: '/transformation' },
-          { icon: 'flag', label: 'Quest log', href: '/quests' },
-          { icon: 'swords', label: 'Bosses', href: '/bosses' },
-          { icon: 'target', label: 'Goals', href: '/goals' },
-          { icon: 'dumbbell', label: 'Training', href: '/training' },
-          { icon: 'book', label: 'Reading', href: '/reading' },
-          { icon: 'smile', label: 'Glow-up', href: '/glowup' },
-          { icon: 'calendar', label: 'Mission board', href: '/planner' },
-          { icon: 'edit', label: 'Edit my plan', href: '/your-plan' },
-        ] as { icon: IconName; label: string; href: string }[]).map((x) => (
-          <Pressable key={x.label} onPress={() => { tap(); router.push(x.href as never); }} style={{ width: '31.5%', paddingVertical: 14, alignItems: 'center', gap: 6, borderRadius: radius.lg, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-            <Icon name={x.icon} size={20} color={colors.accentLight} />
-            <Txt v="caption" color={colors.textSecondary}>{x.label}</Txt>
-          </Pressable>
-        ))}
+      {/* This week's habit challenge */}
+      <Card style={{ gap: 8 }}>
+        <Row between><Txt v="caption" color={colors.textTertiary}>This week’s challenge</Txt><Txt v="caption" color={colors.textTertiary}>+{challenge.xp} XP</Txt></Row>
+        <Txt v="headingS">{challenge.title}</Txt>
+        <Txt v="bodyS" color={colors.textSecondary}>{challenge.detail}</Txt>
+        <Row gap={10}><ProgressBar progress={cp.have / cp.need} height={6} style={{ flex: 1 }} /><Txt v="caption" color={colors.textSecondary}>{cp.have}/{cp.need}</Txt></Row>
+        {cp.have >= cp.need && !claimed && <Button label={`Claim +${challenge.xp} XP`} onPress={() => { if (s.claimReward(`hchallenge:${week}`, challenge.xp, `Weekly challenge: ${challenge.title}`, 'quest')) success(); }} />}
+        {claimed && <Txt v="bodyS" color={colors.success}>Completed. A new challenge arrives on Monday.</Txt>}
+      </Card>
+
+      {/* Skills grow from the XP of matching habits */}
+      {paths.length > 0 && (
+        <Card onPress={() => router.push('/tree' as never)} style={{ gap: 12 }}>
+          <Row between><Txt v="headingS">Skills</Txt><Row gap={2}><Txt v="bodyS" color={colors.textSecondary}>All skills</Txt><Icon name="chevR" size={13} color={colors.textTertiary} /></Row></Row>
+          {paths.map((p) => (
+            <View key={p.id} style={{ gap: 5 }}>
+              <Row between><Txt v="bodyM">{p.name}</Txt><Txt v="caption" color={colors.textTertiary}>Level {p.level}</Txt></Row>
+              <ProgressBar progress={p.xp > 0 ? p.progress : 0} height={4} color={pathColors[p.id]} />
+            </View>
+          ))}
+        </Card>
+      )}
+
+      {/* Tools */}
+      <View style={{ gap: 8 }}>
+        <Txt v="headingM">Tools</Txt>
+        <View style={{ borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }}>
+          {([
+            ['pen', 'My transformation', 'Promise, proof, photos, letters', '/transformation'],
+            ['dumbbell', 'Training', 'Workouts and programs', '/training'],
+            ['book', 'Reading', 'Books and pages', '/reading'],
+            ['calendar', 'Planner', 'Plan your week and to-dos', '/planner'],
+            ['swords', 'Boss challenges', 'Multi-week challenges against yourself', '/bosses'],
+            ['smile', 'Glow-up', 'Grooming and style routines', '/glowup'],
+          ] as [IconName, string, string, string][]).map(([icon, title, sub, href], i) => (
+            <ManageRow key={href} first={i === 0} icon={icon} title={title} sub={sub} onPress={() => router.push(href as never)} />
+          ))}
+        </View>
       </View>
-    </Screen>
+    </>
   );
 }

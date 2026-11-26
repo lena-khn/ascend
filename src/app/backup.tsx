@@ -77,13 +77,13 @@ function Manage({ me }: { me: string }) {
           <Input label="Backup passphrase" value={pass} onChangeText={setPass} secure />
           <Button label={busy ? 'Unlocking…' : 'Unlock with passphrase'} disabled={busy || !pass} onPress={() => run(async () => {
             const snap = await unlockBackup(me, { passphrase: pass });
-            if (snap && !useApp.getState().profile.onboarded) { await applySnapshot(snap as Record<string, unknown>); router.replace('/'); }
+            if (snap && !useApp.getState().profile.onboarded) { await applySnapshot(me, snap as Record<string, unknown>); router.replace('/'); }
           }, 'Unlocked. Your progress is restored and backups continue encrypted.')} />
           <SectionHeader title="Or use your recovery key" />
           <Input label="Recovery key" value={recovery} onChangeText={setRecovery} placeholder="ABCD-EFGH-…" />
           <Button label="Unlock with recovery key" kind="secondary" disabled={busy || recovery.replace(/[^a-z0-9]/gi, '').length < 52} onPress={() => run(async () => {
             const snap = await unlockBackup(me, { recovery });
-            if (snap && !useApp.getState().profile.onboarded) { await applySnapshot(snap as Record<string, unknown>); router.replace('/'); }
+            if (snap && !useApp.getState().profile.onboarded) { await applySnapshot(me, snap as Record<string, unknown>); router.replace('/'); }
           }, 'Unlocked.')} />
           <Txt v="caption" color={colors.textTertiary}>Lost both? You can keep using the app from scratch; the old encrypted backup stays locked until you turn encryption off here, which deletes it.</Txt>
           {confirmOff ? (

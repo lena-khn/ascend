@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Alert, Platform, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, IconTile, Input, Row, Screen, tap, Toggle, TopBar, Txt } from '@/components/ui';
@@ -15,7 +15,26 @@ const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const REMIND = [{ label: 'Off', before: null }, { label: 'At the time', before: 0 }, { label: '10 min before', before: 10 }, { label: '30 min before', before: 30 }] as const;
 
 type Freq = 'daily' | 'days' | 'weekly';
-const goBack = () => { if (router.canGoBack()) router.back(); else router.replace('/habits'); };
+const goBack = () => { if (router.canGoBack()) router.back(); else router.replace('/journey?s=habits' as never); };
+
+/** Popular starting points, shown as one row of chips (never a long list to wade through). */
+const QUICK = ['Drink 2 L of water', 'Read 20 pages', 'Morning walk, 15 min', 'Stretch for 10 minutes', 'Make my bed', 'Study block, 45 min'];
+
+/** A sensible category (and so icon and skill) from the name, until the person picks one. */
+const GUESS: [RegExp, string][] = [
+  [/run|walk|gym|push|lift|workout|train|yoga|stretch|squat|steps|swim|bike|cycl/i, 'fitness'],
+  [/water|eat|vegetable|fruit|vitamin|cook|meal|sugar|diet|protein/i, 'health'],
+  [/read|book|page/i, 'reading'],
+  [/study|learn|course|flashcard|word|language|practice|piano|guitar|code/i, 'study'],
+  [/sleep|bed|nap/i, 'sleep'],
+  [/meditat|journal|gratitude|breath|therapy|mood/i, 'mind'],
+  [/pray|quran|bible|church|mosque|scripture|dhikr/i, 'spirituality'],
+  [/save|budget|money|invest|spend/i, 'finance'],
+  [/skin|groom|shave|teeth|floss|hair/i, 'skincare'],
+  [/call|friend|family|message|social/i, 'social'],
+  [/email|plan|focus|inbox|desk|work/i, 'productivity'],
+];
+const guessCategory = (title: string) => GUESS.find(([re]) => re.test(title))?.[1] ?? 'discipline';
 
 function confirm(title: string, body: string, ok: string, run: () => void) {
   if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${body}`)) run(); return; }
@@ -33,8 +52,8 @@ export default function HabitForm() {
   const init = (h?: Partial<Omit<Habit, 'freq'>> & Partial<Omit<HabitSuggestion, 'freq'>> & { freq?: Freq }) => ({
     title: h?.title ?? '',
     kind: (h?.kind ?? 'build') as 'build' | 'break',
-    category: h?.category ?? 'fitness',
-    icon: h?.icon ?? 'dumbbell',
+    category: h?.category ?? 'discipline',
+    icon: h?.icon ?? 'check',
     color: h?.color ?? HABIT_COLORS[0],
     difficulty: (h?.difficulty ?? 'easy') as Difficulty,
     freq: (h?.freq ?? (h?.days && h.days.length < 7 ? 'days' : 'daily')) as Freq,
@@ -49,14 +68,21 @@ export default function HabitForm() {
     routineId: (h as Habit | undefined)?.routineId,
   });
   const [f, setF] = useState(() => init(editing ?? seed));
-  const [showSuggest, setShowSuggest] = useState(!editing && !seed);
-  const [suggestCat, setSuggestCat] = useState('fitness');
+  // New habits ask only for a name, how often and a reminder. Everything else waits under "More options".
+  const [more, setMore] = useState(!!editing);
+  const [picked, setPicked] = useState(!!editing || !!seed); // category chosen (by a suggestion or by hand)
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
 
-  const pick = (x: HabitSuggestion) => { tap(); setF(init({ ...x, color: f.color })); setShowSuggest(false); };
+  const pick = (x: HabitSuggestion) => { tap(); setF(init({ ...x, color: f.color })); setPicked(true); };
   const setCategory = (cid: string) => {
     const c = categoryById(cid)!;
+    setPicked(true);
     set({ category: cid, icon: f.icon === categoryById(f.category)?.icon || !f.title ? c.icon : f.icon, shared: cid === 'spirituality' ? false : f.shared });
+  };
+  const setTitle = (t: string) => {
+    if (picked) { set({ title: t }); return; }
+    const c = categoryById(guessCategory(t))!;
+    set({ title: t, category: c.id, icon: c.icon, shared: c.id !== 'spirituality' });
   };
   const shiftTime = (min: number) => {
     const [h, m] = f.time.split(':').map(Number);
@@ -81,8 +107,8 @@ export default function HabitForm() {
     } else {
       const nid = s.addHabit(data, { byUser: true });
       if (f.routineId) useApp.setState((st) => ({ routines: st.routines.map((r) => (r.id === f.routineId ? { ...r, habitIds: [...r.habitIds, nid] } : r)) }));
-      // Land on Habits so the new habit is right there, wherever it was created from.
-      router.replace('/habits');
+      // Land on the habit tracker so the new habit is right there, wherever it was created from.
+      router.replace('/journey?s=habits' as never);
       return;
     }
     goBack();
@@ -92,69 +118,18 @@ export default function HabitForm() {
     <Screen footer={<Button label={atLimit ? `Free plan: ${FREE_LIMITS.habits} active habits · see Premium` : editing ? 'Save changes' : 'Create habit'} onPress={save} disabled={!atLimit && !valid} />}>
       <TopBar title={editing ? 'Edit habit' : 'New habit'} />
 
-      {/* Suggestions */}
-      {!editing && (
-        <Card>
-          <Pressable onPress={() => { tap(); setShowSuggest(!showSuggest); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <Icon name="sparkles" size={16} color={colors.accentLight} />
-            <Txt v="headingS" style={{ flex: 1 }}>Start from a suggestion</Txt>
-            <Icon name={showSuggest ? 'chevD' : 'chevR'} size={16} color={colors.textTertiary} />
-          </Pressable>
-          {showSuggest && (
-            <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {HABIT_CATEGORIES.map((c) => <Chip key={c.id} label={c.name} selected={suggestCat === c.id} onPress={() => setSuggestCat(c.id)} />)}
-              </ScrollView>
-              {SUGGESTED_HABITS.filter((x) => x.category === suggestCat).map((x) => (
-                <Pressable key={x.title} onPress={() => pick(x)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-                  <IconTile icon={x.icon} color={colors.accentLight} size={34} />
-                  <View style={{ flex: 1 }}>
-                    <Txt v="bodyMStrong">{x.title}</Txt>
-                    <Txt v="caption" color={colors.textTertiary}>{x.freq === 'weekly' ? `${x.perWeek}× a week` : x.days.length === 7 ? 'Every day' : 'Weekdays'} · {x.time} · +{XP.habit[x.difficulty]} XP</Txt>
-                  </View>
-                  <Icon name="plus" size={16} color={colors.textSecondary} />
-                </Pressable>
-              ))}
-            </>
-          )}
-        </Card>
-      )}
-
-      <Row gap={8}>
-        <Chip label="Build a habit" selected={f.kind === 'build'} onPress={() => set({ kind: 'build' })} />
-        <Chip label="Break a habit" selected={f.kind === 'break'} onPress={() => set({ kind: 'break' })} />
-      </Row>
-
-      {/* Preview */}
+      {/* Name first, with a few one-tap ideas */}
       <Row>
         <IconTile icon={f.icon} color={f.color} size={52} />
         <View style={{ flex: 1 }}>
-          <Input label={f.kind === 'build' ? 'Name' : 'Habit to reduce'} value={f.title} onChangeText={(t) => set({ title: t })} placeholder={f.kind === 'build' ? 'Read 20 pages' : 'Scrolling after 10 PM'} />
+          <Input label={f.kind === 'build' ? 'Habit name' : 'Habit to reduce'} value={f.title} onChangeText={setTitle} placeholder={f.kind === 'build' ? 'e.g. Read 20 pages' : 'e.g. Scrolling after 10 PM'} />
         </View>
       </Row>
-
-      <Label text="Category" hint="Feeds the matching character skill" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {HABIT_CATEGORIES.map((c) => <Chip key={c.id} label={c.name} selected={f.category === c.id} onPress={() => setCategory(c.id)} />)}
-      </View>
-
-      <Label text="Icon" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {HABIT_ICONS.map((ic) => (
-          <Pressable key={ic} accessibilityLabel={`Icon ${ic}`} accessibilityState={{ selected: f.icon === ic }} onPress={() => { tap(); set({ icon: ic }); }}
-            style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: f.icon === ic ? tint(f.color, 0.2) : colors.glassCard, borderWidth: 1, borderColor: f.icon === ic ? f.color : colors.glassBorder }}>
-            <Icon name={ic} size={20} color={f.icon === ic ? f.color : colors.textSecondary} />
-          </Pressable>
-        ))}
-      </View>
-
-      <Label text="Colour" />
-      <Row gap={10}>
-        {HABIT_COLORS.map((c) => (
-          <Pressable key={c} accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: f.color === c }} onPress={() => { tap(); set({ color: c }); }}
-            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: f.color === c ? 3 : 0, borderColor: colors.bgBase, ...(f.color === c ? { transform: [{ scale: 1.12 }] } : null) }} />
-        ))}
-      </Row>
+      {!editing && !f.title && (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {QUICK.map((t) => SUGGESTED_HABITS.find((x) => x.title === t)).filter((x): x is HabitSuggestion => !!x).map((x) => <Chip key={x.title} label={x.title} onPress={() => pick(x)} />)}
+        </View>
+      )}
 
       <Label text="How often" />
       <Row gap={8}>
@@ -180,7 +155,7 @@ export default function HabitForm() {
         </Card>
       )}
 
-      <Label text="Preferred time & reminder" />
+      <Label text="Time & reminder" hint="Optional" />
       <Card style={{ gap: 12 }}>
         <Row between>
           <Txt v="hudL">{f.time}</Txt>
@@ -196,6 +171,41 @@ export default function HabitForm() {
         </View>
         <Txt v="caption" color={colors.textTertiary}>Friendly nudges only, and never during your quiet hours.</Txt>
       </Card>
+
+      {!more ? (
+        <Pressable accessibilityRole="button" onPress={() => { tap(); setMore(true); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+          <Icon name="chevR" size={16} color={colors.textSecondary} />
+          <Txt v="bodyMStrong" color={colors.textSecondary}>More options</Txt>
+          <Txt v="caption" color={colors.textTertiary} style={{ flex: 1 }} numberOfLines={1}>Category, icon, effort, why, privacy</Txt>
+        </Pressable>
+      ) : (
+        <>
+      <Row gap={8}>
+        <Chip label="Build a habit" selected={f.kind === 'build'} onPress={() => set({ kind: 'build' })} />
+        <Chip label="Break a habit" selected={f.kind === 'break'} onPress={() => set({ kind: 'break' })} />
+      </Row>
+      <Label text="Category" hint="Feeds the matching character skill" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {HABIT_CATEGORIES.map((c) => <Chip key={c.id} label={c.name} selected={f.category === c.id} onPress={() => setCategory(c.id)} />)}
+      </View>
+
+      <Label text="Icon" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {HABIT_ICONS.map((ic) => (
+          <Pressable key={ic} accessibilityLabel={`Icon ${ic}`} accessibilityState={{ selected: f.icon === ic }} onPress={() => { tap(); set({ icon: ic }); }}
+            style={{ width: 42, height: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: f.icon === ic ? tint(f.color, 0.2) : colors.glassCard, borderWidth: 1, borderColor: f.icon === ic ? f.color : colors.glassBorder }}>
+            <Icon name={ic} size={20} color={f.icon === ic ? f.color : colors.textSecondary} />
+          </Pressable>
+        ))}
+      </View>
+
+      <Label text="Colour" />
+      <Row gap={10}>
+        {HABIT_COLORS.map((c) => (
+          <Pressable key={c} accessibilityLabel={`Colour ${c}`} accessibilityState={{ selected: f.color === c }} onPress={() => { tap(); set({ color: c }); }}
+            style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: f.color === c ? 3 : 0, borderColor: colors.bgBase, ...(f.color === c ? { transform: [{ scale: 1.12 }] } : null) }} />
+        ))}
+      </Row>
 
       <Label text="Effort" hint="Be honest: XP follows real effort" />
       <Row gap={8}>
@@ -221,6 +231,9 @@ export default function HabitForm() {
             <Chip label="None" selected={!f.routineId} onPress={() => set({ routineId: undefined })} />
             {s.routines.map((r) => <Chip key={r.id} label={r.name} selected={f.routineId === r.id} onPress={() => set({ routineId: r.id })} />)}
           </View>
+        </>
+      )}
+
         </>
       )}
 
@@ -263,7 +276,7 @@ function Manage({ habit }: { habit: Habit }) {
       )}
       <Txt v="caption" color={colors.textTertiary}>{paused ? 'Paused days never count as missed. Your streak picks up where it left off.' : 'Sick, travelling or taking a break? Pause it: no missed days, streak kept.'}</Txt>
       <Button kind="secondary" icon="archive" label={archived ? 'Restore habit' : 'Archive habit'} onPress={() => { if (archived) s.unarchiveHabit(habit.id); else s.archiveHabit(habit.id); goBack(); }} />
-      <Button kind="ghost" icon="trash" label="Delete habit" onPress={() => confirm('Delete this habit?', 'Its history and streaks will be removed for good. Archive it instead to keep the records.', 'Delete', () => { s.removeHabit(habit.id); router.dismissTo('/habits'); })} />
+      <Button kind="ghost" icon="trash" label="Delete habit" onPress={() => confirm('Delete this habit?', 'Its history and streaks will be removed for good. Archive it instead to keep the records.', 'Delete', () => { s.removeHabit(habit.id); router.replace('/journey?s=habits' as never); })} />
     </Card>
   );
 }

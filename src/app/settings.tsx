@@ -7,6 +7,7 @@ import { FAITHS } from '@/data/content';
 import { deleteMyFiles } from '@/lib/account';
 import { forgetDevice } from '@/lib/e2ee';
 import { openLegal } from '@/lib/legal';
+import { forgetAccount } from '@/lib/local-owner';
 import { backendConnected, supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/session';
 import { useApp } from '@/store/app';
@@ -54,12 +55,6 @@ export default function Settings() {
         <Line label="Haptics" sub="Small vibrations for taps, completions and level-ups" value={s.prefs.haptics !== false} onChange={(v) => s.setPrefs({ haptics: v })} />
         <Line label="Sounds" sub="Short reward sounds for missions and level-ups (silent when your phone is)" value={s.prefs.sound} onChange={(v) => s.setPrefs({ sound: v })} />
       </Card>
-      <SectionHeader title="Home screen" />
-      <Card style={{ gap: 4 }}>
-        {([['missions', 'Today’s missions'], ['progress', 'Daily progress'], ['goals', 'Your transformation'], ['community', 'Community']] as const).map(([k, l]) => (
-          <Line key={k} label={l} value={s.prefs.home[k] !== false} onChange={(v) => s.setPrefs({ home: { ...s.prefs.home, [k]: v } })} />
-        ))}
-      </Card>
       <SectionHeader title="Spiritual tradition" />
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
         {FAITHS.map((f) => <Chip key={f} label={f} selected={s.profile.faith === f} onPress={() => s.setProfile({ faith: f })} />)}
@@ -82,7 +77,8 @@ export default function Settings() {
         {s.assessment && <Button label="Training details" kind="secondary" onPress={() => router.push('/assess-fitness' as never)} />}
         {s.assessment && <Button label="Spiritual practice" kind="secondary" onPress={() => router.push('/faith' as never)} />}
         <Button label="Subscription" kind="secondary" onPress={() => router.push('/subscription')} />
-        {supabase && session && <Button label="Log out" kind="ghost" onPress={async () => { await auth.signOut(); }} />}
+        {supabase && session && <Button label="Log out" kind="ghost" onPress={async () => { await auth.signOut(); router.replace('/welcome'); }} />}
+        {supabase && session && <Txt v="caption" color={colors.textTertiary}>Logging out saves your progress to your account and clears it from this screen. Log back in to see it again.</Txt>}
         {!confirmReset ? <Button label={session ? 'Delete my account' : 'Delete my data'} kind="ghost" onPress={() => setConfirmReset(true)} /> : (
           <Card accent={colors.danger}>
             <Txt v="bodyS">{session ? 'This permanently deletes your account, your cloud backup, XP history and chat messages, and everything on this device. It can’t be undone.' : 'This permanently deletes your habits, goals, XP and journal from this device. It can’t be undone.'}</Txt>
@@ -97,6 +93,7 @@ export default function Settings() {
                 if (error) { setDeleting(false); setDeleteError('Couldn’t delete your account right now. Check your connection and try again — nothing was deleted.'); return; }
                 await forgetDevice(session.user.id).catch(() => {});
                 await auth.signOut().catch(() => {});
+                await forgetAccount(session.user.id); // nothing of this account stays on the phone
                 setDeleting(false);
               }
               s.resetAll();

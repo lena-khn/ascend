@@ -15,7 +15,7 @@ export default function SkillTree() {
   const paths = pathStats(s).filter((p) => p.id !== 'spirituality' || spiritual || p.xp > 0).sort((a, b) => b.xp - a.xp);
   return (
     <Screen>
-      <TopBar title="Skill tree" />
+      <TopBar title="Skills" />
       <Txt v="bodyM" color={colors.textSecondary}>Every path grows only from missions you actually complete. Your character gets stronger because you do.</Txt>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
         {paths.map((p) => {

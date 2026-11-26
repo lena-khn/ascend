@@ -9,28 +9,29 @@ import { PATHS } from '@/data/content';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, streak, totalXp, useApp } from '@/store/app';
 import { prettyDate } from '@/lib/dates';
+import { useAuth } from '@/lib/session';
 import { colors, fonts, radius } from '@/theme';
 
 export default function Profile() {
   const s = useApp();
+  const username = useAuth().profile?.username;
   const total = totalXp(s);
   const lv = levelFromXp(total);
   const { rank } = rankOf(s);
   const paths = PATHS.filter((p) => s.profile.paths.includes(p.id));
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
 
-  // Profile holds what belongs to you. Missions live in Journey, stats in Progress, people in Community.
+  // Profile holds what belongs to you. Habits, goals and your plan live in Journey, stats in Progress, people in Community.
   type Item = { icon: IconName; title: string; sub: string; href: string };
   const groups: { title: string; items: Item[] }[] = [
     { title: 'You', items: [
       { icon: 'pen', title: 'My transformation', sub: 'Promise, proof, photos, letters', href: '/transformation' },
       { icon: 'user', title: 'Character', sub: 'Crest, title, frames, effects', href: '/character' },
-      { icon: 'target', title: 'My plan', sub: 'Your answers and plan', href: '/your-plan' },
       ...(spiritual ? [{ icon: 'heart' as IconName, title: 'Spiritual growth', sub: 'Private journey', href: '/spiritual' }] : []),
     ] },
     { title: 'Account', items: [
       { icon: 'eye', title: 'Public profile', sub: 'Username, who can message you', href: '/public-profile' },
-      { icon: 'bell', title: 'Reminders', sub: 'Notifications, quiet hours', href: '/notifications' },
+      { icon: 'bell', title: 'Notifications & reminders', sub: 'Inbox, reminder times, quiet hours', href: '/notifications' },
       { icon: 'settings', title: 'Settings & privacy', sub: 'Sounds, privacy, account', href: '/settings' },
     ] },
   ];
@@ -49,6 +50,11 @@ export default function Profile() {
           </View>
         </View>
         <Txt v="displayM" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ alignSelf: 'stretch' }}>{s.profile.name || 'You'}</Txt>
+        {username && (
+          <Pressable accessibilityRole="button" accessibilityLabel={`Your username is @${username}. Change it`} hitSlop={6} onPress={() => { tap(); router.push('/public-profile' as never); }}>
+            <Txt v="bodyS" color={colors.textSecondary} center>@{username}</Txt>
+          </Pressable>
+        )}
         <Row gap={8} style={{ maxWidth: '100%', justifyContent: 'center' }}>
           <RankBadge name={rank.name} />
           <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>{paths.map((p) => p.name).join(' · ') || 'Your own path'}</Txt>
@@ -97,7 +103,7 @@ export default function Profile() {
         </View>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Txt v="bodyMStrong" numberOfLines={1}>ASCEND Premium</Txt>
-          <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{premium ? `${premium.plan === 'annual' ? 'Yearly' : 'Monthly'} · renews ${prettyDate(premium.renews)}` : 'Unlimited habits, programs, insights'}</Txt>
+          <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{premium ? `${premium.plan === 'annual' ? 'Yearly' : 'Monthly'} · renews ${prettyDate(premium.renews)}` : 'Unlimited habits and goals'}</Txt>
         </View>
         <View style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: premium ? colors.bgElevated : colors.accent, justifyContent: 'center' }}>
           <Txt v="bodyS" numberOfLines={1} maxFontSizeMultiplier={1.15} color={premium ? colors.textPrimary : colors.textOnAccent} style={{ fontFamily: fonts.semibold }}>{premium ? 'Manage' : 'See Premium'}</Txt>

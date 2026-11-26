@@ -171,4 +171,4 @@ export function parsePromoState(raw: string | null): PromoState {
 }
 
 /** Main tab screens where a popup may appear. Everything else (missions, workouts, timers, chats, forms, payment) is off limits. */
-export const PROMO_SCREENS = new Set(['/', '/habits', '/journey', '/community', '/profile']);
+export const PROMO_SCREENS = new Set(['/', '/journey', '/progress', '/community', '/profile']);

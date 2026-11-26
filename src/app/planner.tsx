@@ -32,7 +32,7 @@ export default function Planner() {
 
   return (
     <Screen>
-      <TopBar title="Mission board" right={<IconButton icon="clock" label="Mission history" onPress={() => router.push('/history' as never)} />} />
+      <TopBar title="Planner" right={<IconButton icon="clock" label="Completion history" onPress={() => router.push('/history' as never)} />} />
       <Row between>
         <Chip label="‹" onPress={() => setDay(addDays(day, -7))} />
         <Txt v="headingS">{day === today ? 'Today' : prettyDate(day)}</Txt>

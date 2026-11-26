@@ -109,7 +109,7 @@ export function planReminders(s: S, date: string): Plan[] {
 
   // Midday "still waiting" (full frequency, skipped if you usually finish early).
   if (open.length >= 2 && !finishesEarly(s)) {
-    add({ kind: 'tasks', cat: 'tasks', priority: 4, at: at(date, n.tasks), href: '/habits', title: `${open.length} missions still waiting`, body: `Ten minutes is enough to start. ${open[0].title} is a good first one.` });
+    add({ kind: 'tasks', cat: 'tasks', priority: 4, at: at(date, n.tasks), href: '/', title: `${open.length} missions still waiting`, body: `Ten minutes is enough to start. ${open[0].title} is a good first one.` });
   }
 
   // Last call for streaks: the longest open streak, before your cut-off.

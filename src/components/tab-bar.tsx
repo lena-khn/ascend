@@ -14,8 +14,8 @@ import { easing } from '@/theme/motion';
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
-  habits: { label: 'Habits', icon: 'flame' },
   journey: { label: 'Journey', icon: 'target' },
+  progress: { label: 'Progress', icon: 'chart' },
   community: { label: 'Community', icon: 'users' },
   profile: { label: 'Profile', icon: 'user' },
 };
