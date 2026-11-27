@@ -14,6 +14,7 @@ import { pathStats } from '@/data/paths';
 import { NEXT_LEVEL, suggestions, todaysMissions } from '@/lib/adapt';
 import { addDays, dateKey, dayShort, daysBetween, fromKey, prettyDate } from '@/lib/dates';
 import { isFlexible, scheduleLabel, statusOn } from '@/lib/habits';
+import { planDoneThisWeek, planState, planTitle, planWeek } from '@/lib/plan-setup';
 import { isDone, useApp } from '@/store/app';
 import { colors, pathColors, pillarColors, radius, tint } from '@/theme';
 
@@ -240,6 +241,47 @@ function Goals() {
 
 // ---- Plan -----------------------------------------------------------------------------------------
 
+function PlanCard({ missions, chosen }: { missions: number; chosen: string[] }) {
+  const s = useApp();
+  const st = planState(s);
+  const today = dateKey();
+  const setup = (mode: 'create' | 'edit') => router.push({ pathname: '/plan-setup', params: { mode } } as never);
+  const discard = () => { tap(); s.setPlanSetup(null); };
+
+  if (!s.plan) {
+    return (
+      <Card style={{ gap: 10 }}>
+        <Row gap={10}><IconTile icon="target" color={colors.accentLight} size={36} /><Txt v="headingS" style={{ flex: 1 }}>My development plan</Txt></Row>
+        <Txt v="bodyS" color={colors.textSecondary}>Choose what to improve, how much time you have and how long to go for. ASCEND builds a realistic plan with habits, missions and milestones.</Txt>
+        <Button label={st.setupInProgress ? 'Continue my plan setup' : 'Create a plan'} icon="plus" onPress={() => setup('create')} />
+        {st.setupInProgress && <Button label="Start over" kind="ghost" onPress={discard} />}
+      </Card>
+    );
+  }
+  const w = planWeek(s.plan, today);
+  const done = planDoneThisWeek(s, today);
+  const target = s.plan.weeklyTarget ?? 0;
+  const paused = s.plan.status === 'paused';
+  return (
+    <Card onPress={() => router.push('/your-plan' as never)} style={{ gap: 10 }}>
+      <Row between>
+        <Txt v="headingS" style={{ flex: 1 }} numberOfLines={1}>My plan · {planTitle(s.plan)}</Txt>
+        <Icon name="chevR" size={16} color={colors.textTertiary} />
+      </Row>
+      <Txt v="bodyS" color={colors.textSecondary}>
+        {paused ? 'Paused. Missions don’t count as missed until you resume.' : `${missions} mission${missions === 1 ? '' : 's'}${chosen.length && !s.plan.prefs ? ` · ${chosen.join(', ')}` : ''}${w ? ` · week ${w.week} of ${w.of}` : ''}. Missions show up in your habits and on Home.`}
+      </Txt>
+      {!paused && target > 0 && <Row gap={10}><ProgressBar progress={Math.min(1, done / target)} height={6} style={{ flex: 1 }} /><Txt v="caption" color={colors.textSecondary}>{done}/{target} this week</Txt></Row>}
+      <Row gap={10}>
+        <Button label="Edit plan" kind="secondary" icon="edit" style={{ flex: 1 }} onPress={() => setup('edit')} />
+        {paused ? <Button label="Resume" kind="secondary" icon="play" style={{ flex: 1 }} onPress={() => s.resumePlan()} />
+          : <Button label="View plan" kind="ghost" style={{ flex: 1 }} onPress={() => router.push('/your-plan' as never)} />}
+      </Row>
+      {st.setupInProgress && s.planSetup?.mode === 'create' && <Button label="Continue my new plan setup" kind="ghost" onPress={() => setup('create')} />}
+    </Card>
+  );
+}
+
 function Plan() {
   const s = useApp();
   const today = dateKey();
@@ -256,14 +298,8 @@ function Plan() {
 
   return (
     <>
-      {/* Your plan */}
-      <Card onPress={() => router.push(s.plan ? '/your-plan' : '/about')} style={{ gap: 8 }}>
-        <Row between><Txt v="headingS">Your plan</Txt><Icon name="chevR" size={16} color={colors.textTertiary} /></Row>
-        <Txt v="bodyS" color={colors.textSecondary}>
-          {s.plan ? `${missions.length} mission${missions.length === 1 ? '' : 's'} from your answers${chosen.length ? ` · ${chosen.join(', ')}` : ''}. Missions are habits with a short guided session; they show up in Today’s habits.` : 'Answer 5 quick questions and ASCEND builds a starting plan for you.'}
-        </Txt>
-        <Button label={s.plan ? 'Edit my plan' : 'Build my plan'} kind="secondary" onPress={() => router.push(s.plan ? '/your-plan' : '/about')} />
-      </Card>
+      {/* My Development Plan: its own setup flow (/plan-setup), never onboarding */}
+      <PlanCard missions={missions.length} chosen={chosen} />
 
       {plan.more.length > 0 && (
         <Card onPress={() => router.push('/quests')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>

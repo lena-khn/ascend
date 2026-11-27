@@ -5,7 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { TabBar } from '@/components/tab-bar';
 import { useAuth } from '@/lib/session';
 import { restoreOnce } from '@/lib/sync';
-import { useApp } from '@/store/app';
+import { hasOnboarded, useApp } from '@/store/app';
 import { colors } from '@/theme';
 
 // Stable identities, so a re-render of this layout doesn't hand the navigator new options/tab bar.
@@ -21,7 +21,10 @@ function SetupRedirect({ signedIn }: { signedIn: boolean }) {
 }
 
 export default function TabsLayout() {
-  const onboarded = useApp((s) => s.profile.onboarded);
+  const onboarded = useApp(hasOnboarded);
+  const flagged = useApp((s) => s.profile.onboarded);
+  // Older accounts with progress but no saved flag: record it, so onboarding never shows again.
+  useEffect(() => { if (onboarded && !flagged) useApp.getState().setProfile({ onboarded: true }); }, [onboarded, flagged]);
   const auth = useAuth();
   // A signed-in person on a new browser/phone has no local progress yet. Bring their account's
   // progress back first instead of showing the welcome screen ("Get started / I already have an

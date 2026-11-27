@@ -25,7 +25,7 @@ export default function Spiritual() {
   return (
     <Screen orbs={<Orb size={460} color={pillarColors.spirit} opacity={0.22} style={{ left: -60, top: -140 }} />}>
       <TopBar title="Spiritual growth" />
-      {!s.profile.faith && <AskLater done="faithSetAt" title="Choose your tradition" sub="Optional · practices that fit you" icon="sparkles" href="/faith" />}
+      {!s.profile.faith && <AskLater done="faithSetAt" title="Choose your tradition" sub="Optional · practices that fit you" icon="sparkles" href="/plan-details/faith" />}
       <Txt v="displayM">Better in character. Closer to God, according to your faith.</Txt>
       <Card style={{ gap: 6 }}>
         <Row gap={8}><Icon name="lock" size={14} color={colors.textSecondary} /><Txt v="hudS" color={colors.textSecondary}>PRIVATE · NEVER RANKED</Txt></Row>

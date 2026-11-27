@@ -8,6 +8,7 @@ import { ACHIEVEMENTS, type Faith } from '@/data/content';
 import { PILLAR_STAT, STATS, type StatId } from '@/data/goals';
 import { PATH_LEVELS, pathById, pathLevel, pathOfEvent, pathXpOf } from '@/data/paths';
 import type { Assessment, Plan } from '@/lib/plan';
+import type { PlanMeta, PlanRecord, PlanSetup } from '@/lib/plan-setup';
 import { addDays, dateKey, daysBetween, lastDays } from '@/lib/dates';
 import {
   ALL_DONE_XP,
@@ -149,8 +150,8 @@ export type TaskCategory = 'personal' | 'work' | 'school' | 'shopping' | 'appoin
 /** Everyday tasks (shopping, appointments…) never earn XP; only goal steps do. */
 export type Task = { id: string; title: string; date: string; priority: Priority; time?: string; done: boolean; doneAt?: number; createdAt: number; goalId?: string; xpAwarded?: number; category?: TaskCategory; note?: string; movedTo?: string; subtasks?: { id: string; title: string; done: boolean }[] };
 export type Milestone = { id: string; title: string; done: boolean };
-export type Goal = { id: string; title: string; pillar: Pillar; term: 'short' | 'long'; deadline: string; why?: string; milestones: Milestone[]; createdAt: number; completedAt?: number };
-export type Routine = { id: string; name: string; kind: 'morning' | 'night' | 'gym' | 'study' | 'work' | 'custom'; time: string; habitIds: string[] };
+export type Goal = { id: string; title: string; pillar: Pillar; term: 'short' | 'long'; deadline: string; why?: string; milestones: Milestone[]; createdAt: number; completedAt?: number; planId?: string };
+export type Routine = { id: string; name: string; kind: 'morning' | 'night' | 'gym' | 'study' | 'work' | 'custom'; time: string; habitIds: string[]; fromPlan?: boolean };
 export type XpEvent = { id: string; at: number; date: string; amount: number; label: string; source: string; ref?: string; stat?: StatId | null };
 export type WorkoutSet = { exercise: string; reps: number; weight?: number };
 export type WorkoutLog = { id: string; date: string; at: number; title: string; programId?: string; sets: WorkoutSet[]; minutes: number };
@@ -245,7 +246,12 @@ type State = {
   weeklyChallengeJoined: boolean;
   celebrations: Celebration[];
   assessment: Assessment | null;
-  plan: Plan | null;
+  /** The active development plan (separate from onboarding: see src/lib/plan-setup.ts). */
+  plan: (Plan & PlanMeta) | null;
+  /** "Create / edit my plan" answers while the setup is open; saved so it resumes after closing the app. */
+  planSetup: PlanSetup | null;
+  /** Earlier plans, kept for history. Their habits, goals and XP are never deleted. */
+  planHistory: PlanRecord[];
   workouts: WorkoutLog[];
   prs: Record<string, number>; // best reps (bodyweight) or weight per exercise
   reading: ReadingItem[];
@@ -398,8 +404,13 @@ type Actions = {
   popCelebration: () => void;
   resetAll: () => void;
   setAssessment: (a: Assessment) => void;
-  setPlan: (p: Plan) => void;
+  setPlan: (p: Plan & PlanMeta) => void;
   applyPlan: () => void;
+  setPlanSetup: (p: PlanSetup | null) => void;
+  /** Activate a reviewed plan. 'edit' updates the current plan in place; 'new' starts a fresh one. */
+  activatePlan: (plan: Plan & PlanMeta, mode: 'edit' | 'new', assessment: Assessment) => void;
+  pausePlan: () => void;
+  resumePlan: () => void;
   logWorkout: (w: Omit<WorkoutLog, 'id' | 'at' | 'date'>) => void;
   addBook: (bookId: string, status?: ReadingItem['status']) => void;
   logPages: (bookId: string, pages: number, total: number) => void;
@@ -440,6 +451,8 @@ const initial: State = {
   celebrations: [],
   assessment: null,
   plan: null,
+  planSetup: null,
+  planHistory: [],
   workouts: [],
   prs: {},
   reading: [],
@@ -483,6 +496,13 @@ export const totalXp = (s: Pick<State, 'xp'>) => s.xp.reduce((a, e) => a + e.amo
 /** Rank with all its requirements: XP, achievements unlocked and best streak. */
 export const rankOf = (s: Pick<State, 'xp' | 'achievements' | 'bestStreak'>) => rankFromXp(totalXp(s), Object.keys(s.achievements).length, s.bestStreak);
 export const xpOn = (s: Pick<State, 'xp'>, date: string) => s.xp.filter((e) => e.date === date).reduce((a, e) => a + e.amount, 0);
+/**
+ * Has this person already been introduced to ASCEND? True once onboarding is done — and for anyone
+ * who already has habits (older accounts), so existing users are never sent through it again.
+ * (Not "has a plan": first-time onboarding creates its starter plan one screen before it finishes.)
+ */
+export const hasOnboarded = (s: { profile: { onboarded: boolean }; habits: unknown[] }) => s.profile.onboarded || s.habits.length > 0;
+
 /** Planned on that date: fixed-day habits that are active (not paused, archived or not yet created). */
 export const isScheduled = (h: Habit, date: string) => plannedOn(h, date);
 export const isDone = (s: Pick<State, 'completions'>, habitId: string, date: string) => setOf(s.completions[habitId]).has(date);
@@ -1092,23 +1112,87 @@ const appStore = create<State & Actions>()(
         setAssessment: (a) => set({ assessment: a }),
         setPlan: (p) => set({ plan: p }),
         applyPlan: () => {
-          const plan = get().plan;
+          const s = get();
+          const plan = s.plan;
           if (!plan) return;
           const now = Date.now() - 60_000;
-          const keep = get().habits.filter((h) => !h.mission);
-          // Re-applying after editing answers keeps each mission's id, so its history, level,
-          // order and reminder settings survive.
-          const old = new Map(get().habits.filter((h) => h.mission).map((h) => [h.mission!, h]));
-          const made: Habit[] = plan.sections.filter((x) => x.status === 'accepted').flatMap((sec) => sec.actions.map((a) => ({
-            ...old.get(a.id), id: old.get(a.id)?.id ?? uid(), title: a.title, detail: a.detail, minutes: a.minutes, mission: a.id, pillar: a.pillar, icon: a.icon, difficulty: a.difficulty, days: a.days, time: a.time, kind: 'build' as const, private: a.private, createdAt: old.get(a.id)?.createdAt ?? now,
-          })));
-          const books = plan.sections.flatMap((x) => (x.status === 'accepted' ? x.books : [])).filter((b, i, all) => all.findIndex((y) => y.id === b.id) === i).map((b, i) => ({ bookId: b.id, status: (i === 0 ? 'reading' : 'want') as ReadingItem['status'], pagesRead: 0, notes: [] as string[] }));
+          const today = dateKey();
+          const actions = plan.sections.filter((x) => x.status === 'accepted').flatMap((sec) => sec.actions);
+          const wanted = new Set(actions.map((a) => a.id));
+          // Re-applying keeps each mission's habit (its id, history, streak, level, order and reminders).
+          // A live mission habit wins; otherwise an archived one comes back with its history.
+          const old = new Map<string, Habit>();
+          for (const h of s.habits) {
+            if (!h.mission) continue;
+            const cur = old.get(h.mission);
+            if (!cur || (cur.archivedAt && !h.archivedAt)) old.set(h.mission, h);
+          }
+          const made: Habit[] = actions.map((a) => {
+            const prev = old.get(a.id);
+            const restored = prev?.archivedAt ? { archivedAt: undefined, pauses: prev.archivedAt < today ? [...(prev.pauses ?? []), { from: prev.archivedAt, to: today }] : prev.pauses } : {};
+            return { ...prev, ...restored, id: prev?.id ?? uid(), title: a.title, detail: a.detail, minutes: a.minutes, mission: a.id, pillar: a.pillar, icon: a.icon, difficulty: a.difficulty, days: a.days, time: a.time, kind: 'build' as const, private: a.private, createdAt: prev?.createdAt ?? now };
+          });
+          const byId = new Map(made.map((h) => [h.id, h]));
+          // Missions the new plan no longer has are archived, never deleted: history, XP and streaks stay.
+          // One already done today is archived from tomorrow, so today's completion still counts.
+          const habits = s.habits.map((h) => byId.get(h.id) ?? (h.mission && !h.archivedAt && !wanted.has(h.mission) ? { ...h, archivedAt: isDone(s, h.id, today) ? addDays(today, 1) : today } : h));
+          const fresh = made.filter((h) => !s.habits.some((x) => x.id === h.id));
+          const all = [...habits, ...fresh];
+          const live = new Set(all.filter((h) => !h.archivedAt).map((h) => h.id));
+          const books = plan.sections.flatMap((x) => (x.status === 'accepted' ? x.books : [])).filter((b, i, list) => list.findIndex((y) => y.id === b.id) === i).map((b, i) => ({ bookId: b.id, status: (i === 0 ? 'reading' : 'want') as ReadingItem['status'], pagesRead: 0, notes: [] as string[] }));
+          // Only routines the plan made are rebuilt; routines you made yourself are kept.
+          const planMade = (r: Routine) => r.fromPlan || ((r.name === 'Morning routine' || r.name === 'Night routine') && r.habitIds.every((id) => s.habits.find((h) => h.id === id)?.mission));
+          const routines: Routine[] = s.routines.filter((r) => !planMade(r)).map((r) => ({ ...r, habitIds: r.habitIds.filter((id) => live.has(id)) }));
           const morning = made.filter((h) => h.time < '09:00').map((h) => h.id);
           const night = made.filter((h) => h.time >= '20:30').map((h) => h.id);
-          const routines: Routine[] = [];
-          if (morning.length > 1) routines.push({ id: uid(), name: 'Morning routine', kind: 'morning', time: made.find((h) => h.id === morning[0])!.time, habitIds: morning });
-          if (night.length > 1) routines.push({ id: uid(), name: 'Night routine', kind: 'night', time: '20:30', habitIds: night });
-          set((s) => ({ habits: [...keep, ...made], routines, reading: [...books.filter((b) => !s.reading.some((r) => r.bookId === b.bookId)), ...s.reading], profile: { ...s.profile, onboarded: true } }));
+          if (morning.length > 1) routines.push({ id: uid(), name: 'Morning routine', kind: 'morning', time: made.find((h) => h.id === morning[0])!.time, habitIds: morning, fromPlan: true });
+          if (night.length > 1) routines.push({ id: uid(), name: 'Night routine', kind: 'night', time: '20:30', habitIds: night, fromPlan: true });
+          set((st) => ({ habits: all, routines, reading: [...books.filter((b) => !st.reading.some((r) => r.bookId === b.bookId)), ...st.reading] }));
+        },
+        setPlanSetup: (p) => set({ planSetup: p }),
+        activatePlan: (next, mode, assessment) => {
+          if (get().plan?.status === 'paused') get().resumePlan();
+          const s = get();
+          const cur = s.plan;
+          const editing = mode === 'edit' && !!cur;
+          const id = editing && cur?.id ? cur.id : uid();
+          const history = !editing && cur
+            ? [{ id: cur.id ?? uid(), title: cur.sections.filter((x) => x.status === 'accepted').map((x) => x.title).join(' · ') || 'Plan', createdAt: cur.createdAt, activatedAt: cur.activatedAt, endedAt: Date.now(), weeks: cur.weeks, areas: cur.prefs?.areas ?? [] }, ...s.planHistory]
+            : s.planHistory;
+          const startDate = editing && cur?.startDate ? cur.startDate : dateKey();
+          const plan: Plan & PlanMeta = { ...next, id, status: 'active', startDate, activatedAt: editing && cur?.activatedAt ? cur.activatedAt : Date.now(), pausedAt: undefined, pausedHabitIds: undefined };
+          set((st) => ({ plan, planHistory: history, planSetup: null, assessment, profile: { ...st.profile, areas: assessment.goals, minutes: assessment.minutes }, prefs: next.prefs ? { ...st.prefs, tone: next.prefs.coach } : st.prefs }));
+          get().applyPlan();
+          // The plan's goal goes to Journey → Goals, once per plan (editing updates it, never duplicates).
+          const g = next.goal;
+          if (g) {
+            const deadline = addDays(startDate, g.days);
+            const goals = get().goals;
+            const existing = goals.find((x) => x.planId === id && !x.completedAt) ?? goals.find((x) => !x.completedAt && x.title.toLowerCase() === g.title.toLowerCase());
+            if (existing) {
+              const have = new Set(existing.milestones.map((m) => m.title));
+              const keep = existing.milestones.filter((m) => m.done || !m.title.startsWith('Week ') || g.milestones.includes(m.title));
+              const added = g.milestones.filter((t) => !have.has(t)).map((t) => ({ id: uid(), title: t, done: false }));
+              set((st) => ({ goals: st.goals.map((x) => (x.id === existing.id ? { ...x, title: g.title, deadline, planId: id, milestones: [...keep, ...added] } : x)) }));
+            } else {
+              const goalId = get().addGoal({ title: g.title, pillar: g.pillar, term: g.days > 60 ? 'long' : 'short', deadline, why: assessment.futureSelf || undefined, milestones: g.milestones.map((t) => ({ id: uid(), title: t, done: false })) });
+              set((st) => ({ goals: st.goals.map((x) => (x.id === goalId ? { ...x, planId: id } : x)) }));
+            }
+          }
+          if (next.joinChallenge && next.challengeId && !get().bosses[next.challengeId]) get().startBoss(next.challengeId);
+        },
+        pausePlan: () => {
+          const s = get();
+          if (!s.plan || s.plan.status === 'paused') return;
+          const ids = s.habits.filter((h) => h.mission && !h.archivedAt && !(h.pauses ?? []).some((p) => !p.to)).map((h) => h.id);
+          ids.forEach((id) => get().pauseHabit(id));
+          set((st) => ({ plan: st.plan ? { ...st.plan, status: 'paused', pausedAt: Date.now(), pausedHabitIds: ids } : st.plan }));
+        },
+        resumePlan: () => {
+          const s = get();
+          if (!s.plan || s.plan.status !== 'paused') return;
+          (s.plan.pausedHabitIds ?? []).forEach((id) => get().resumeHabit(id));
+          set((st) => ({ plan: st.plan ? { ...st.plan, status: 'active', pausedAt: undefined, pausedHabitIds: undefined } : st.plan }));
         },
 
         logWorkout: (w) => {

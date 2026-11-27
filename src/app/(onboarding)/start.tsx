@@ -28,7 +28,8 @@ export default function Start() {
 
   const begin = () => {
     s.applyPlan();
-    s.setProfile({ name, areas: d.goals, faith: d.faith, minutes: d.minutes });
+    // Onboarding is complete: the only place this flag is set. Plans never touch it.
+    s.setProfile({ name, areas: d.goals, faith: d.faith, minutes: d.minutes, onboarded: true });
     markOnce('onboardedAt');
     router.replace('/');
   };

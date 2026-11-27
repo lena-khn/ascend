@@ -15,6 +15,7 @@ import { Button, IconButton, Row, Screen, success, tap, Txt } from '@/components
 import { missionInfo } from '@/data/missions';
 import { missedRun, todaysMissions } from '@/lib/adapt';
 import { dateKey, daysBetween, greeting } from '@/lib/dates';
+import { planDoneThisWeek, planWeek } from '@/lib/plan-setup';
 import { levelFromXp } from '@/lib/xp';
 import { useYear } from '@/lib/year';
 import { rankOf, recoverableDay, streak, totalXp, useApp, xpOn } from '@/store/app';
@@ -48,6 +49,9 @@ export default function Home() {
   const due = dailyItems(s).filter((x) => !x.done);
   const missed = recoverableDay(s);
   const focus = currentPriorities(s.reviews); // set in the weekly review
+  // The active development plan: its missions are already in today's habits; this shows where you are in it.
+  const pw = planWeek(s.plan, today);
+  const planLine = s.plan?.status === 'paused' ? 'Your plan is paused' : pw && s.plan?.weeklyTarget ? `Plan week ${pw.week} of ${pw.of} · ${planDoneThisWeek(s, today)} of ${s.plan.weeklyTarget} missions this week` : null;
   const best = Math.max(s.bestStreak, cur);
   const nextM = [3, 7, 14, 21, 30, 60, 90, 180, 365].find((m) => m > cur);
   const year = useYear(3);
@@ -119,6 +123,7 @@ export default function Home() {
             </Row>
             <ProgressBar progress={lv.progress} height={3} />
             {focus.length > 0 && <Txt v="bodyS" color={colors.textSecondary} numberOfLines={2}>This week’s focus: {focus.join(' · ')}</Txt>}
+            {planLine && <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>{planLine}</Txt>}
           </Pressable>
         </View>
       </Appear>
@@ -155,7 +160,7 @@ export default function Home() {
               <Txt v="headingM" center>Start with one habit</Txt>
               <Txt v="bodyM" color={colors.textSecondary} center>Pick something small you can do every day. Tap the circle each time you do it.</Txt>
               <Button label="Add a habit" icon="plus" onPress={() => router.push('/habit/new')} style={{ alignSelf: 'stretch' }} />
-              {!s.plan && <Button label="Or build a plan for me" kind="ghost" onPress={() => router.push('/about')} style={{ alignSelf: 'stretch' }} />}
+              {!s.plan && <Button label="Or create a plan for me" kind="ghost" onPress={() => router.push({ pathname: '/plan-setup', params: { mode: 'create' } } as never)} style={{ alignSelf: 'stretch' }} />}
             </View>
           ) : paused ? (
             <View style={{ gap: 10 }}>

@@ -59,8 +59,8 @@
   "scripts": {
     "start": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
     "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs tests/db/xp-sources.test.mjs tests/db/usernames.test.mjs tests/db/streak-groups.test.mjs",

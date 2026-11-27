@@ -11,6 +11,7 @@ import { WeekBars } from '@/components/week-bars';
 import { ACHIEVEMENTS } from '@/data/content';
 import { addDays, dateKey, fromKey, lastDays } from '@/lib/dates';
 import { isArchived, rateOf, streakOf, weekStart } from '@/lib/habits';
+import { planDoneThisWeek, planWeek } from '@/lib/plan-setup';
 import { levelFromXp } from '@/lib/xp';
 import { dayStats, rankOf, streak, totalXp, useApp } from '@/store/app';
 import { colors, radius, tint } from '@/theme';
@@ -71,6 +72,23 @@ export default function Progress() {
         </Row>
         <ProgressBar progress={t.planned ? Math.min(1, t.done / t.planned) : 0} height={8} color={colors.accent} />
       </Card>
+
+      {/* My plan: this week's missions against the plan's weekly target */}
+      {s.plan && (() => {
+        const w = planWeek(s.plan, today);
+        const done = planDoneThisWeek(s, today);
+        const target = s.plan.weeklyTarget ?? 0;
+        return (
+          <Card onPress={() => router.push('/your-plan' as never)} style={{ gap: 10 }}>
+            <Row between>
+              <Txt v="headingS" numberOfLines={1} style={{ flex: 1 }}>My plan{w ? ` · week ${w.week} of ${w.of}` : ''}</Txt>
+              <Txt v="bodyS" color={colors.textSecondary}>{s.plan.status === 'paused' ? 'Paused' : target ? `${done} of ${target} this week` : `${done} this week`}</Txt>
+            </Row>
+            <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={6} color={colors.accent} />
+            {w && <ProgressBar progress={Math.min(1, w.week / w.of)} height={3} />}
+          </Card>
+        );
+      })()}
 
       {/* Streak */}
       <Card onPress={() => router.push('/stats' as never)} style={{ gap: 12 }}>
