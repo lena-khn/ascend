@@ -11,7 +11,7 @@ import { colors, radius, tint, type } from '@/theme';
 
 /**
  * Groups directory: find groups other people already made and join them in one tap, then the
- * official interest groups. Creating your own comes last (it unlocks with a streak: 30 days → 1 group,
+ * official interest groups. Creating your own comes last (it unlocks with a streak: 7 days → 1 group,
  * 60 → 3, 90 → 5). Private groups never appear here; they're joined by invite or link.
  */
 export function Groups({ me }: { me: string }) {
@@ -37,7 +37,7 @@ export function Groups({ me }: { me: string }) {
       )}
       <SectionHeader title="Start your own" />
       <Button label="Create a group" icon="plus" kind="secondary" onPress={() => router.push('/server/new' as never)} />
-      <Txt v="caption" color={colors.textTertiary} center>Unlocks with a 30-day streak (1 group) · 60 days (3) · 90 days (5)</Txt>
+      <Txt v="caption" color={colors.textTertiary} center>Unlocks with a 7-day streak (1 group) · 60 days (3) · 90 days (5)</Txt>
     </>
   );
 }

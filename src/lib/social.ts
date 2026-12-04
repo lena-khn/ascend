@@ -305,11 +305,11 @@ export type CustomServer = { id: string; name: string; description: string; icon
 export type DirectoryServer = { id: string; name: string; description: string; icon: string; color: string; visibility: 'public' | 'private'; members: number; active: number; my_role: ServerRole | null };
 export type ServerPerson = { user_id: string; name: string; crest: Crest; role: ServerRole | null; last_active: string | null; requested: boolean; message: string | null };
 export const rankOfRole = (r: string | null | undefined) => ({ owner: 4, admin: 3, moderator: 2, member: 1 } as Record<string, number>)[r ?? ''] ?? 0;
-/** Who may create community groups: verified streak, groups owned, groups allowed (30 days → 1, 60 → 3, 90 → 5). */
+/** Who may create community groups: verified streak, groups owned, groups allowed (7 days → 1, 60 → 3, 90 → 5). */
 export type GroupGate = { streak: number; owned: number; allowed: number; can_create: boolean; next_at: number | null; next_allowed: number | null; exempt: boolean };
 export const fetchGroupGate = async () => (await rpc<GroupGate[]>('server_create_status'))[0] ?? null;
 /** Streak tiers for creating community groups, shown in the app (the server enforces the same table). */
-export const GROUP_TIERS = [{ days: 30, groups: 1 }, { days: 60, groups: 3 }, { days: 90, groups: 5 }] as const;
+export const GROUP_TIERS = [{ days: 7, groups: 1 }, { days: 60, groups: 3 }, { days: 90, groups: 5 }] as const;
 
 export const createServer = (name: string, description: string, icon: string, color: string, visibility: 'public' | 'private', channels: string[]) =>
   rpc<string>('server_create', { p_name: name, p_description: description, p_icon: icon, p_color: color, p_visibility: visibility, p_channels: channels });

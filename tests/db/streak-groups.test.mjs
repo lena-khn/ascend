@@ -39,13 +39,15 @@ describe('verified streak', () => {
 });
 
 describe('creating community groups', () => {
-  test('under 30 days: join only', async () => {
+  test('under 7 days: join only', async () => {
     const st = await status(C);
-    assert.equal(st.allowed, 0); assert.equal(st.can_create, false); assert.equal(st.next_at, 30);
-    assert.match(await fails(db, C, `select public.server_create('Nope', 'x', 'globe', '#FFFFFF', 'public')`), /30-day streak/);
+    assert.equal(st.allowed, 0); assert.equal(st.can_create, false); assert.equal(st.next_at, 7);
+    assert.match(await fails(db, C, `select public.server_create('Nope', 'x', 'globe', '#FFFFFF', 'public')`), /7-day streak/);
   });
-  test('30 days: one group; 60: three; 90: five', async () => {
-    await daysAgo(A, range(0, 29));
+  test('7 days: one group (20261210000000_groups_7_days); 60: three; 90: five', async () => {
+    await daysAgo(A, range(0, 5));
+    assert.equal((await status(A)).allowed, 0, '6 days is not enough');
+    await daysAgo(A, range(6, 29));
     assert.deepEqual([(await status(A)).allowed, (await status(A)).next_at], [1, 60]);
     await create(A, 'First group');
     assert.match(await fails(db, A, `select public.server_create('Second', 'x', 'globe', '#FFFFFF', 'public')`), /Reach 60 days/);

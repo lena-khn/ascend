@@ -12,7 +12,7 @@ import { colors, radius, tint } from '@/theme';
 
 
 /**
- * Create a community group (server). Unlocked by a verified streak: 30 days → 1 group, 60 → 3,
+ * Create a community group (server). Unlocked by a verified streak: 7 days → 1 group, 60 → 3,
  * 90 → 5 (checked again on the server). Public groups are searchable; private ones are by request.
  */
 export default function NewServer() {
@@ -44,7 +44,7 @@ function Locked({ g }: { g: GroupGate }) {
     <>
       <Card style={{ gap: 12, alignItems: 'center', paddingVertical: 22 }}>
         <Icon name="flame" size={30} color={colors.textPrimary} filled={g.streak > 0} />
-        <Txt v="headingL" center>{g.allowed === 0 ? 'Creating groups unlocks at a 30-day streak' : `You own ${g.owned} of ${g.allowed} groups`}</Txt>
+        <Txt v="headingL" center>{g.allowed === 0 ? `Creating groups unlocks at a ${GROUP_TIERS[0].days}-day streak` : `You own ${g.owned} of ${g.allowed} groups`}</Txt>
         <Txt v="bodyM" color={colors.textSecondary} center>
           {g.allowed === 0 ? `Your verified streak is ${g.streak} day${g.streak === 1 ? '' : 's'}. Complete at least one habit every day to get there. You can join any group meanwhile.`
             : g.next_at ? `Reach a ${g.next_at}-day streak to own up to ${g.next_allowed}.` : 'That’s the most anyone can own.'}
