@@ -84,6 +84,14 @@
         "projectId": "75f1214f-1b46-4697-8d2d-34c5037cfc74"
       }
     },
-    "owner": "lianazenins-team"
+    "owner": "lianazenins-team",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/75f1214f-1b46-4697-8d2d-34c5037cfc74",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }

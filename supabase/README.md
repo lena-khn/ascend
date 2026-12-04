@@ -19,6 +19,8 @@ The live project (`pjboihymcwdunfifnwcb`) already has all migrations below appli
 | `migrations/20261129000000_launch_hardening.sql` | Spam checks, automatic temporary mute, quiet hours for pushes, faster leaderboards, access tightening |
 | `migrations/20261201000000_challenge_xp_gate.sql` | Creating a challenge unlocks at 2,500 server-checked XP (joining stays free; moderators and official challenges exempt) |
 | `migrations/20261202000000_premium_billing.sql` | Premium entitlements from Google Play: private purchase tokens, `public.entitlements` (read own, never writable by users) |
+| `migrations/20261203000000_rankings_today.sql` … `20261208000000_streak_groups.sql` | Today rankings, Quit Counter, Premium popup, XP sources, unique usernames, streak-gated groups |
+| `migrations/20261209000000_app_telemetry.sql` | Usage analytics and error reports: write-only tables, rate limits, 400-day retention, founder reports in `private.*` |
 | `functions/push/` | Edge Function that sends queued push notifications through Expo |
 | `functions/play-billing/` | Verifies a Play purchase token with the Google Play Developer API and records the entitlement |
 | `functions/play-rtdn/` | Real-time Developer Notifications (Pub/Sub push): renewals, cancellations, refunds |
@@ -89,6 +91,36 @@ Dashboard steps (Authentication):
 
 Supabase limits a reset email to one per address per 60 s; the app shows a matching resend countdown and
 handles the 429 “rate limit” answers.
+
+## Reading your analytics and error reports
+
+The app writes usage events and error reports to `public.app_events` and `public.app_errors`
+(nothing personal: event names, screen names without ids, short codes; see the migration).
+Users can't read them. In **Supabase → SQL editor**, run any of:
+
+```sql
+select * from private.active_users;        -- daily / weekly / monthly active people, last 30 days
+select * from private.retention;           -- day-1, day-7, day-30 retention by sign-up week
+select * from private.onboarding_funnel;   -- how many people reach each onboarding step
+select * from private.feature_usage;       -- which events and screens are used (last 30 days)
+select * from private.top_errors;          -- most common errors (last 30 days)
+```
+
+Rows older than 400 days are removed by `public.telemetry_prune()` (scheduled automatically when
+`pg_cron` is enabled; otherwise run `select cron.schedule('ascend-telemetry-prune', '17 3 * * *',
+'select public.telemetry_prune()');` once pg_cron is on).
+
+## Over-the-air updates (EAS Update)
+
+JavaScript-only fixes can reach phones without a new store upload. Builds made after this change
+(version 20 and up) check for an update when the app starts and use it from the next launch.
+
+```bash
+npx eas-cli@latest update --channel production --message "Fix: …"
+```
+
+Each build only accepts updates made for the same native code (`runtimeVersion: fingerprint`), so an
+update can never break an older build. Anything that adds a native module still needs a store build.
 
 ## Tests (no Supabase needed)
 

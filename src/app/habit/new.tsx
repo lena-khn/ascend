@@ -9,6 +9,7 @@ import { isArchived, isPausedNow } from '@/lib/habits';
 import { FREE_LIMITS, XP, type Difficulty } from '@/lib/xp';
 import { useApp, type Habit } from '@/store/app';
 import { colors, radius, tint } from '@/theme';
+import { track } from '@/lib/telemetry';
 
 const DAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_ORDER = [1, 2, 3, 4, 5, 6, 0]; // Monday first
@@ -106,6 +107,7 @@ export default function HabitForm() {
       s.updateHabit(editing.id, data);
     } else {
       const nid = s.addHabit(data, { byUser: true });
+      track('habit_created', { freq: f.freq, more_options: more, suggestion: picked && !editing });
       if (f.routineId) useApp.setState((st) => ({ routines: st.routines.map((r) => (r.id === f.routineId ? { ...r, habitIds: [...r.habitIds, nid] } : r)) }));
       // Land on the habit tracker so the new habit is right there, wherever it was created from.
       router.replace('/journey?s=habits' as never);

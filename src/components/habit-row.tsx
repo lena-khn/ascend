@@ -10,6 +10,7 @@ import { markOnce } from '@/lib/journey-metrics';
 import { doneInWeek, isArchived, isFlexible, isPausedNow, scheduleLabel, statusOn, statuses, streakOf, target } from '@/lib/habits';
 import { isDone, useApp, type Habit } from '@/store/app';
 import { colors, radius, tint } from '@/theme';
+import { track } from '@/lib/telemetry';
 
 type S = ReturnType<typeof useApp.getState>;
 
@@ -62,11 +63,12 @@ export const HabitRow = memo(function HabitRow({ habit, date: dateProp, subtle }
   const fromPlan = !!habit.mission;
 
   const onCheck = () => {
-    if (done && isToday) { tap(); undoHabit(habit.id); return; }
+    if (done && isToday) { tap(); undoHabit(habit.id); track('habit_undo'); return; }
     if (done) { tap(); router.push(`/habit/log?id=${habit.id}&date=${date}` as never); return; } // yesterday: view / edit only
     if (!canRecord) return;
     success();
     toggleHabit(habit.id, date);
+    track('habit_complete', { late: !isToday, mission: !!habit.mission, flexible: flex });
     if (habit.mission) markOnce('firstMissionAt');
   };
 

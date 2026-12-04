@@ -9,6 +9,7 @@ import { addDays, dateKey, prettyDate } from '@/lib/dates';
 import { FREE_LIMITS } from '@/lib/xp';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
+import { track } from '@/lib/telemetry';
 
 const DEADLINES = [{ label: '30 days', d: 30 }, { label: '60 days', d: 60 }, { label: '90 days', d: 90 }, { label: '6 months', d: 182 }, { label: '1 year', d: 365 }];
 
@@ -26,6 +27,7 @@ export default function NewGoal() {
   const save = () => {
     if (atLimit) { router.push('/premium?feature=limits'); return; }
     if (!valid) return;
+    track('goal_created');
     const id = addGoal({
       title: title.trim(), why: why.trim() || undefined, pillar: area.pillar, term: days <= 90 ? 'short' : 'long', deadline: addDays(dateKey(), days),
       milestones: milestones.filter((m) => m.trim()).map((m, i) => ({ id: `${Date.now()}-${i}`, title: m.trim(), done: false })),

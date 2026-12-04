@@ -6,7 +6,7 @@ import { DarkTheme, router, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Pressable, Text, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
@@ -19,7 +19,9 @@ import { supabase } from '@/lib/supabase';
 import { heartbeat } from '@/lib/social';
 import { onBeforeSignOut, AuthProvider, useAuth } from '@/lib/session';
 import { releaseLocal } from '@/lib/local-owner';
+import { useReviewPrompt } from '@/lib/review';
 import { useStreakShare } from '@/lib/streak-share';
+import { clearTelemetry, reportError, useTelemetry } from '@/lib/telemetry';
 import { flushSync, forgetSession, restoreOnce, startSync } from '@/lib/sync';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
@@ -27,6 +29,26 @@ import { colors } from '@/theme';
 SplashScreen.preventAutoHideAsync();
 
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.bgBase, card: colors.bgSurface, primary: colors.accent, text: colors.textPrimary, border: colors.borderSubtle } };
+
+/**
+ * Shown instead of a white screen when a screen crashes: the error is reported (scrubbed of personal
+ * details) and the person can try again or go Home. Expo Router uses this for every screen below.
+ */
+export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => { reportError(error, { fatal: true }); }, [error]);
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bgBase, alignItems: 'center', justifyContent: 'center', padding: 28, gap: 14 }}>
+      <Text style={{ color: colors.textPrimary, fontSize: 22, fontWeight: '700', textAlign: 'center' }}>Something went wrong</Text>
+      <Text style={{ color: colors.textSecondary, fontSize: 15, textAlign: 'center' }}>Your progress is safe. We’ve been told about this problem.</Text>
+      <Pressable accessibilityRole="button" onPress={() => { retry().catch(() => {}); }} style={{ marginTop: 8, height: 50, paddingHorizontal: 28, borderRadius: 25, backgroundColor: colors.accent, justifyContent: 'center' }}>
+        <Text style={{ color: colors.textOnAccent, fontSize: 16, fontWeight: '700' }}>Try again</Text>
+      </Pressable>
+      <Pressable accessibilityRole="button" onPress={() => router.replace('/')} hitSlop={10}>
+        <Text style={{ color: colors.textSecondary, fontSize: 15 }}>Go to Home</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   // One shared authentication state for every screen.
@@ -71,6 +93,9 @@ function RootApp() {
   useNotificationRouting();
   // Streak milestones go to the Community feed; 30/60/90 days unlock creating groups.
   useStreakShare(hydrated ? userId : null);
+  // Usage analytics and error reports (own Supabase, no personal content), and the rating prompt.
+  useTelemetry(hydrated ? userId : null);
+  useReviewPrompt();
   // Premium mirrors the server entitlement (Google Play, verified on the server). No-op while billing is off.
   useEntitlementSync(hydrated ? userId : null, hydrated && auth.status === 'signedOut');
 
@@ -92,6 +117,7 @@ function RootApp() {
     await flushSync();
     await releaseLocal(uid);
     forgetSession();
+    clearTelemetry();
   }), []);
 
   // Presence: a heartbeat every minute while the app is in front (the server hides it if you

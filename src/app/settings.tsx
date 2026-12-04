@@ -8,6 +8,7 @@ import { deleteMyFiles } from '@/lib/account';
 import { forgetDevice } from '@/lib/e2ee';
 import { openLegal } from '@/lib/legal';
 import { forgetAccount } from '@/lib/local-owner';
+import { useAnalyticsEnabled } from '@/lib/telemetry';
 import { backendConnected, supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/session';
 import { useApp } from '@/store/app';
@@ -25,6 +26,7 @@ function Line({ label, sub, value, onChange }: { label: string; sub?: string; va
 export default function Settings() {
   const s = useApp();
   const auth = useAuth();
+  const [analytics, setAnalytics] = useAnalyticsEnabled();
   const session = auth.session;
   const [confirmReset, setConfirmReset] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -36,6 +38,7 @@ export default function Settings() {
       <SectionHeader title="Privacy" />
       <Card style={{ gap: 4 }}>
         <Line label="Private profile" sub="Hide me from leaderboards and search" value={s.profile.privateProfile} onChange={(v) => s.setProfile({ privateProfile: v })} />
+        <Line label="Share anonymous usage data" sub="Which screens and buttons get used, so we can make ASCEND better. Never your habits, goals, notes, messages or recovery data." value={analytics} onChange={setAnalytics} />
         <Button label="Public profile & who can message me" kind="secondary" onPress={() => router.push('/public-profile' as never)} />
         <Txt v="bodyS" color={colors.textTertiary}>Spiritual practices and journal entries are always private.</Txt>
       </Card>

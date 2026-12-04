@@ -10,6 +10,7 @@ import { Button, IconButton, Input, Label, Row, tap, Txt } from '@/components/ui
 import { addDays, dateKey } from '@/lib/dates';
 import { useApp, type TaskCategory } from '@/store/app';
 import { colors, fonts, radius } from '@/theme';
+import { track } from '@/lib/telemetry';
 
 // Three kinds of thing, each with one plain sentence so nobody has to guess which to pick.
 const KINDS: { id: string; label: string; sub: string; icon: IconName; href?: string }[] = [
@@ -41,6 +42,7 @@ export default function QuickAdd() {
 
   const save = () => {
     if (!title.trim()) return;
+    track('task_added', { tomorrow, more_options: more });
     addTask({ title: title.trim(), priority, time, category, date: tomorrow ? addDays(today, 1) : today });
     if (router.canGoBack()) router.back(); else router.replace('/');
   };

@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { usePathname } from 'expo-router';
+import { useEffect, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -8,6 +9,7 @@ import { Button, Label, Screen, tap, Txt } from '@/components/ui';
 import { TOTAL_STEPS } from '@/store/onboarding';
 import { colors, glow, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
+import { track } from '@/lib/telemetry';
 
 export function StepBar({ step, total = TOTAL_STEPS }: { step: number; total?: number }) {
   return (
@@ -22,6 +24,9 @@ export function StepBar({ step, total = TOTAL_STEPS }: { step: number; total?: n
 export function OnboardingStep({ step, title, subtitle, cta, onNext, disabled, secondary, onSecondary, children }: {
   step: number; title: string; subtitle?: string; cta: string; onNext: () => void; disabled?: boolean; secondary?: string; onSecondary?: () => void; children: ReactNode;
 }) {
+  // Onboarding funnel: which step people reach (the step number and screen, nothing they answered).
+  const path = usePathname();
+  useEffect(() => { track('onboarding_step', { index: step, step: path.replace(/^\//, '') || 'start' }); }, [step, path]);
   return (
     <Screen footer={<>{secondary && <Button label={secondary} kind="ghost" onPress={onSecondary} />}<Button label={cta} onPress={onNext} disabled={disabled} /></>}>
       {step > 0 && <StepBar step={step} />}

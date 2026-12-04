@@ -14,6 +14,7 @@ import { trackPromo } from '@/lib/promo';
 import { useApp } from '@/store/app';
 import { colors, fonts, gutter, radius, tint } from '@/theme';
 import { easing } from '@/theme/motion';
+import { track } from '@/lib/telemetry';
 
 /** Configured list prices (USD). In store builds the price shown is always Google Play's localised one. */
 const PRICES = PREMIUM_PRICES;
@@ -45,6 +46,7 @@ const store = Platform.OS === 'ios' ? 'the App Store' : 'Google Play';
  */
 export default function Premium() {
   const { feature, source } = useLocalSearchParams<{ feature?: string; source?: string }>();
+  useEffect(() => { track('premium_view', { feature: feature ?? 'none', source: source ?? 'none' }); }, [feature, source]);
   const fromPopup = source === 'popup'; // opened from the Premium popup: count the outcome for its conversion
   const s = useApp();
   const insets = useSafeAreaInsets();

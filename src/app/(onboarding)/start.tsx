@@ -10,6 +10,7 @@ import { useApp } from '@/store/app';
 import { AREAS, areasFromGoals, useDraft } from '@/store/onboarding';
 import { colors, radius } from '@/theme';
 import { duration, easing } from '@/theme/motion';
+import { track } from '@/lib/telemetry';
 
 /** "Your journey starts now": goals, level, first missions, daily time — then straight into the app. */
 export default function Start() {
@@ -31,6 +32,7 @@ export default function Start() {
     // Onboarding is complete: the only place this flag is set. Plans never touch it.
     s.setProfile({ name, areas: d.goals, faith: d.faith, minutes: d.minutes, onboarded: true });
     markOnce('onboardedAt');
+    track('onboarding_done');
     router.replace('/');
   };
 

@@ -13,6 +13,7 @@ import { Label, Row, Screen, tap, Txt } from '@/components/ui';
 import * as chat from '@/lib/chat';
 import { fetchFriends, fetchNotes, subscribeNotes, useLoad } from '@/lib/social';
 import { colors, fonts, radius } from '@/theme';
+import { track } from '@/lib/telemetry';
 
 const SECTIONS = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -45,7 +46,7 @@ function Count({ n }: { n: number }) {
 function Hub({ me }: { me: string }) {
   const params = useLocalSearchParams<{ s?: string; tab?: string }>();
   const section: Section = isSection(params.s) ? params.s : 'home';
-  const go = (s: Section) => { tap(); router.setParams({ s } as never); };
+  const go = (s: Section) => { tap(); track('community_section', { section: s }); router.setParams({ s } as never); };
 
   // Live badges: unread chats + message requests, incoming friend requests, unread notifications.
   const inbox = useLoad(() => chat.inbox(me), [me]);
