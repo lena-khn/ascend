@@ -40,5 +40,9 @@ export const backendConnected = supabase !== null;
  * by row-level security.
  */
 export function userChannel(uid: string, name: string) {
-  return supabase!.channel(`rows:${uid}:${name}`, { config: { private: true } });
+  // Every call gets its own channel. supabase-js hands back an existing channel when the topic is
+  // already in use, and adding listeners to a channel that's already subscribed throws (this crashed
+  // Community when two parts of it listened for notifications at once). The random ending keeps the
+  // topic unique; the server still authorizes it because it starts with rows:<own user id>.
+  return supabase!.channel(`rows:${uid}:${name}:${Math.random().toString(36).slice(2, 10)}`, { config: { private: true } });
 }
