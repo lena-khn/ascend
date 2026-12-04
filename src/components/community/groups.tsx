@@ -23,11 +23,11 @@ export function Groups({ me }: { me: string }) {
     <>
       <TextInput maxFontSizeMultiplier={1.3} value={q} onChangeText={setQ} placeholder="Search groups by name or topic" placeholderTextColor={colors.textTertiary} accessibilityLabel="Search groups"
         style={[type.bodyM, { height: 44, paddingHorizontal: 16, borderRadius: radius.pill, color: colors.textPrimary, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }]} />
+      {mine.length > 0 && <><SectionHeader title="Your groups" />{mine.map((s) => <Item key={s.id} s={s} />)}</>}
       <SectionHeader title={q.trim() ? 'Results' : 'Groups to join'} />
       {dir.loading ? <Loading /> : others.length === 0
         ? <Txt v="bodyS" color={colors.textTertiary}>{q.trim() ? 'No public groups match. Try another word.' : 'No community groups yet. The official ones below are open to everyone.'}</Txt>
         : others.map((s) => <Item key={s.id} s={s} onJoined={dir.reload} />)}
-      {mine.length > 0 && <><SectionHeader title="Your groups" />{mine.map((s) => <Item key={s.id} s={s} />)}</>}
       {!q.trim() && (
         <>
           <SectionHeader title="Official groups" />
