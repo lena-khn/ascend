@@ -42,7 +42,7 @@ export function Hub() {
   const [tab, setTab] = useState<'discover' | 'mine'>('discover');
   return (
     <>
-      <Segmented items={[{ id: 'discover', label: 'Discover' }, { id: 'mine', label: 'My challenges' }] as const} value={tab} onChange={setTab} />
+      <Segmented items={[{ id: 'discover', label: 'Browse' }, { id: 'mine', label: 'My challenges' }] as const} value={tab} onChange={setTab} />
       {tab === 'discover' ? <Discover /> : <Mine />}
     </>
   );
@@ -72,8 +72,7 @@ function Discover() {
         <View style={{ height: 1, backgroundColor: colors.borderSubtle, marginTop: -1 }} />
       </View>
       {list.loading ? <Loading /> : list.error ? <Loading error={list.error} /> : (list.data ?? []).length === 0 ? (
-        <EmptyPanel icon="flag" title="Nothing here yet" body="Start one — pick a template and invite a few friends. It takes a minute."
-          primary={{ label: 'Create a challenge', icon: 'plus', onPress: () => router.push('/event/new' as never) }} />
+        <EmptyPanel icon="flag" title="Nothing here yet" body="Start one with “Create a challenge” above — pick a template and invite a few friends." />
       ) : <View style={{ gap: 10 }}>{list.data!.map((c) => <ChallengeCardView key={c.id} c={c} onJoined={list.reload} />)}</View>}
       <Txt v="caption" color={colors.textTertiary} center>Joining challenges is free for everyone. Creating your own unlocks at 2,500 XP. Premium never affects results.</Txt>
     </>
@@ -97,7 +96,7 @@ function Mine() {
           <Card key={k} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, gap: 2 }}><Txt v="hudM">{v}</Txt><Txt v="caption" color={colors.textTertiary}>{k}</Txt></Card>
         ))}
       </Row>
-      {all.length === 0 && <Card><Txt v="bodyS" color={colors.textSecondary}>You haven’t joined a challenge yet. Find one in Discover, or create your own.</Txt></Card>}
+      {all.length === 0 && <Card><Txt v="bodyS" color={colors.textSecondary}>You haven’t joined a challenge yet. Find one in Browse, or create your own.</Txt></Card>}
       {active.length > 0 && <><SectionHeader title="Active" /><View style={{ gap: 10 }}>{active.map((x) => <HistoryCard key={x.id} h={x} />)}</View></>}
       {done.length > 0 && <><SectionHeader title="Completed" /><View style={{ gap: 10 }}>{done.map((x) => <HistoryCard key={x.id} h={x} />)}</View></>}
       {past.length > 0 && <><SectionHeader title="Past" /><View style={{ gap: 10 }}>{past.map((x) => <HistoryCard key={x.id} h={x} />)}</View></>}

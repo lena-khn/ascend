@@ -13,11 +13,19 @@ const SOURCES = {
 const players: Partial<Record<keyof typeof SOURCES, AudioPlayer>> = {};
 let ready = false;
 
+/** Sound volume, 0–1 (Settings → Sounds). Older saves have no volume yet: a calm default. */
+export const soundVolume = () => {
+  const p = useApp.getState().prefs;
+  return p.sound ? Math.max(0, Math.min(1, p.soundVolume ?? 0.6)) : 0;
+};
+
 export function playSound(name: keyof typeof SOURCES) {
-  if (!useApp.getState().prefs.sound) return;
+  const volume = soundVolume();
+  if (volume <= 0) return;
   try {
     if (!ready) { ready = true; setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }
     const p = players[name] ?? (players[name] = createAudioPlayer(SOURCES[name]));
+    p.volume = volume;
     p.seekTo(0).catch(() => {});
     p.play();
   } catch {

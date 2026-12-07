@@ -3,6 +3,7 @@
 // supabase/migrations/20261128000000_challenges.sql. This file only calls those functions.
 import { dateKey } from '@/lib/dates';
 import { supabase, userChannel } from '@/lib/supabase';
+import { track } from '@/lib/telemetry';
 import type { Crest } from '@/lib/social';
 
 export type Track = 'checkin' | 'habit' | 'workout' | 'timed' | 'proof' | 'reflection' | 'xp';
@@ -53,7 +54,7 @@ export const announcements = (id: string) => rpc<number[]>('challenge_feed', { p
 export const create = (p: Record<string, unknown>) => rpc<string>('challenge_create', { p });
 export const update = (id: string, p: Record<string, unknown>) => rpc('challenge_update', { p_event: id, p });
 export const cancel = (id: string, reason = '') => rpc('challenge_cancel', { p_event: id, p_reason: reason });
-export const join = (id: string, on: boolean) => rpc('event_join', { p_event: id, p_join: on });
+export const join = (id: string, on: boolean) => rpc('event_join', { p_event: id, p_join: on }).then((r) => { track(on ? 'challenge_join' : 'challenge_leave'); return r; });
 export const invite = (id: string, friend: string) => rpc('event_invite', { p_event: id, target: friend });
 export const createTeam = (id: string, name: string) => rpc<string>('challenge_team_create', { p_event: id, p_name: name });
 export const joinTeam = (id: string, team: string) => rpc('challenge_team_join', { p_event: id, p_team: team });

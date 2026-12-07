@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -8,16 +8,21 @@ import { Card, Input, Row, tap, Txt } from '@/components/ui';
 import { sendTo } from '@/lib/chat';
 import { addFriend, ago, fetchBoard, fetchFriends, findPlayers, isOnline, respondFriend, useLoad } from '@/lib/social';
 import { lastDays } from '@/lib/dates';
+import { track } from '@/lib/telemetry';
 import { useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
 
 /** Friends, requests and member search. */
-export function People({ me, initialTab = 'friends' }: { me: string; initialTab?: 'friends' | 'requests' | 'find' }) {
-  const [tab, setTab] = useState<'friends' | 'requests' | 'find'>(initialTab);
+export function People({ me, initialTab = 'friends', tab: shown }: { me: string; initialTab?: 'friends' | 'requests' | 'find'; /** Set by a parent that shows its own selector (Community → Discover). */ tab?: 'friends' | 'requests' | 'find' }) {
+  const [own, setTab] = useState<'friends' | 'requests' | 'find'>(initialTab);
+  const tab = shown ?? own;
   const [q, setQ] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const f = useLoad(fetchFriends, [me]);
   const found = useLoad(() => (q.trim().length >= 2 ? findPlayers(q) : Promise.resolve([])), [q]);
+  // One event per visit when a search returns, with whether it found anyone (never the words typed).
+  const searched = useRef(false);
+  useEffect(() => { if (!searched.current && q.trim().length >= 2 && found.data) { searched.current = true; track('discover_search', { results: found.data.length }); } }, [q, found.data]);
   // Real suggestions while the search is empty: members active in rankings this week.
   const active = useLoad(() => (tab === 'find' ? fetchBoard('global', 'week', 20) : Promise.resolve([])), [tab]);
   const myWeek = useApp((s) => s.xp.filter((e) => lastDays(7).includes(e.date) && e.source !== 'reflection' && e.source !== 'reset').reduce((a, e) => a + e.amount, 0));
@@ -30,7 +35,7 @@ export function People({ me, initialTab = 'friends' }: { me: string; initialTab?
 
   return (
     <>
-      <Segmented items={[{ id: 'friends', label: `Friends ${friends.length || ''}` }, { id: 'requests', label: `Requests ${incoming.length || ''}` }, { id: 'find', label: 'Add' }] as const} value={tab} onChange={setTab} />
+      {!shown && <Segmented items={[{ id: 'friends', label: `Friends ${friends.length || ''}` }, { id: 'requests', label: `Requests ${incoming.length || ''}` }, { id: 'find', label: 'Add' }] as const} value={tab} onChange={setTab} />}
       {note && <Txt v="bodyS" color={colors.textSecondary} center>{note}</Txt>}
       {f.loading ? <Loading /> : f.error ? <Loading error={f.error} /> : null}
 

@@ -193,7 +193,7 @@ export const DEFAULT_NOTIF: NotifSettings = {
   pausedUntil: null,
 };
 
-export type Prefs = { haptics?: boolean; sound: boolean; reduceCelebrations: boolean; tone: Tone; quotes: boolean; quietStart: string; quietEnd: string; notify: Record<string, boolean>; home: Record<string, boolean> };
+export type Prefs = { haptics?: boolean; sound: boolean; /** 0–1; missing on older saves (see soundVolume()). */ soundVolume?: number; reduceCelebrations: boolean; tone: Tone; quotes: boolean; quietStart: string; quietEnd: string; notify: Record<string, boolean>; home: Record<string, boolean> };
 export type CheckIn = { date: string; completed: string; struggled: string; win: string; next: string };
 export type Reflection = { id: string; date: string; kind: 'gratitude' | 'reflection'; text: string };
 export type ArcRule = { id: string; text: string; pillar: Pillar; perWeek: number };
@@ -496,6 +496,17 @@ export const totalXp = (s: Pick<State, 'xp'>) => s.xp.reduce((a, e) => a + e.amo
 /** Rank with all its requirements: XP, achievements unlocked and best streak. */
 export const rankOf = (s: Pick<State, 'xp' | 'achievements' | 'bestStreak'>) => rankFromXp(totalXp(s), Object.keys(s.achievements).length, s.bestStreak);
 export const xpOn = (s: Pick<State, 'xp'>, date: string) => s.xp.filter((e) => e.date === date).reduce((a, e) => a + e.amount, 0);
+/**
+ * What checking off `h` today would pay right now, by the same rules toggleHabit uses (new-habit wait,
+ * per-day habit limit, daily cap). Shown on the quest before it is done, so the reward is never a guess.
+ */
+export function habitXpNow(s: Pick<State, 'xp'>, h: Pick<Habit, 'difficulty' | 'mission' | 'createdAt'>, now = Date.now()) {
+  const today = dateKey();
+  if (!h.mission && now - h.createdAt < HABIT_MIN_AGE_MS) return 0;
+  if (s.xp.filter((e) => e.source === 'habit' && e.date === today && e.amount > 0).length >= HABITS_WITH_XP_PER_DAY) return 0;
+  return capAward(xpOn(s, today), XP.habit[h.difficulty]);
+}
+
 /**
  * Has this person already been introduced to ASCEND? True once onboarding is done — and for anyone
  * who already has habits (older accounts), so existing users are never sent through it again.

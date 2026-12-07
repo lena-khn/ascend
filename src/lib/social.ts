@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { fromB64 } from '@/lib/e2ee-core';
 import { supabase, userChannel } from '@/lib/supabase';
+import { track } from '@/lib/telemetry';
 
 // Multiplayer data. Everything comes from the server (real players only) and goes through
 // functions that enforce privacy, blocks and the XP rules. Nothing here is sample data.
@@ -71,7 +72,7 @@ export const fetchGuildBoard = () => rpc<GuildRow[]>('guild_board', { p_limit: 5
 export const fetchPlayer = async (id: string) => (await rpc<PlayerCard[]>('player_card', { target: id }))[0] ?? null;
 export const fetchFriends = () => rpc<Friend[]>('my_friends');
 export const findPlayers = (q: string) => rpc<{ id: string; name: string; username: string | null; crest: Crest }[]>('find_players', { q });
-export const addFriend = (id: string) => rpc<string>('friend_request', { target: id });
+export const addFriend = (id: string) => rpc<string>('friend_request', { target: id }).then((r) => { track('friend_request', { result: r === 'friends' ? 'friends' : 'sent' }); return r; });
 export const respondFriend = (id: string, accept: boolean) => rpc('friend_respond', { other: id, accept });
 export const setPartner = (id: string, on: boolean) => rpc('friend_set_partner', { other: id, on_off: on });
 export const blockPlayer = (id: string) => rpc('block_player', { target: id });
@@ -316,7 +317,7 @@ export const createServer = (name: string, description: string, icon: string, co
 export const fetchServerInfo = async (id: string) => (await rpc<CustomServer[]>('server_info', { p_server: id }))[0] ?? null;
 export const fetchDirectory = (q = '') => rpc<DirectoryServer[]>('server_directory', { p_query: q });
 export const fetchServerPeople = (id: string) => rpc<ServerPerson[]>('server_people', { p_server: id });
-export const joinServer = (id: string, message = '') => rpc<'joined' | 'requested'>('server_join', { p_server: id, p_message: message });
+export const joinServer = (id: string, message = '') => rpc<'joined' | 'requested'>('server_join', { p_server: id, p_message: message }).then((r) => { track('group_join', { result: r }); return r; });
 export const leaveServer = (id: string) => rpc('server_leave', { p_server: id });
 export const updateServer = (id: string, s: { name: string; description: string; icon: string; color: string; visibility: 'public' | 'private' }) =>
   rpc('server_update', { p_server: id, p_name: s.name, p_description: s.description, p_icon: s.icon, p_color: s.color, p_visibility: s.visibility });
@@ -338,7 +339,7 @@ export async function fetchEvents() {
 }
 export type EventProgress = { joined: boolean; active_days: number; elapsed_days: number; total_days: number; required_days: number; xp: number; place: number | null; completed: boolean; badge_awarded: boolean };
 export const fetchEventProgress = async (id: string) => (await rpc<EventProgress[]>('event_progress', { p_event: id }))[0] ?? null;
-export const claimEventBadge = (id: string) => rpc<boolean>('event_claim', { p_event: id });
+export const claimEventBadge = (id: string) => rpc<boolean>('event_claim', { p_event: id }).then((r) => { track('challenge_complete'); return r; });
 export const inviteToEvent = (id: string, friend: string) => rpc('event_invite', { p_event: id, target: friend });
 export const fetchBadges = (uid: string | null = null) => rpc<{ event_id: string; title: string; badge: string; reward: string; awarded_at: string }[]>('my_badges', { uid });
 export const fetchEventBoard = (id: string) => rpc<{ user_id: string; name: string; guild_id: string | null; xp: number; place: number; participants: number }[]>('event_board', { p_event: id });

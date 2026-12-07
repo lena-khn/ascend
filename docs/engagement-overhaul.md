@@ -1,0 +1,140 @@
+# ASCEND — Engagement overhaul (Dec 2026)
+
+Status of this document: research summary, audit, plan, and what was built in this pass. The
+"What still needs real people" section at the end is not optional — nothing here has been tested
+with users yet.
+
+---
+
+## 1. Research summary — the principles, and exactly where they are applied
+
+| Principle | What it means for ASCEND | Where it is applied |
+|---|---|---|
+| **Self-Determination Theory** (Deci & Ryan) — autonomy, competence, relatedness | Users pick their path; they *see* themselves getting better; other people are visibly there with them | Hero card shows *your* character, level and rank first (competence). Missions stay user-chosen; nothing is forced (autonomy). Community Home opens on people and shared challenges, not a blank composer (relatedness). |
+| **Goal-gradient effect** (Hull; Kivetz et al. 2006) — effort rises as the goal gets closer | Always show the *nearest* finish line, not the furthest | "Next milestone" strip on Home picks the closest real target (next level, streak milestone, first mark, rank) and shows how close it is. XP-to-next-level is always visible. |
+| **Endowed progress** (Nunes & Drèze 2006) — a started card gets finished more | The journey must feel already begun — *honestly* | The Starter Path counts things the user really did during onboarding (created a plan = mark 1 of the path is real). Nothing is pre-filled or faked; marks only count real data. |
+| **Competence & mastery** | Visible improvement, personal records, harder missions over time | Skill paths, levels, ranks and adaptive missions already existed but were buried; Home now surfaces them. XP reward is visible on every quest before you do it. |
+| **Immediate feedback** | The tap itself must answer: what happened, what it was worth, what it moved | Floating "+XP" rises from the exact button you tapped, the level bar on Home fills live, the haptic and sound fire together. |
+| **Flow** (Csikszentmihalyi) | Difficulty tracks ability | Existing adaptive engine (`lib/adapt.ts`: comeback mode after missed days, short versions on low-mood days, level-ups of missions) is kept and now explained on the mission card (difficulty + minutes). |
+| **Peak-end rule** (Kahneman) | People remember the best moment and the ending | The strongest effects are reserved for: first ever completion, finishing the day, level-ups and big streaks. The "day complete" moment now ends on a summary of what you did today, not a generic message. |
+| **Cognitive load** (Sweller) | Less text, one obvious next action, progressive disclosure | Home reduced to 4 blocks: Hero → One next action → Today's quests → Also today. The year wheel (dense, decorative) moved behind a tap. Community reduced from 4 tabs + 2 hidden header pages to 5 plain tabs. |
+| **Habit formation** (Fogg B=MAP; Lally et al. 2010; Wood) | Cue → small action → immediate reward; consistency over intensity | Existing reminders and daily cap kept. No new notifications were added. |
+| **Social motivation** (Köhler effect, accountability) | Small groups, shared goals, friendly comparison | Challenges and groups are one tap from Community Home; activity feed shows achievements as visual cards. |
+
+**Guard-rails we kept (dark patterns we refused):** no fake users, counts or progress; no loss-framed
+"you'll lose your streak!" pressure; no variable-ratio loot; daily XP cap stays (300); sensitive
+habits (break/quit/faith) are never auto-shared; reduced-motion and sound-off are respected
+everywhere; sound has its own volume and mute.
+
+---
+
+## 2. Audit — why ASCEND felt flat (from code and the v20 screenshots)
+
+The engine is good. The presentation buried it.
+
+1. **No character on the first screen.** Home opened on a 260 px year wheel. Level, rank and XP were a
+   single grey line under it. The "RPG" lived in `/character`, `/rank`, `/xp`, `/skills` — four taps away.
+2. **No single next action.** Home had up to 6 sections (wheel, progress, next mission, habits, also
+   today, habits to break) with similar weight.
+3. **Rewards were invisible before and too far after.** Habits showed no XP value. On tap, the reward
+   appeared as a toast at the top of the screen, far from the thumb.
+4. **Too many surfaces.** ~120 routes. Journey (Habits/Goals/Plan), Progress, Profile, plus Bosses,
+   Bonus missions, Planner, Glow-up, Training, Reading, Timers, Spiritual, Transformation…
+5. **Community navigation was inconsistent.** 4 tabs (Groups · Challenges · Feed · Chats) plus 2 header
+   icons that swapped the page (People, Rankings) with a "Back to groups" link — people got lost.
+6. **The feed was text.** A level-up or achievement rendered the same as a status post.
+7. **Sound was on/off only.** No volume.
+8. **Analytics stopped at the door.** Only 12 events; nothing for first mission, community discovery,
+   first message, challenge join — the exact funnel steps that need measuring.
+
+The 40 testers' individual feedback is **not in the repository**. The summary in the brief was used
+as the starting point; if raw notes exist, they should be coded against section 6's task list.
+
+---
+
+## 3. Prioritised plan
+
+| # | Change | Why first | Status |
+|---|---|---|---|
+| P1 | **Home → Player HUD**: hero card (character crest, level, rank, live XP bar, streak), one "Next up" action, quests with visible XP, nearest-milestone strip | First 10 seconds decide everything | Built |
+| P2 | **Reward feedback**: "+XP" rises from the tapped check, level bar fills live, first-ever-completion moment, day-complete summary | Core loop must feel good | Built |
+| P3 | **Community → 5 tabs**: Home · Discover · Messages · Challenges · Rankings; visual achievement cards in the feed | Biggest confusion source | Built |
+| P4 | **First five minutes**: starter path on Home for new players, contextual "tap the circle" hint on the first quest | Day-0 retention | Built |
+| P5 | **Sound volume + mute** in Settings | Requested, accessibility | Built |
+| P6 | **Funnel analytics**: first habit, mission start/finish, community tab, discover search, friend request, first message, challenge join | Can't improve what isn't measured | Built |
+| P7 | Unified mission board (daily/weekly/main/side/boss in one list with difficulty + time + XP) | Missions already exist in `/quests` and `/bosses`; needs a design pass with users | Next |
+| P8 | Accountability squads as a first-class object (3–8 people, daily check-in thread) | Needs a migration + RLS + moderation review | Next |
+| P9 | Weekly community event surface | Depends on P8 | Next |
+| P10 | Prune/merge low-use screens using P6 data | Needs 2–4 weeks of real usage data first | Next |
+
+---
+
+## 4. What changed (this pass)
+
+| Area | Files | Change |
+|---|---|---|
+| Home HUD | `src/components/hud.tsx` (new), `src/app/(tabs)/index.tsx` | Hero card (crest, level, rank, live XP bar; streak / done today / XP today), one "Next quest" with time, difficulty and XP, "Day complete" ending, nearest-milestone strip, first-quest hint, starter marks for new players. Year wheel moved off Home (still on Streaks). |
+| Reward feedback | `src/components/habit-row.tsx`, `src/components/motion.tsx`, `src/store/app.ts` | Each open habit shows the XP it would pay *now* (`habitXpNow`, same rules as the award code); on tap a "+XP" rises from where that chip sat. Hidden from screen readers; still under reduce-motion. |
+| Day-complete moment | `src/components/celebrations.tsx` | Ends on a real summary: XP today, streak, level and bar to the next level. |
+| Community | `src/app/(tabs)/community.tsx`, `src/components/community/{home,people,challenges}.tsx`, `src/components/feed.tsx` | Five tabs: Home · Discover · Messages · Challenges · Rankings. Discover has one selector (Find · Friends · Requests · Groups). Milestone posts render as activity cards. Old `?s=groups` links still land on Groups. Feed no longer crashes on an empty answer. |
+| Onboarding finish | `src/app/(onboarding)/start.tsx` | Introduces the character honestly (Level 1, empty bar) and the first quests with their XP. |
+| Sound | `src/lib/sound.ts`, `src/app/settings.tsx` | Volume Low / Medium / High under Sounds (mute = the existing toggle). |
+| Analytics | `src/lib/{chat,social,challenges}.ts`, `src/app/mission/[id].tsx`, `people.tsx`, `habit-row.tsx` | `first_action`, `mission_open`, `mission_complete`, `discover_tab`, `discover_search`, `friend_request`, `dm_sent`, `group_join`, `challenge_join/leave`, `challenge_complete`, `sound_volume`. |
+
+All XP, rank and achievement rules are unchanged: the store still awards, caps and validates exactly as
+before, and server-side rankings still use server-verified XP only. No migration was needed.
+
+### Art direction note
+
+ASCEND's identity is the hand-built SVG eagle crest that evolves with rank (`components/character.tsx`),
+on a black / grey / white palette. This pass deliberately added **no generated character art**: the
+available tools cannot produce a consistent, defect-free illustrated character across poses and
+animations, and a half-consistent one would undercut the premium feel. If an illustrated (e.g.
+anime-inspired) hero is wanted, it needs a human illustrator with a character sheet (turnarounds,
+expressions, rank variants) and a rigged format (Rive or Lottie), then integration here.
+
+---
+
+## 5. Analytics — the funnel to watch
+
+Events (all names/props pass `telemetry-core` rules: no free text, no ids):
+
+`onboarding_done → habit_complete (first) → mission_open → mission_complete → community_section →
+discover_search → friend_request → dm_sent → challenge_join`
+
+Plus `first_action` (one-time, with `kind`), `sound_volume`, and the existing `screen` and
+`app_open`. Useful queries (Supabase SQL):
+
+```sql
+-- Day-0 funnel: share of new sessions reaching each step
+select name, count(distinct session) from app_events
+where at > now() - interval '14 days'
+  and name in ('onboarding_done','first_action','mission_complete','community_section','dm_sent','challenge_join')
+group by name order by 2 desc;
+
+-- Where people leave: last screen of each session
+select props->>'screen' as last_screen, count(*) from (
+  select distinct on (session) session, props from app_events where name = 'screen' order by session, at desc
+) t group by 1 order by 2 desc limit 20;
+```
+
+---
+
+## 6. What still needs real people (not done — cannot be done by code)
+
+No user testing has been run on this redesign. Run a moderated test with 5–8 people (new users, not
+the original 40) before deciding it works. Tasks, in order, with what to record:
+
+1. Open the app — "What do you think you should do here?" (record: first tap, seconds to first tap)
+2. Complete your first habit (time; did they notice the +XP? ask "what just happened?")
+3. Start and finish a mission (time; any back-navigation)
+4. "How do XP and levels work?" (correct / partly / wrong)
+5. "Where is your progress?" (time, path taken)
+6. Find another user and message them (time, wrong turns)
+7. Find and join a challenge (time, wrong turns)
+8. Move around Community without help for 2 minutes (note hesitations)
+9. "What, if anything, would make you open this again tomorrow?" (verbatim)
+
+Score each task success / with help / fail. Compare against the same tasks on the old build
+(`git stash` of this change) with 3 people to have a baseline. Then check P6 analytics for a week:
+day-1 return rate and first-mission completion are the two numbers that matter most.

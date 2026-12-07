@@ -107,7 +107,7 @@ function LiveFeed({ me, goToDiscover }: { me: string; goToDiscover: () => void }
   const load = useCallback(async (reset: boolean, f: FeedFilter, before: string | null) => {
     const g = ++gen.current;
     try {
-      const page = await fetchFeed(f, reset ? null : before, PAGE);
+      const page = (await fetchFeed(f, reset ? null : before, PAGE)) ?? [];
       if (g !== gen.current) return; // a newer load replaced this one
       setRows((r) => (reset ? page : [...r, ...page.filter((p) => !r.some((x) => x.id === p.id))]));
       setState(page.length < PAGE || f === 'discover' ? 'end' : 'idle');
@@ -117,7 +117,7 @@ function LiveFeed({ me, goToDiscover }: { me: string; goToDiscover: () => void }
   useEffect(() => {
     const g = ++gen.current;
     fetchFeed(filter, null, PAGE).then(
-      (page) => { if (g === gen.current) { setRows(page); setState(page.length < PAGE || filter === 'discover' ? 'end' : 'idle'); setIncoming([]); } },
+      (res) => { const page = res ?? []; if (g === gen.current) { setRows(page); setState(page.length < PAGE || filter === 'discover' ? 'end' : 'idle'); setIncoming([]); } },
       (e: Error) => { if (g === gen.current) setState({ error: e.message }); });
   }, [filter]);
 

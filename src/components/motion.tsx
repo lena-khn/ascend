@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { cancelAnimation, Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
 
+import { fonts } from '@/theme';
 import { easing } from '@/theme/motion';
 
 // Small, calm motion pieces shared across the app. Everything animates transforms and opacity on
@@ -118,5 +119,34 @@ export function Burst({ fire, at, color, size = 48 }: { fire: boolean; at?: numb
       <Animated.View style={[{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color }, ring]} />
       {Array.from({ length: SPARKS }, (_, i) => <Spark key={i} t={t} angle={(i / SPARKS) * Math.PI * 2 - Math.PI / 2} color={color} radius={size * 0.85} />)}
     </View>
+  );
+}
+
+/**
+ * "+20 XP" that rises from the thing you just tapped and fades. Reward next to the thumb, not only in
+ * a toast at the top. Plays once when `fire` turns true (see useOnTurnOn); with reduce motion it simply
+ * appears and fades without moving.
+ */
+export function XpFloat({ fire, at, amount, color }: { fire: boolean; at?: number; amount: number; color: string }) {
+  const reduce = useReducedMotion();
+  const t = useSharedValue(0);
+  const play = useCallback(() => {
+    if (amount <= 0) return;
+    t.set(0);
+    t.set(withTiming(1, { duration: reduce ? 900 : 1100, easing: Easing.out(Easing.cubic) }));
+  }, [amount, reduce, t]);
+  useOnTurnOn(fire, at, play);
+  const st = useAnimatedStyle(() => ({
+    opacity: t.value <= 0 || t.value >= 1 ? 0 : t.value < 0.15 ? t.value / 0.15 : 1 - (t.value - 0.15) / 0.85,
+    transform: [{ translateY: reduce ? 0 : -24 * t.value }, { scale: reduce ? 1 : 0.85 + 0.25 * Math.min(1, t.value * 3) }],
+  }));
+  if (amount <= 0) return null;
+  return (
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden
+      style={[{ position: 'absolute', top: 13, right: 56, width: 76, alignItems: 'flex-end' }, st]}>
+      <Animated.View style={{ paddingHorizontal: 8, height: 22, borderRadius: 11, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        <Animated.Text allowFontScaling={false} numberOfLines={1} style={{ color: '#0A0A0A', fontSize: 12, fontFamily: fonts.bold, fontVariant: ['tabular-nums'] }}>+{amount} XP</Animated.Text>
+      </Animated.View>
+    </Animated.View>
   );
 }

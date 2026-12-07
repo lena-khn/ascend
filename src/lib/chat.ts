@@ -7,6 +7,7 @@ import * as Crypto from 'expo-crypto';
 import { decryptFile, encryptFile, fromB64, toB64, type Envelope, type Payload } from '@/lib/e2ee-core';
 import { open, seal } from '@/lib/e2ee';
 import { supabase, userChannel } from '@/lib/supabase';
+import { track } from '@/lib/telemetry';
 import type { Crest } from '@/lib/social';
 
 export type RawDM = { id: number; conversation_id: string; sender_id: string; kind: 'text' | 'system' | 'achievement' | 'challenge' | 'progress'; body: string | null; enc: Envelope | null; reply_to: number | null; created_at: string; edited_at: string | null; deleted_at: string | null };
@@ -69,6 +70,7 @@ export async function send(me: string, conversation: string, payload: Payload, r
   const { env, changed } = await seal(me, conversation, payload);
   const { error } = await db().from('direct_messages').insert({ conversation_id: conversation, sender_id: me, enc: env, reply_to: replyTo ?? null });
   if (error) throw new Error(/row-level security/.test(error.message) ? 'You can’t send messages in this chat.' : error.message);
+  track('dm_sent', { kind: payload.t === 'image' || payload.t === 'file' ? payload.t : 'text', reply: !!replyTo });
   return { changed };
 }
 

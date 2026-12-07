@@ -5,7 +5,7 @@ import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutUp, useAnimatedSt
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
-import { CountUp, RankBadge } from '@/components/rpg';
+import { CountUp, ProgressBar, RankBadge } from '@/components/rpg';
 import { Button, Orb, success, Txt } from '@/components/ui';
 import { Crest } from '@/components/character';
 import { bossById } from '@/data/bosses';
@@ -17,7 +17,8 @@ import { dateKey } from '@/lib/dates';
 import { online, postActivity } from '@/lib/social';
 import { playSound } from '@/lib/sound';
 import { exerciseById } from '@/data/training';
-import { rankOf, totalXp, useApp } from '@/store/app';
+import { levelFromXp } from '@/lib/xp';
+import { rankOf, streak, totalXp, useApp, xpOn } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
@@ -211,7 +212,7 @@ export function CelebrationHost() {
         </Animated.View>
       )}
       <Sparks />
-      <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 150, alignItems: 'center', gap: 10 }}>
+      <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + (current.type === 'allDone' ? 196 : 150), alignItems: 'center', gap: 10 }}>
         <Animated.View entering={ZoomIn.duration(duration.celebrate).easing(easing.enter)} style={{ alignItems: 'center', gap: 8 }}>
           <Txt v="hudS" color={colors.accentLight} style={{ letterSpacing: 4 }}>{title}</Txt>
           <Txt v="displayL" center style={{ fontSize: 40, lineHeight: 46, textShadowColor: colors.accent, textShadowRadius: 18 }}>{big}</Txt>
@@ -226,6 +227,7 @@ export function CelebrationHost() {
           </View>
         ))}
         {current.type === 'level' && <Txt v="hudS" color={colors.textTertiary}>{r.next ? `${r.toNext.toLocaleString('en-US')} XP TO ${r.next.name.toUpperCase()}` : 'HIGHEST RANK'}</Txt>}
+        {current.type === 'allDone' && <DaySummary />}
       </View>
       <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24, gap: 10 }}>
         {(current.type === 'community' || (unlocked && unlocked.min > 0)) && <Button label="Open community" onPress={() => { pop(); router.push('/servers' as never); }} />}
@@ -234,5 +236,25 @@ export function CelebrationHost() {
         <Button label="Continue" kind={current.type === 'community' || (unlocked && unlocked.min > 0) ? 'ghost' : 'primary'} onPress={pop} />
       </View>
     </Animated.View>
+  );
+}
+
+/** The end of a full day (peak-end): what today added, read from real progress. */
+function DaySummary() {
+  const st = useApp.getState();
+  const today = dateKey();
+  const gained = xpOn(st, today);
+  const lv = levelFromXp(totalXp(st));
+  const days = streak(st);
+  return (
+    <View style={{ alignSelf: 'stretch', gap: 10, marginTop: 6, padding: 14, borderRadius: radius.xl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around' }}>
+        <View style={{ alignItems: 'center' }}><Txt v="hudL">+{gained}</Txt><Txt v="caption" color={colors.textTertiary}>XP today</Txt></View>
+        <View style={{ alignItems: 'center' }}><Txt v="hudL">{days}</Txt><Txt v="caption" color={colors.textTertiary}>day streak</Txt></View>
+        <View style={{ alignItems: 'center' }}><Txt v="hudL">{lv.level}</Txt><Txt v="caption" color={colors.textTertiary}>level</Txt></View>
+      </View>
+      <ProgressBar progress={lv.progress} height={6} />
+      <Txt v="caption" color={colors.textSecondary} center>{lv.toNext.toLocaleString('en-US')} XP to level {lv.level + 1}</Txt>
+    </View>
   );
 }

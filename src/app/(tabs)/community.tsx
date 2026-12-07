@@ -9,32 +9,29 @@ import { CommunityHome } from '@/components/community/home';
 import { Inbox } from '@/components/community/messages';
 import { Rankings } from '@/components/community/rankings';
 import { Icon, type IconName } from '@/components/icon';
-import { SignedIn } from '@/components/social';
+import { Segmented, SignedIn } from '@/components/social';
 import { Button, Card, Label, Row, Screen, tap, Txt } from '@/components/ui';
 import * as chat from '@/lib/chat';
 import { fetchFriends, fetchNotes, subscribeNotes, useLoad } from '@/lib/social';
 import { colors, fonts, radius } from '@/theme';
 import { track } from '@/lib/telemetry';
 
-// The four tabs people use most, in order. Groups first: that's where the community lives.
+// Five plain sections, always in the same place, each one tap away. Nothing hides behind header icons.
 const TABS = [
-  { id: 'groups', label: 'Groups', icon: 'users' },
+  { id: 'home', label: 'Home', icon: 'home' },
+  { id: 'discover', label: 'Discover', icon: 'search' },
+  { id: 'messages', label: 'Messages', icon: 'message' },
   { id: 'challenges', label: 'Challenges', icon: 'flag' },
-  { id: 'home', label: 'Feed', icon: 'home' },
-  { id: 'messages', label: 'Chats', icon: 'message' },
-] as const satisfies readonly { id: string; label: string; icon: IconName }[];
-// Reached from the header buttons (and old links): people and rankings.
-const EXTRA = [
-  { id: 'discover', label: 'People', icon: 'user' },
   { id: 'rankings', label: 'Rankings', icon: 'trophy' },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];
-type Section = (typeof TABS)[number]['id'] | (typeof EXTRA)[number]['id'];
-const isSection = (s: unknown): s is Section => [...TABS, ...EXTRA].some((x) => x.id === s);
+type Section = (typeof TABS)[number]['id'];
+const isSection = (s: unknown): s is Section => TABS.some((x) => x.id === s);
+type Find = 'find' | 'friends' | 'requests' | 'groups';
 
 /**
- * Community, simply: four tabs (Groups · Challenges · Feed · Chats) and two header buttons
- * (People, Rankings). Uses the app's one shared login. `?s=groups` (etc.) opens a section directly;
- * old links still work (`?s=discover` is People, `?s=discover&tab=groups` is Groups).
+ * Community, simply: Home (what your people are doing) · Discover (people and groups) · Messages ·
+ * Challenges · Rankings. Uses the app's one shared login. `?s=discover` (etc.) opens a section; old
+ * links still work: `?s=groups` and `?s=discover&tab=groups` open Discover → Groups, `?s=chats` Messages.
  */
 export default function Community() {
   return (
@@ -51,8 +48,10 @@ function Count({ n }: { n: number }) {
 
 function Hub({ me }: { me: string }) {
   const params = useLocalSearchParams<{ s?: string; tab?: string }>();
-  const section: Section = params.s === 'discover' && params.tab === 'groups' ? 'groups' : isSection(params.s) ? params.s : 'groups';
-  const go = (s: Section) => { tap(); track('community_section', { section: s }); router.setParams({ s } as never); };
+  const legacy = params.s === 'groups' || (params.s === 'discover' && params.tab === 'groups');
+  const section: Section = legacy ? 'discover' : params.s === 'chats' ? 'messages' : isSection(params.s) ? params.s : 'home';
+  const [find, setFind] = useState<Find | null>(legacy ? 'groups' : null);
+  const go = (s: Section) => { tap(); track('community_section', { section: s }); router.setParams({ s, tab: undefined } as never); };
 
   // Live badges: unread chats + message requests, incoming friend requests, unread notifications.
   const inbox = useLoad(() => chat.inbox(me), [me]);
@@ -70,57 +69,60 @@ function Hub({ me }: { me: string }) {
   const unreadDm = (inbox.data ?? []).reduce((a, r) => a + (r.muted || r.status !== 'active' ? 0 : r.unread), 0) + (inbox.data ?? []).filter((r) => r.status === 'request').length;
   const requests = (friends.data ?? []).filter((f) => f.status === 'pending' && f.incoming).length;
   const unreadNotes = (notes.data ?? []).filter((n) => !n.read_at).length + liveNotes.filter((id) => !(notes.data ?? []).some((n) => n.id === id)).length;
-  const badge: Partial<Record<Section, number>> = { messages: unreadDm };
-  const extra = EXTRA.find((x) => x.id === section);
-  const headBtn = { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' } as const;
+  const badge: Partial<Record<Section, number>> = { messages: unreadDm, discover: requests };
+  // Discover opens on requests when someone is waiting, otherwise on search.
+  const view: Find = find ?? (requests ? 'requests' : 'find');
 
   return (
     <>
       <Row between style={{ paddingTop: 4 }}>
         <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Community</Txt>
-        <Row gap={8} style={{ flexShrink: 0 }}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`People and friends${requests ? `, ${requests} friend request${requests === 1 ? '' : 's'}` : ''}`} onPress={() => go('discover')} style={[headBtn, section === 'discover' && { backgroundColor: colors.accent }]}>
-            <Icon name="user" size={19} color={section === 'discover' ? colors.textOnAccent : colors.textPrimary} /><View style={{ position: 'absolute', top: 6, right: 6 }}><Count n={requests} /></View>
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel="Rankings" onPress={() => go('rankings')} style={[headBtn, section === 'rankings' && { backgroundColor: colors.accent }]}>
-            <Icon name="trophy" size={19} color={section === 'rankings' ? colors.textOnAccent : colors.textPrimary} />
-          </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Notifications${unreadNotes ? `, ${unreadNotes} new` : ''}`} onPress={() => { tap(); router.push('/notifications'); }} style={headBtn}>
-            <Icon name="bell" size={20} /><View style={{ position: 'absolute', top: 6, right: 6 }}><Count n={unreadNotes} /></View>
-          </Pressable>
-        </Row>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Notifications${unreadNotes ? `, ${unreadNotes} new` : ''}`} onPress={() => { tap(); router.push('/notifications'); }}
+          style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="bell" size={20} /><View style={{ position: 'absolute', top: 6, right: 6 }}><Count n={unreadNotes} /></View>
+        </Pressable>
       </Row>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-        {TABS.map((s) => {
-          const on = s.id === section;
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, gap: 2, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+        {TABS.map((t) => {
+          const on = t.id === section;
+          const n = badge[t.id] ?? 0;
           return (
-            <Pressable key={s.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${s.label}${badge[s.id] ? `, ${badge[s.id]} new` : ''}`} onPress={() => go(s.id)}
-              style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, minHeight: 44, paddingHorizontal: 2, borderRadius: radius.lg, backgroundColor: on ? colors.accent : 'transparent' }}>
+            <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${t.label}${n ? `, ${n} new` : ''}`} onPress={() => go(t.id)}
+              style={({ pressed }) => ({ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54, paddingHorizontal: 1, borderRadius: radius.lg, backgroundColor: on ? colors.accent : pressed ? colors.bgElevated : 'transparent' })}>
               <View>
-                <Label v="bodyS" color={on ? colors.textOnAccent : colors.textSecondary} allowFontScaling={false} numberOfLines={1} style={{ fontSize: 13.5, fontFamily: on ? fonts.semibold : fonts.medium }}>{s.label}</Label>
-                <Count n={badge[s.id] ?? 0} />
+                <Icon name={t.icon} size={18} color={on ? colors.textOnAccent : colors.textSecondary} strokeWidth={on ? 2.2 : 1.8} />
+                <Count n={n} />
               </View>
+              <Label v="caption" allowFontScaling={false} numberOfLines={1} color={on ? colors.textOnAccent : colors.textSecondary} style={{ fontSize: 10.5, fontFamily: on ? fonts.semibold : fonts.medium }}>{t.label}</Label>
             </Pressable>
           );
         })}
       </View>
 
-      {/* People and Rankings open from the header; say where you are and how to get back. */}
-      {extra && (
-        <Row between>
-          <Txt v="headingM">{extra.label}</Txt>
-          <Pressable hitSlop={8} onPress={() => go('groups')}><Txt v="bodyS" color={colors.textSecondary}>Back to groups</Txt></Pressable>
-        </Row>
-      )}
-
-      {section === 'groups' && (
+      {section === 'home' && <CommunityHome me={me} goTo={(x) => go(x)} />}
+      {section === 'discover' && (
         <>
-          <GroupsTab me={me} />
-          <Card onPress={() => router.push('/guilds' as never)} style={{ gap: 4 }}>
-            <Row gap={8}><Icon name="shield" size={16} color={colors.accentLight} /><Txt v="headingS">Guilds</Txt></Row>
-            <Txt v="bodyS" color={colors.textSecondary}>Small teams that climb the season rankings together. Found one or join with an invite.</Txt>
-          </Card>
+          {/* One selector: find people, your friends, requests waiting on you, groups. */}
+          <Segmented value={view} onChange={(f) => { setFind(f); track('discover_tab', { tab: f }); }}
+            items={[{ id: 'find', label: 'Find' }, { id: 'friends', label: 'Friends' }, { id: 'requests', label: requests ? `Requests ${requests}` : 'Requests' }, { id: 'groups', label: 'Groups' }] as const} />
+          {view !== 'groups' ? <People me={me} tab={view} /> : (
+            <>
+              <GroupsTab me={me} />
+              <Card onPress={() => router.push('/guilds' as never)} style={{ gap: 4 }}>
+                <Row gap={8}><Icon name="shield" size={16} color={colors.accentLight} /><Txt v="headingS">Guilds</Txt></Row>
+                <Txt v="bodyS" color={colors.textSecondary}>Small teams that climb the season rankings together.</Txt>
+              </Card>
+            </>
+          )}
+        </>
+      )}
+      {section === 'messages' && (
+        <>
+          <Inbox me={me} />
+          <Pressable accessibilityRole="button" onPress={() => router.push('/security' as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' }} hitSlop={6}>
+            <Icon name="lock" size={13} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>Private chats are end-to-end encrypted</Txt>
+          </Pressable>
         </>
       )}
       {section === 'challenges' && (
@@ -129,16 +131,6 @@ function Hub({ me }: { me: string }) {
           <ChallengesHub />
         </>
       )}
-      {section === 'home' && <CommunityHome me={me} goTo={(x) => go(x === 'discover' ? 'discover' : x)} />}
-      {section === 'messages' && (
-        <>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/security' as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' }} hitSlop={6}>
-            <Icon name="lock" size={13} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>Private chats are end-to-end encrypted · how it works</Txt>
-          </Pressable>
-          <Inbox me={me} />
-        </>
-      )}
-      {section === 'discover' && <People me={me} initialTab={requests ? 'requests' : 'find'} />}
       {section === 'rankings' && <Rankings me={me} />}
     </>
   );

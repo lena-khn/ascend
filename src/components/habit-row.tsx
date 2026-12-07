@@ -4,11 +4,12 @@ import { Pressable, View } from 'react-native';
 
 import { CheckButton, habitColor, useHabitHistory } from '@/components/habits';
 import { Icon } from '@/components/icon';
+import { XpFloat } from '@/components/motion';
 import { IconTile, success, tap, Txt } from '@/components/ui';
 import { addDays, dateKey } from '@/lib/dates';
 import { markOnce } from '@/lib/journey-metrics';
 import { doneInWeek, isArchived, isFlexible, isPausedNow, scheduleLabel, statusOn, statuses, streakOf, target } from '@/lib/habits';
-import { isDone, useApp, type Habit } from '@/store/app';
+import { habitXpNow, isDone, useApp, type Habit } from '@/store/app';
 import { colors, radius, tint } from '@/theme';
 import { track } from '@/lib/telemetry';
 
@@ -61,14 +62,18 @@ export const HabitRow = memo(function HabitRow({ habit, date: dateProp, subtle }
   const st = statuses(habit, hist, [date], today)[0];
   const canRecord = (isToday || late) && !done && st !== 'paused' && st !== 'inactive';
   const fromPlan = !!habit.mission;
+  // The reward is shown before the tap (only what it would really pay now), and rises from the button after.
+  const reward = useApp((x) => (isToday && !done && canRecord ? habitXpNow(x, habit) : 0));
 
   const onCheck = () => {
     if (done && isToday) { tap(); undoHabit(habit.id); track('habit_undo'); return; }
     if (done) { tap(); router.push(`/habit/log?id=${habit.id}&date=${date}` as never); return; } // yesterday: view / edit only
     if (!canRecord) return;
     success();
+    const first = Object.values(useApp.getState().completions).every((l) => l.length === 0);
     toggleHabit(habit.id, date);
     track('habit_complete', { late: !isToday, mission: !!habit.mission, flexible: flex });
+    if (first) track('first_action', { kind: habit.mission ? 'mission' : 'habit' });
     if (habit.mission) markOnce('firstMissionAt');
   };
 
@@ -97,7 +102,15 @@ export const HabitRow = memo(function HabitRow({ habit, date: dateProp, subtle }
           <Txt v="caption" numberOfLines={1} color={st === 'missed' && !done ? tint(colors.danger, 0.9) : colors.textTertiary} style={{ flexShrink: 1 }}>{meta}</Txt>
         </View>
       </View>
-      <CheckButton done={done} doneAt={log?.loggedAt} color={color} onPress={onCheck} label={actionLabel} count={flex && !done ? `${week}/${target(habit)}` : undefined} disabled={!done && !canRecord} late={late && !done} />
+      {reward > 0 && (
+        <View style={{ flexShrink: 0, paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: tint(color, 0.12) }}>
+          <Txt v="caption" allowFontScaling={false} color={color} style={{ fontVariant: ['tabular-nums'] }}>+{reward} XP</Txt>
+        </View>
+      )}
+      <View style={{ position: 'relative' }}>
+        <CheckButton done={done} doneAt={log?.loggedAt} color={color} onPress={onCheck} label={reward > 0 ? `${actionLabel}, earns ${reward} XP` : actionLabel} count={flex && !done ? `${week}/${target(habit)}` : undefined} disabled={!done && !canRecord} late={late && !done} />
+        <XpFloat fire={done} at={log?.loggedAt} amount={log?.xp ?? 0} color={color} />
+      </View>
     </Pressable>
   );
 });

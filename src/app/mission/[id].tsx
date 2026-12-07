@@ -14,6 +14,7 @@ import { pathById, pathOfHabit } from '@/data/paths';
 import { todaysMissions } from '@/lib/adapt';
 import { falconSays } from '@/lib/companion';
 import { playSound } from '@/lib/sound';
+import { track } from '@/lib/telemetry';
 import { dateKey } from '@/lib/dates';
 import { levelFromXp, XP } from '@/lib/xp';
 import { isDone, totalXp, useApp } from '@/store/app';
@@ -47,6 +48,8 @@ export default function MissionScreen() {
   const minutes = h ? (h.useShort && info ? info.short.minutes : h.minutes ?? 10) : 10;
   const timer = useTimer(minutes * 60, () => success());
 
+  useEffect(() => { track('mission_open', { done: wasDone.current }); }, []);
+
   // Missions finished on their own screen (workout, reading, focus) celebrate on return.
   const total = totalXp(s);
   useEffect(() => {
@@ -74,7 +77,7 @@ export default function MissionScreen() {
     setStage('do');
     timer.start();
   };
-  const complete = () => { success(); timer.reset(); s.toggleHabit(h.id); s.dropToasts(); };
+  const complete = () => { success(); timer.reset(); s.toggleHabit(h.id); s.dropToasts(); track('mission_complete', { level, short: !!h.useShort }); };
 
   // ---- Celebration ---------------------------------------------------------------------
   if (stage === 'celebrate' && gain) {

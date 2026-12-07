@@ -20,7 +20,12 @@ export const KIND: Record<string, { icon: IconName; label: string }> = {
   achievement: { icon: 'star', label: 'Achievement' }, challenge: { icon: 'flag', label: 'Challenge' }, share: { icon: 'share', label: 'Shared' },
   level: { icon: 'bolt', label: 'Level up' }, rank: { icon: 'crown', label: 'New rank' }, boss: { icon: 'swords', label: 'Boss defeated' },
   missions_done: { icon: 'check', label: 'All missions done' }, guild: { icon: 'shield', label: 'Guild' }, joined: { icon: 'users', label: 'Joined' },
+  streak: { icon: 'flame', label: 'Streak milestone' },
 };
+/** Real progress moments get a visual card (badge + headline), not a wall of text. */
+const MOMENTS = new Set(['level', 'rank', 'boss', 'missions_done', 'achievement', 'habit', 'streak', 'challenge']);
+/** The headline number of a moment, when its text has one ("Level 12", "30-day streak"). */
+const bigOf = (kind: string, body: string) => (kind === 'level' ? /Level (\d+)/.exec(body)?.[1] : kind === 'streak' || kind === 'habit' ? /(\d+)-(?:day|week)/.exec(body)?.[1] : undefined);
 const VIS: { id: Visibility; label: string; icon: IconName }[] = [{ id: 'friends', label: 'Friends', icon: 'users' }, { id: 'public', label: 'Everyone', icon: 'globe' }, { id: 'private', label: 'Only me', icon: 'lock' }];
 
 const isVideo = (p: string) => /\.(mp4|mov)$/.test(p);
@@ -76,7 +81,17 @@ export function PostCard({ a, me, onChange, detail }: { a: Activity; me: string;
         </View>
         <Pressable accessibilityLabel="Post options" hitSlop={10} onPress={() => setMenu(true)}><Icon name="more" size={18} color={colors.textTertiary} /></Pressable>
       </Row>
-      <Txt v="bodyL" selectable>{a.body}</Txt>
+      {MOMENTS.has(a.kind) ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radius.lg, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.borderStrong }}>
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+            {bigOf(a.kind, a.body) ? <Txt v="hudM" color={colors.textOnAccent}>{bigOf(a.kind, a.body)}</Txt> : <Icon name={k.icon} size={22} color={colors.textOnAccent} filled={k.icon !== 'check'} />}
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Txt v="hudS" color={colors.accentLight}>{k.label.toUpperCase()}</Txt>
+            <Txt v="headingS" selectable>{a.body}</Txt>
+          </View>
+        </View>
+      ) : <Txt v="bodyL" selectable>{a.body}</Txt>}
       {a.media.map((m) => <PostMedia key={m} path={m} />)}
       {a.shared_from && (
         <Pressable onPress={() => router.push(`/activity/${a.shared_from}` as never)} style={{ padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.bgSurface, gap: 4 }}>

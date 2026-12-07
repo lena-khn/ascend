@@ -8,11 +8,14 @@ import { deleteMyFiles } from '@/lib/account';
 import { forgetDevice } from '@/lib/e2ee';
 import { openLegal } from '@/lib/legal';
 import { forgetAccount } from '@/lib/local-owner';
-import { useAnalyticsEnabled } from '@/lib/telemetry';
+import { playSound } from '@/lib/sound';
+import { track, useAnalyticsEnabled } from '@/lib/telemetry';
 import { backendConnected, supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/session';
 import { useApp } from '@/store/app';
 import { colors } from '@/theme';
+
+const VOLUMES = [{ label: 'Low', v: 0.3 }, { label: 'Medium', v: 0.6 }, { label: 'High', v: 1 }] as const;
 
 function Line({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: (v: boolean) => void }) {
   return (
@@ -56,6 +59,17 @@ export default function Settings() {
         <Line label="Calmer celebrations" sub="Skip small XP pop-ups; keep level-ups" value={s.prefs.reduceCelebrations} onChange={(v) => s.setPrefs({ reduceCelebrations: v })} />
         <Line label="Haptics" sub="Small vibrations for taps, completions and level-ups" value={s.prefs.haptics !== false} onChange={(v) => s.setPrefs({ haptics: v })} />
         <Line label="Sounds" sub="Short reward sounds for missions and level-ups (silent when your phone is)" value={s.prefs.sound} onChange={(v) => s.setPrefs({ sound: v })} />
+        {s.prefs.sound && (
+          <View accessibilityRole="radiogroup" accessibilityLabel="Sound volume" style={{ gap: 6, paddingBottom: 4 }}>
+            <Txt v="bodyS" color={colors.textSecondary}>Volume</Txt>
+            <Row gap={8}>
+              {VOLUMES.map((x) => {
+                const on = Math.abs((s.prefs.soundVolume ?? 0.6) - x.v) < 0.01;
+                return <Chip key={x.label} label={x.label} selected={on} onPress={() => { s.setPrefs({ soundVolume: x.v }); track('sound_volume', { level: x.label.toLowerCase() }); setTimeout(() => playSound('complete'), 0); }} />;
+              })}
+            </Row>
+          </View>
+        )}
       </Card>
       <SectionHeader title="Spiritual tradition" />
       <Row gap={8} style={{ flexWrap: 'wrap' }}>
