@@ -50,7 +50,7 @@ export function Label(props: TxtProps) {
 
 // ---- Buttons -------------------------------------------------------------------------
 type ButtonProps = { label: string; onPress?: () => void; kind?: 'primary' | 'secondary' | 'ghost'; icon?: IconName; disabled?: boolean; style?: StyleProp<ViewStyle> };
-/** Primary: solid white pill. Secondary: grey pill. Ghost: text only. Labels in sentence case. */
+/** Primary: solid white pill. Secondary: smoked glass with a hairline edge (as on the welcome screen). Ghost: text only. */
 export function Button({ label, onPress, kind = 'primary', icon, disabled, style }: ButtonProps) {
   const primary = kind === 'primary';
   const fg = disabled ? colors.textTertiary : kind === 'ghost' ? colors.textSecondary : primary ? colors.textOnAccent : colors.textPrimary;
@@ -67,7 +67,7 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, style
       dimTo={0.88}
       style={[
         s.button,
-        kind !== 'ghost' && { backgroundColor: primary && !disabled ? colors.accent : colors.bgElevated },
+        kind !== 'ghost' && (primary && !disabled ? { backgroundColor: colors.accent } : s.secondary),
         primary && !disabled && glow,
         style,
         compact,
@@ -100,7 +100,7 @@ export function Chip({ label, selected, onPress, color = colors.accent }: { labe
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} onPress={() => { tap(); onChange(!value); }}
-      style={[s.toggle, { backgroundColor: value ? colors.accent : colors.bgRaised, alignItems: value ? 'flex-end' : 'flex-start' }]}>
+      style={[s.toggle, { backgroundColor: value ? colors.steel : colors.bgRaised, alignItems: value ? 'flex-end' : 'flex-start' }]}>
       <View style={[s.knob, { backgroundColor: value ? colors.textOnAccent : colors.textSecondary }]} />
     </Pressable>
   );
@@ -150,11 +150,24 @@ export function Row({ children, gap = 12, style, between }: { children: ReactNod
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, between && { justifyContent: 'space-between' }, style]}>{children}</View>;
 }
 
+/**
+ * The ASCEND eyebrow from the welcome screen: a short steel rule and spaced capitals. Names a section
+ * without a heavy heading. Use one per section at most.
+ */
+export function Eyebrow({ text, color = colors.steel, style, rule = true }: { text: string; color?: string; style?: StyleProp<ViewStyle>; /** Off when an icon already leads the line. */ rule?: boolean }) {
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 8 }, style]}>
+      {rule && <View style={{ width: 16, height: 1, backgroundColor: color, opacity: 0.7 }} />}
+      <Txt v="hudS" color={color} numberOfLines={1} style={{ letterSpacing: 1.8, fontSize: 10.5, flexShrink: 1 }} maxFontSizeMultiplier={1.1}>{text.toUpperCase()}</Txt>
+    </View>
+  );
+}
+
 export function SectionHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return (
     <Row between style={{ marginTop: 8 }}>
       <Txt v="headingM" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Txt>
-      {action && <Pressable hitSlop={8} onPress={onAction} style={{ flexShrink: 0 }}><Txt v="bodyMStrong" color={colors.accent} numberOfLines={1}>{action}</Txt></Pressable>}
+      {action && <Pressable hitSlop={8} onPress={onAction} style={{ flexShrink: 0 }}><Txt v="bodyMStrong" color={colors.steel} numberOfLines={1}>{action}</Txt></Pressable>}
     </Row>
   );
 }
@@ -230,7 +243,7 @@ export function Pill({ label, color = colors.textSecondary, bg }: { label: strin
 export function Empty({ icon, title, body, action, onAction }: { icon: IconName; title: string; body: string; action?: string; onAction?: () => void }) {
   return (
     <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}>
-      <IconTile icon={icon} color={colors.accent} size={48} />
+      <IconTile icon={icon} color={colors.steel} size={48} />
       <Txt v="headingM" center>{title}</Txt>
       <Txt v="bodyM" color={colors.textSecondary} center>{body}</Txt>
       {action && <Button label={action} kind="secondary" onPress={onAction} style={{ marginTop: 6, alignSelf: 'stretch' }} />}
@@ -240,6 +253,7 @@ export function Empty({ icon, title, body, action, onAction }: { icon: IconName;
 
 const s = StyleSheet.create({
   button: { minHeight: 54, paddingVertical: 10, borderRadius: radius.pill, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  secondary: { backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.18)' },
   chip: { minHeight: 36, paddingVertical: 6, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, justifyContent: 'center' },
   toggle: { width: 48, height: 28, borderRadius: radius.pill, padding: 3, justifyContent: 'center' },
   knob: { width: 22, height: 22, borderRadius: 11 },

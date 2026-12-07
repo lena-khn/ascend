@@ -1,33 +1,40 @@
-// ASCEND design tokens. Black and dark grey surfaces; white is the accent and the button
-// colour. Frosted glass is used sparingly for depth.
+// ASCEND design tokens, taken from the approved welcome screen (Kael in cold blue light):
+// black and blue-black charcoal surfaces, white type and white primary buttons, one restrained
+// steel-blue accent for progress, highlights and the active state. Nothing else glows.
+
+/** The one ASCEND accent: the steel blue of Kael's jacket piping and rim light. */
+export const steel = '#8FB0E8';
 
 export const colors = {
   bgBase: '#000000',
-  bgSurface: '#121212',
-  bgElevated: '#1B1B1B',
-  bgRaised: '#2A2A2A',
-  borderSubtle: '#202020',
-  borderStrong: '#343434',
-  textPrimary: '#F5F5F5',
-  textSecondary: '#A3A3A3',
-  textTertiary: '#6B6B6B',
+  bgSurface: '#0E1014', // cards and panels: charcoal with a cold cast
+  bgElevated: '#161A20',
+  bgRaised: '#20252D',
+  borderSubtle: '#1A1E25',
+  borderStrong: '#2A303A',
+  textPrimary: '#F4F6FA',
+  textSecondary: '#A7ADB8',
+  textTertiary: '#6E7685',
   textOnAccent: '#000000', // black text on white buttons
-  accent: '#FFFFFF', // white: buttons, active states, highlights
-  accentLight: '#E6E6E6',
-  accentSoft: 'rgba(255, 255, 255, 0.08)',
-  gold: '#FFFFFF', // reward highlight (kept as a separate token so it can change later)
-  goldSoft: 'rgba(255, 255, 255, 0.10)',
+  accent: '#FFFFFF', // primary buttons and the selected tab: white, as on the welcome screen
+  accentLight: steel, // highlights, labels, icons that need attention
+  accentSoft: 'rgba(143, 176, 232, 0.10)',
+  steel,
+  steelDeep: '#4F74B8', // the dark end of progress fills
+  steelGlow: 'rgba(143, 176, 232, 0.16)',
+  gold: '#D6B56A', // legendary and boss rewards only
+  goldSoft: 'rgba(214, 181, 106, 0.12)',
   success: '#7FC79C',
   danger: '#FF6B6B', // only for missed items
-  rare: '#9A9A9A',
-  epic: '#C8C8C8',
-  legendary: '#FFFFFF',
-  overlay: 'rgba(0, 0, 0, 0.82)',
-  heroTop: '#1E1E1E', // hero card gradient: dark grey into black
-  heroMid: '#101010',
-  glass: 'rgba(24, 24, 24, 0.72)',
-  glassCard: 'rgba(255, 255, 255, 0.05)', // frosted card on black
-  glassBorder: 'rgba(255, 255, 255, 0.09)',
+  rare: '#8FB0E8',
+  epic: '#B7A6E6',
+  legendary: '#D6B56A',
+  overlay: 'rgba(0, 0, 0, 0.86)',
+  heroTop: '#12161D', // hero gradients: cold charcoal into black
+  heroMid: '#0A0C10',
+  glass: 'rgba(14, 16, 20, 0.78)',
+  glassCard: 'rgba(160, 180, 220, 0.035)', // quiet panel on black
+  glassBorder: 'rgba(160, 180, 220, 0.09)',
 } as const;
 
 // Life areas share one grey family so screens stay quiet.

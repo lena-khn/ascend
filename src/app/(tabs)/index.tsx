@@ -73,7 +73,7 @@ export default function Home() {
         <Row between gap={12} style={{ alignItems: 'flex-start' }}>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Txt v="bodyS" color={colors.textTertiary} numberOfLines={1}>{new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</Txt>
-            <Txt v="displayM" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{greeting()}, {s.profile.name || 'friend'}</Txt>
+            <Txt v="displayM" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.8}>{greeting()}</Txt>
           </View>
           <View style={{ flexShrink: 0, marginTop: 2 }}>
             <IconButton icon="bell" label={unread ? `Notifications, ${unread} unread` : 'Notifications'} onPress={() => router.push('/notifications')} />

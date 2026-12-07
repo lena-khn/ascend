@@ -116,7 +116,7 @@ export function LeaderRow({ r, me }: { r: BoardRow; me: string }) {
     <Pressable onPress={() => openPlayer(r.user_id)} accessibilityRole="button"
       accessibilityLabel={`Place ${r.place}: ${mine ? 'you' : displayName(r)}, ${levelText(r)}, ${fmt(r.xp)} XP. Opens profile.`}
       style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, opacity: pressed ? 0.85 : 1,
-        borderWidth: mine ? 1.5 : 1, borderColor: mine ? colors.accent : medal ? tint(medal, 0.35) : colors.glassBorder,
+        borderWidth: mine ? 1.5 : 1, borderColor: mine ? tint(colors.steel, 0.7) : medal ? tint(medal, 0.35) : colors.glassBorder,
         backgroundColor: mine ? colors.accentSoft : medal ? tint(medal, 0.07) : colors.glassCard }]}>
       <View style={{ width: 30, alignItems: 'center' }}>
         <Txt v="hudM" color={medal ?? (mine ? colors.textPrimary : colors.textTertiary)} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{r.place}</Txt>
@@ -125,7 +125,7 @@ export function LeaderRow({ r, me }: { r: BoardRow; me: string }) {
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Txt v="bodyMStrong" numberOfLines={1} style={{ flexShrink: 1 }}>{displayName(r)}</Txt>
-          {mine && <View style={{ paddingHorizontal: 6, height: 16, borderRadius: radius.pill, backgroundColor: colors.accent, justifyContent: 'center' }}><Txt v="caption" color={colors.textOnAccent} allowFontScaling={false} style={{ fontSize: 9, lineHeight: 12, fontFamily: fonts.bold }}>YOU</Txt></View>}
+          {mine && <View style={{ paddingHorizontal: 6, height: 16, borderRadius: radius.pill, backgroundColor: colors.steel, justifyContent: 'center' }}><Txt v="caption" color={colors.textOnAccent} allowFontScaling={false} style={{ fontSize: 9, lineHeight: 12, fontFamily: fonts.bold }}>YOU</Txt></View>}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <LeagueBadge id={r.league} size={12} />

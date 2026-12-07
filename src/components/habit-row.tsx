@@ -52,7 +52,9 @@ export const HabitRow = memo(function HabitRow({ habit, date: dateProp, subtle }
   const undoHabit = useApp((x) => x.undoHabit);
   const today = dateKey();
   const date = dateProp ?? today;
+  // The habit's own colour marks only its icon; every action and state uses the one ASCEND accent.
   const color = habitColor(habit);
+  const act = colors.steel;
   const done = isDone(hist, habit.id, date);
   const flex = isFlexible(habit);
   const k = useMemo(() => streakOf(habit, hist, today), [habit, hist, today]);
@@ -90,26 +92,26 @@ export const HabitRow = memo(function HabitRow({ habit, date: dateProp, subtle }
       accessibilityLabel={`${habit.title}. ${done ? 'Done' : 'Not done'}. ${k.count} ${k.unit} streak. Opens history.`}
       onPress={() => { tap(); router.push(`/habit/${habit.id}`); }}
       onLongPress={() => { tap(); router.push(`/habit/log?id=${habit.id}&date=${date}` as never); }}
-      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.xl, backgroundColor: done ? tint(color, 0.06) : colors.glassCard, borderWidth: 1, borderColor: done ? tint(color, 0.28) : colors.glassBorder, opacity: pressed ? 0.9 : subtle && done ? 0.8 : 1 })}>
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.xl, backgroundColor: done ? tint(act, 0.05) : colors.glassCard, borderWidth: 1, borderColor: done ? tint(act, 0.22) : colors.glassBorder, opacity: pressed ? 0.9 : subtle && done ? 0.8 : 1 })}>
       <IconTile icon={habit.icon} color={color} size={38} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Txt v="bodyMStrong" numberOfLines={1} color={done ? colors.textSecondary : colors.textPrimary}>{habit.kind === 'break' ? `Avoid: ${habit.title}` : habit.title}</Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 0 }}>
-            <Icon name="flame" size={12} color={k.count > 0 ? color : colors.textTertiary} filled={k.count > 0} />
+            <Icon name="flame" size={12} color={k.count > 0 ? act : colors.textTertiary} filled={k.count > 0} />
             <Txt v="caption" color={k.count > 0 ? colors.textSecondary : colors.textTertiary}>{k.count}{k.unit === 'week' ? 'w' : 'd'}</Txt>
           </View>
           <Txt v="caption" numberOfLines={1} color={st === 'missed' && !done ? tint(colors.danger, 0.9) : colors.textTertiary} style={{ flexShrink: 1 }}>{meta}</Txt>
         </View>
       </View>
       {reward > 0 && (
-        <View style={{ flexShrink: 0, paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: tint(color, 0.12) }}>
-          <Txt v="caption" allowFontScaling={false} color={color} style={{ fontVariant: ['tabular-nums'] }}>+{reward} XP</Txt>
+        <View style={{ flexShrink: 0, paddingHorizontal: 7, height: 22, borderRadius: 11, justifyContent: 'center', backgroundColor: tint(act, 0.12) }}>
+          <Txt v="caption" allowFontScaling={false} color={act} style={{ fontVariant: ['tabular-nums'] }}>+{reward} XP</Txt>
         </View>
       )}
       <View style={{ position: 'relative' }}>
-        <CheckButton done={done} doneAt={log?.loggedAt} color={color} onPress={onCheck} label={reward > 0 ? `${actionLabel}, earns ${reward} XP` : actionLabel} count={flex && !done ? `${week}/${target(habit)}` : undefined} disabled={!done && !canRecord} late={late && !done} />
-        <XpFloat fire={done} at={log?.loggedAt} amount={log?.xp ?? 0} color={color} />
+        <CheckButton done={done} doneAt={log?.loggedAt} color={act} onPress={onCheck} label={reward > 0 ? `${actionLabel}, earns ${reward} XP` : actionLabel} count={flex && !done ? `${week}/${target(habit)}` : undefined} disabled={!done && !canRecord} late={late && !done} />
+        <XpFloat fire={done} at={log?.loggedAt} amount={log?.xp ?? 0} color={act} />
       </View>
     </Pressable>
   );

@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Modal, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ActionSheet, Composer, dayLabel, E2EEBadge, reactionIcon, REACTIONS, ReportSheet, timeOf } from '@/components/chat-ui';
@@ -15,7 +15,10 @@ import { ago, blockPlayer, isOnline, myProfileCached, useLoad } from '@/lib/soci
 import { useSession } from '@/lib/sync';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, totalXp, useApp } from '@/store/app';
-import { colors, gutter, radius, type } from '@/theme';
+import { colors, gutter, radius, tint, type } from '@/theme';
+
+/** Your own message bubbles: deep steel, so white text reads and the accent stays restrained. */
+const MINE = '#17233A';
 
 /** A direct or group chat, end-to-end encrypted. */
 export default function ChatScreen() {
@@ -180,10 +183,10 @@ function Thread({ id, me }: { id: string; me: string }) {
   return (
     <View style={{ flex: 1 }}>
       {/* Header */}
-      <Row gap={10} style={{ paddingHorizontal: gutter - 6, height: 60 }}>
+      <Row gap={10} style={{ paddingHorizontal: gutter - 6, height: 62, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderStrong }}>
         <IconButton icon="chevL" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/messages' as never))} />
         <Pressable accessibilityRole="button" accessibilityLabel="Chat info" onPress={() => router.push(`/chat-info/${id}` as never)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <PlayerAvatar name={title} crest={info?.is_group ? undefined : others[0]?.crest} size={38} active={info?.is_group ? null : others[0]?.last_active} hideLevel userId={info?.is_group ? null : others[0]?.user_id} groupPhoto={info?.is_group ? info.avatar_path : null} />
+          <PlayerAvatar name={title} crest={info?.is_group ? undefined : others[0]?.crest} size={38} active={info?.is_group ? null : others[0]?.last_active} hideLevel userId={info?.is_group ? null : others[0]?.user_id} groupPhoto={info?.is_group ? info.avatar_path : null} isGroup={!!info?.is_group} />
           <View style={{ flex: 1 }}>
             <Txt v="headingS" numberOfLines={1}>{title}</Txt>
             {!!subtitle && <Txt v="caption" color={typers.length ? colors.accentLight : colors.textTertiary} numberOfLines={1}>{subtitle}</Txt>}
@@ -228,9 +231,9 @@ function Thread({ id, me }: { id: string; me: string }) {
               {older === 'end' && msgs.length === 0 && <Txt v="bodyS" color={colors.textTertiary} center>Say hi. Be kind and keep it about the journey.</Txt>}
             </View>
           }
-          renderItem={({ item }) => item.kind === 'day'
+          renderItem={({ item, index }) => item.kind === 'day'
             ? <Txt v="caption" color={colors.textTertiary} center style={{ paddingVertical: 8 }}>{item.label}</Txt>
-            : <Bubble m={item.m} me={me} group={!!info?.is_group} nameOf={nameOf} tick={tickFor(item.m)}
+            : <Bubble m={item.m} me={me} group={!!info?.is_group} nameOf={nameOf} showName={!(rows[index + 1]?.kind === 'msg' && (rows[index + 1] as { m: chat.Msg }).m.sender_id === item.m.sender_id)} tick={tickFor(item.m)}
                 reactions={reactionsBy.get(item.m.id) ?? NO_REACTIONS} onLong={() => item.m.kind !== 'system' && !item.m.deleted_at && setMenu(item.m)}
                 onReact={(e) => run(async () => { await chat.react(me, item.m.id, myReaction(item.m.id) === e ? null : e); refreshReactions(msgs); })} />}
         />
@@ -290,33 +293,35 @@ function Thread({ id, me }: { id: string; me: string }) {
 
 const NO_REACTIONS: { message_id: number; user_id: string; emoji: string }[] = [];
 
-function Bubble({ m, me, group, nameOf, tick, reactions, onLong, onReact }: { m: chat.Msg; me: string; group: boolean; nameOf: (u: string) => string; tick: string | null; reactions: { emoji: string; user_id: string }[]; onLong: () => void; onReact: (e: string) => void }) {
+function Bubble({ m, me, group, nameOf, showName = true, tick, reactions, onLong, onReact }: { m: chat.Msg; me: string; group: boolean; nameOf: (u: string) => string; /** Only the first of several messages in a row from one person carries their name. */ showName?: boolean; tick: string | null; reactions: { emoji: string; user_id: string }[]; onLong: () => void; onReact: (e: string) => void }) {
   if (m.kind === 'system') return <Txt v="caption" color={colors.textTertiary} center style={{ paddingVertical: 4 }}>{m.body}</Txt>;
   const mine = m.sender_id === me;
   const p = m.payload;
   const card = p && ['progress', 'achievement', 'challenge'].includes(p.t);
-  const fg = mine ? colors.textOnAccent : colors.textPrimary;
+  // Yours: deep steel with white text. Theirs: charcoal. Meta text stays quiet on both.
+  const fg = colors.textPrimary;
+  const meta = mine ? 'rgba(214, 226, 248, 0.6)' : colors.textTertiary;
   const counts = Object.entries(reactions.reduce<Record<string, number>>((a, r) => { a[r.emoji] = (a[r.emoji] ?? 0) + 1; return a; }, {}));
   return (
     <View style={{ alignSelf: mine ? 'flex-end' : 'flex-start', maxWidth: '84%', gap: 3 }}>
-      {group && !mine && <Txt v="caption" color={colors.textTertiary} style={{ marginLeft: 10 }}>{nameOf(m.sender_id)}</Txt>}
+      {group && !mine && showName && <Txt v="caption" color={colors.textTertiary} style={{ marginLeft: 10 }}>{nameOf(m.sender_id)}</Txt>}
       <Pressable onLongPress={() => { tap(); onLong(); }} delayLongPress={280} accessibilityHint="Long press for options"
-        style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, backgroundColor: m.deleted_at || m.error ? colors.bgElevated : mine ? colors.accent : colors.glassCard, borderWidth: card ? 1 : mine ? 0 : 1, borderColor: card ? colors.accentLight : colors.glassBorder, gap: 6 }}>
+        style={{ paddingHorizontal: 12, paddingVertical: 9, borderRadius: 18, borderBottomRightRadius: mine ? 6 : 18, borderBottomLeftRadius: mine ? 18 : 6, backgroundColor: m.deleted_at || m.error ? colors.bgElevated : mine ? MINE : colors.bgSurface, borderWidth: 1, borderColor: card ? tint(colors.steel, 0.6) : mine ? tint(colors.steel, 0.28) : colors.borderSubtle, gap: 6 }}>
         {m.deleted_at ? <Txt v="bodyM" color={colors.textTertiary} style={{ fontStyle: 'italic' }}>Message deleted</Txt>
           : m.error ? <Row gap={6}><Icon name="lock" size={13} color={colors.textTertiary} /><Txt v="bodyS" color={colors.textTertiary} style={{ flexShrink: 1 }}>{m.error}</Txt></Row>
             : p ? (
               <>
-                {p.q && <View style={{ borderLeftWidth: 3, borderLeftColor: mine ? 'rgba(0,0,0,0.35)' : colors.accent, paddingLeft: 8 }}><Txt v="bodyS" color={mine ? 'rgba(0,0,0,0.6)' : colors.textSecondary} numberOfLines={2}>{p.q.s}</Txt></View>}
-                {card && <Row gap={6}><Icon name={p.t === 'challenge' ? 'swords' : p.t === 'achievement' ? 'star' : 'chart'} size={13} color={mine ? colors.textOnAccent : colors.accentLight} /><Txt v="caption" color={mine ? colors.textOnAccent : colors.accentLight}>{p.t === 'challenge' ? 'Challenge' : p.t === 'achievement' ? 'Achievement' : 'Progress card'}</Txt></Row>}
+                {p.q && <View style={{ borderLeftWidth: 3, borderLeftColor: colors.steel, paddingLeft: 8 }}><Txt v="bodyS" color={colors.textSecondary} numberOfLines={2}>{p.q.s}</Txt></View>}
+                {card && <Row gap={6}><Icon name={p.t === 'challenge' ? 'swords' : p.t === 'achievement' ? 'star' : 'chart'} size={13} color={colors.steel} /><Txt v="caption" color={colors.steel}>{p.t === 'challenge' ? 'Challenge' : p.t === 'achievement' ? 'Achievement' : 'Progress card'}</Txt></Row>}
                 {(p.t === 'image' || p.t === 'file') && p.f && <Attachment f={p.f} mine={mine} />}
                 {!!p.b && <Txt v="bodyL" color={fg} selectable>{p.b}</Txt>}
               </>
             ) : null}
         <Row gap={4} style={{ alignSelf: 'flex-end' }}>
-          {m.legacy && <Txt v="caption" color={mine ? 'rgba(0,0,0,0.5)' : colors.textTertiary}>not encrypted ·</Txt>}
-          {m.edited_at && !m.deleted_at && <Txt v="caption" color={mine ? 'rgba(0,0,0,0.5)' : colors.textTertiary}>edited ·</Txt>}
-          <Txt v="caption" color={mine && !m.deleted_at && !m.error ? 'rgba(0,0,0,0.55)' : colors.textTertiary}>{timeOf(m.created_at)}</Txt>
-          {tick && <Txt v="caption" color={tick === 'read' ? '#2F6BFF' : 'rgba(0,0,0,0.5)'} accessibilityLabel={tick}>{tick === 'sent' ? '✓' : '✓✓'}</Txt>}
+          {m.legacy && <Txt v="caption" color={meta}>not encrypted ·</Txt>}
+          {m.edited_at && !m.deleted_at && <Txt v="caption" color={meta}>edited ·</Txt>}
+          <Txt v="caption" color={m.deleted_at || m.error ? colors.textTertiary : meta}>{timeOf(m.created_at)}</Txt>
+          {tick && <Txt v="caption" color={tick === 'read' ? colors.steel : meta} accessibilityLabel={tick}>{tick === 'sent' ? '✓' : '✓✓'}</Txt>}
         </Row>
       </Pressable>
       {counts.length > 0 && (
@@ -338,7 +343,7 @@ function Attachment({ f, mine }: { f: NonNullable<Payload['f']>; mine: boolean }
   const [full, setFull] = useState(false);
   const image = f.mime.startsWith('image/');
   useEffect(() => { if (image) chat.loadFile(f).then(setUri).catch((e: Error) => setErr(e.message)); }, [f, image]);
-  if (!image) return <Row gap={8}><Icon name="share" size={16} color={mine ? colors.textOnAccent : colors.textSecondary} /><Txt v="bodyM" color={mine ? colors.textOnAccent : colors.textPrimary}>{f.name} · {Math.ceil(f.size / 1024)} KB</Txt></Row>;
+  if (!image) return <Row gap={8}><Icon name="share" size={16} color={mine ? colors.steel : colors.textSecondary} /><Txt v="bodyM" color={colors.textPrimary}>{f.name} · {Math.ceil(f.size / 1024)} KB</Txt></Row>;
   const ratio = f.w && f.h ? Math.max(0.6, Math.min(1.6, f.w / f.h)) : 1.2;
   return (
     <>

@@ -10,7 +10,7 @@ import { levelFromXp, rankFromXp, RANKS } from '@/lib/xp';
 import { colors, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
-/** Bar that animates to `progress` (0–1). Gradient accent → light accent unless `color` given. */
+/** Bar that animates to `progress` (0–1). Steel-blue fill (deep → light) unless `color` given. */
 export function ProgressBar({ progress, height = 8, color, style }: { progress: number; height?: number; color?: string; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
   const clamped = Math.max(0, Math.min(1, progress || 0));
@@ -22,7 +22,7 @@ export function ProgressBar({ progress, height = 8, color, style }: { progress: 
   return (
     <View onLayout={(e) => { w.value = e.nativeEvent.layout.width; }} style={[{ height, borderRadius: height / 2, backgroundColor: colors.bgRaised, overflow: 'hidden' }, style]}>
       <Animated.View style={[{ width: '100%', height, borderRadius: height / 2, overflow: 'hidden' }, fill]}>
-        {color ? <View style={{ flex: 1, backgroundColor: color }} /> : <LG colors={[colors.accent, colors.accentLight]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />}
+        {color ? <View style={{ flex: 1, backgroundColor: color }} /> : <LG colors={[colors.steelDeep, colors.steel]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />}
       </Animated.View>
     </View>
   );
@@ -43,8 +43,8 @@ export function Ring({ progress, size = 120, stroke = 10, children, color }: { p
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
         <Defs>
           <LinearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
-            <Stop offset="0" stopColor={color ?? colors.accent} />
-            <Stop offset="1" stopColor={color ?? colors.accentLight} />
+            <Stop offset="0" stopColor={color ?? colors.steelDeep} />
+            <Stop offset="1" stopColor={color ?? colors.steel} />
           </LinearGradient>
         </Defs>
         <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.bgRaised} strokeWidth={stroke} fill="none" />

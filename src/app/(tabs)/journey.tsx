@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { Ascent } from '@/components/ascent';
 import { BreakEntry } from '@/components/break';
 import { GroupTitle, groupHabits, HabitRow } from '@/components/habit-row';
 import { Icon, type IconName } from '@/components/icon';
@@ -19,6 +20,7 @@ import { isDone, useApp } from '@/store/app';
 import { colors, pathColors, pillarColors, radius, tint } from '@/theme';
 
 const SECTIONS = [
+  { id: 'path', label: 'Path', icon: 'crown' },
   { id: 'habits', label: 'Habits', icon: 'flame' },
   { id: 'goals', label: 'Goals', icon: 'target' },
   { id: 'plan', label: 'Plan', icon: 'calendar' },
@@ -35,7 +37,7 @@ const isSection = (x: unknown): x is Section => SECTIONS.some((s) => s.id === x)
  */
 export default function Journey() {
   const params = useLocalSearchParams<{ s?: string }>();
-  const section: Section = isSection(params.s) ? params.s : 'habits';
+  const section: Section = isSection(params.s) ? params.s : 'path';
   const go = (s: Section) => { tap(); router.setParams({ s } as never); };
   const add = section === 'goals' ? { label: 'New goal', href: '/goal/new' } : { label: 'New habit', href: '/habit/new' };
 
@@ -43,7 +45,7 @@ export default function Journey() {
     <Screen tabs>
       <Row between gap={8}>
         <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Journey</Txt>
-        {section !== 'plan' && (
+        {(section === 'habits' || section === 'goals') && (
           <Pressable accessibilityRole="button" accessibilityLabel={add.label} onPress={() => { tap(); router.push(add.href as never); }}
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: colors.accent }}>
             <Icon name="plus" size={16} color={colors.textOnAccent} strokeWidth={2.6} />
@@ -65,6 +67,7 @@ export default function Journey() {
         })}
       </View>
 
+      {section === 'path' && <Ascent />}
       {section === 'habits' && <Habits />}
       {section === 'goals' && <Goals />}
       {section === 'plan' && <Plan />}

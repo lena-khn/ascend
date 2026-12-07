@@ -11,7 +11,7 @@ import { PlayerAvatar } from '@/components/social';
 import { Button, Card, Chip, Label, Row, tap, Txt } from '@/components/ui';
 import { ago, createPost, deletePost, editPost, photoUrl, react, report, uploadPostPhoto, uploadPostVideo, type Activity, type PostKind, type Visibility } from '@/lib/social';
 import { useApp } from '@/store/app';
-import { colors, radius, type } from '@/theme';
+import { colors, radius, tint, type } from '@/theme';
 
 const REACTS = ['fire', 'strong', 'clap', 'heart'] as const;
 export const KIND: Record<string, { icon: IconName; label: string }> = {
@@ -83,8 +83,8 @@ export function PostCard({ a, me, onChange, detail }: { a: Activity; me: string;
       </Row>
       {MOMENTS.has(a.kind) ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: radius.lg, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.borderStrong }}>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-            {bigOf(a.kind, a.body) ? <Txt v="hudM" color={colors.textOnAccent}>{bigOf(a.kind, a.body)}</Txt> : <Icon name={k.icon} size={22} color={colors.textOnAccent} filled={k.icon !== 'check'} />}
+          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: tint(colors.steel, 0.16), borderWidth: 1, borderColor: tint(colors.steel, 0.5), alignItems: 'center', justifyContent: 'center' }}>
+            {bigOf(a.kind, a.body) ? <Txt v="hudM" color={colors.textPrimary}>{bigOf(a.kind, a.body)}</Txt> : <Icon name={k.icon} size={22} color={colors.steel} />}
           </View>
           <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Txt v="hudS" color={colors.accentLight}>{k.label.toUpperCase()}</Txt>

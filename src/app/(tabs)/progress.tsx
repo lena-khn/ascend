@@ -70,7 +70,7 @@ export default function Progress() {
           <Txt v="headingS">Today</Txt>
           <Txt v="bodyS" color={colors.textSecondary}>{t.paused ? 'Paused' : t.planned ? `${Math.min(t.done, t.planned)} of ${t.planned} habits` : 'Rest day'}</Txt>
         </Row>
-        <ProgressBar progress={t.planned ? Math.min(1, t.done / t.planned) : 0} height={8} color={colors.accent} />
+        <ProgressBar progress={t.planned ? Math.min(1, t.done / t.planned) : 0} height={8} />
       </Card>
 
       {/* My plan: this week's missions against the plan's weekly target */}
@@ -84,7 +84,7 @@ export default function Progress() {
               <Txt v="headingS" numberOfLines={1} style={{ flex: 1 }}>My plan{w ? ` · week ${w.week} of ${w.of}` : ''}</Txt>
               <Txt v="bodyS" color={colors.textSecondary}>{s.plan.status === 'paused' ? 'Paused' : target ? `${done} of ${target} this week` : `${done} this week`}</Txt>
             </Row>
-            <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={6} color={colors.accent} />
+            <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={6} />
             {w && <ProgressBar progress={Math.min(1, w.week / w.of)} height={3} />}
           </Card>
         );
@@ -170,7 +170,7 @@ export default function Progress() {
           return (
             <View key={g.id} style={{ gap: 4 }}>
               <Row between gap={8}><Txt v="bodyM" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{g.title}</Txt><Txt v="caption" color={colors.textTertiary}>{d}/{g.milestones.length} steps</Txt></Row>
-              <ProgressBar progress={g.milestones.length ? d / g.milestones.length : 0} height={4} color={colors.accent} />
+              <ProgressBar progress={g.milestones.length ? d / g.milestones.length : 0} height={4} />
             </View>
           );
         })}

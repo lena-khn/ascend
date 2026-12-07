@@ -72,7 +72,7 @@ export default function YourPlan() {
 
       <Card style={{ gap: 10 }}>
         <Row between><Txt v="headingS">This week</Txt><Txt v="bodyS" color={colors.textSecondary}>{target ? `${done} of ${target} missions` : `${done} missions`}</Txt></Row>
-        <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={8} color={colors.accent} />
+        <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={8} />
         {w && <ProgressBar progress={Math.min(1, w.week / w.of)} height={3} />}
         {w && <Txt v="caption" color={colors.textTertiary}>Plan: week {w.week} of {w.of}{plan.startDate ? ` · ends ${prettyDate(addDays(plan.startDate, w.of * 7))}` : ''}</Txt>}
       </Card>

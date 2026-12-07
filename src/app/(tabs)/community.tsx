@@ -120,9 +120,6 @@ function Hub({ me }: { me: string }) {
       {section === 'messages' && (
         <>
           <Inbox me={me} />
-          <Pressable accessibilityRole="button" onPress={() => router.push('/security' as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' }} hitSlop={6}>
-            <Icon name="lock" size={13} color={colors.textTertiary} /><Txt v="caption" color={colors.textTertiary}>Private chats are end-to-end encrypted</Txt>
-          </Pressable>
         </>
       )}
       {section === 'challenges' && (

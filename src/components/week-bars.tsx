@@ -30,7 +30,7 @@ export function WeekBars({ days = 7, height = 72 }: { days?: number; height?: nu
           const pct = st.planned ? Math.min(1, st.done / st.planned) : 0;
           const isToday = d === today;
           const isFull = st.planned > 0 && pct >= 1;
-          const fill = st.recovered ? colors.accentLight : isFull ? colors.accent : tint('#FFFFFF', isToday ? 0.7 : 0.42);
+          const fill = st.recovered ? tint(colors.steel, 0.55) : isFull ? colors.steel : tint(colors.steel, isToday ? 0.55 : 0.3);
           return (
             <View key={d} style={{ flex: 1, alignItems: 'center', gap: 6 }} accessibilityLabel={`${dayShort(d)}: ${st.done} of ${st.planned} done`}>
               <View style={{ width: '100%', maxWidth: 28, height, borderRadius: radius.sm, backgroundColor: colors.bgRaised, justifyContent: 'flex-end', overflow: 'hidden', borderWidth: isToday ? 1 : 0, borderColor: tint('#FFFFFF', 0.35) }}>

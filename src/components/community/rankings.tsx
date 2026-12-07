@@ -251,11 +251,11 @@ export function YourPlace({ mine, rows, period, pinned, me }: { mine: MyPlace | 
   }
   return (
     <View accessibilityLabel={mine ? `Your position: ${mine.place} of ${mine.players}, ${mine.xp} XP. ${hint}` : hint}
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1.5, borderColor: colors.accent, backgroundColor: pinned ? colors.bgSurface : colors.accentSoft }, pinned ? soft : null]}>
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, borderWidth: 1.5, borderColor: tint(colors.steel, 0.7), backgroundColor: pinned ? colors.bgSurface : colors.accentSoft }, pinned ? soft : null]}>
       <View style={{ minWidth: 34, alignItems: 'center' }}>
         <Txt v="hudM" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>{mine ? `#${mine.place}` : '—'}</Txt>
       </View>
-      <PlayerAvatar name={name} size={38} ring={colors.accent} hideLevel userId={me} />
+      <PlayerAvatar name={name} size={38} ring={colors.steel} hideLevel userId={me} />
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Txt v="bodyMStrong" numberOfLines={1}>{mine ? `You · of ${mine.players.toLocaleString('en-US')}` : 'Not ranked yet'}</Txt>
         <Txt v="caption" color={colors.textSecondary} numberOfLines={1}>{hint}</Txt>

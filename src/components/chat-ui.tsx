@@ -44,7 +44,7 @@ export function Composer({ value, onChange, onSend, placeholder, onAttach, conte
     <View style={{ paddingHorizontal: 10, paddingTop: 8, paddingBottom: (kb > 0 ? kb : insets.bottom) + 8, borderTopWidth: 1, borderTopColor: colors.glassBorder, backgroundColor: colors.bgBase, gap: 6 }}>
       {context ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 8 }}>
-          <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colors.accent }} />
+          <View style={{ width: 3, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colors.steel }} />
           <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ flex: 1 }}>{context}</Txt>
           <Pressable accessibilityLabel="Cancel" hitSlop={10} onPress={onCancelContext}><Icon name="x" size={16} color={colors.textTertiary} /></Pressable>
         </View>
@@ -68,7 +68,7 @@ export function Composer({ value, onChange, onSend, placeholder, onAttach, conte
           style={[type.bodyL, { flex: 1, minHeight: 40, maxHeight: 120, color: colors.textPrimary, paddingHorizontal: 14, paddingTop: Platform.OS === 'ios' ? 10 : 8, paddingBottom: Platform.OS === 'ios' ? 10 : 8, borderRadius: 20, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, textAlignVertical: 'center' }]}
         />
         <Pressable accessibilityRole="button" accessibilityLabel="Send" disabled={!can} onPress={() => { tap(); onSend(); }}
-          style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: can ? colors.accent : colors.bgElevated }}>
+          style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: can ? colors.steel : colors.bgElevated }}>
           <Icon name="send" size={18} color={can ? colors.textOnAccent : colors.textTertiary} />
         </Pressable>
       </View>

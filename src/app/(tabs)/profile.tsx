@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Avatar, ProgressBar, RankBadge, Ring } from '@/components/rpg';
+import { CharacterBanner } from '@/components/player-portrait';
+import { ProgressBar } from '@/components/rpg';
 import { StarterMarks } from '@/components/starter';
-import { Card, Row, Screen, Txt, tap } from '@/components/ui';
+import { Card, Eyebrow, Row, Screen, Txt, tap } from '@/components/ui';
 import { PATHS } from '@/data/content';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, streak, totalXp, useApp } from '@/store/app';
@@ -39,27 +40,19 @@ export default function Profile() {
 
   return (
     <Screen tabs>
-      {/* Identity: the avatar sits inside its level ring, so level shows once, where the eye lands */}
-      <View style={{ alignItems: 'center', gap: 8, paddingTop: 8 }}>
-        <View style={{ alignItems: 'center' }}>
-          <Ring progress={lv.progress} size={108} stroke={4}>
-            <Avatar name={s.profile.name || 'You'} size={88} />
-          </Ring>
-          <View style={{ marginTop: -14, minHeight: 26, paddingHorizontal: 10, borderRadius: radius.pill, backgroundColor: colors.accent, borderWidth: 3, borderColor: colors.bgBase, justifyContent: 'center' }}>
-            <Txt v="caption" allowFontScaling={false} color={colors.textOnAccent} style={{ fontFamily: fonts.bold }}>LV {lv.level}</Txt>
+      {/* Identity: your character, the same one Home and Character show. Tap for the character screen. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${s.profile.name || 'You'}, ${rank.name}. Open your character`} onPress={() => { tap(); router.push('/character'); }}>
+        <CharacterBanner height={210} pulseOn={total}>
+          <View style={{ flex: 1, justifyContent: 'space-between' }}>
+            <View style={{ gap: 6 }}>
+              <Eyebrow text={rank.name} />
+              <Txt v="displayM" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{s.profile.name || 'You'}</Txt>
+              {username && <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>@{username}</Txt>}
+            </View>
+            <Txt v="bodyS" color={colors.textTertiary} numberOfLines={2}>{paths.map((p) => p.name).join(' · ') || 'Your own path'}</Txt>
           </View>
-        </View>
-        <Txt v="displayM" center numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ alignSelf: 'stretch' }}>{s.profile.name || 'You'}</Txt>
-        {username && (
-          <Pressable accessibilityRole="button" accessibilityLabel={`Your username is @${username}. Change it`} hitSlop={6} onPress={() => { tap(); router.push('/public-profile' as never); }}>
-            <Txt v="bodyS" color={colors.textSecondary} center>@{username}</Txt>
-          </Pressable>
-        )}
-        <Row gap={8} style={{ maxWidth: '100%', justifyContent: 'center' }}>
-          <RankBadge name={rank.name} />
-          <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>{paths.map((p) => p.name).join(' · ') || 'Your own path'}</Txt>
-        </Row>
-      </View>
+        </CharacterBanner>
+      </Pressable>
 
       {/* Three numbers and the road to the next level */}
       <View style={{ gap: 14, padding: 16, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
@@ -88,9 +81,9 @@ export default function Profile() {
 
       {s.arc && (
         <Card>
-          <Txt v="hudS" color={colors.accentLight}>MY COMMITMENTS</Txt>
+          <Eyebrow text="My commitments" />
           {s.arc.rules.slice(0, 4).map((r) => (
-            <Row key={r.id} gap={8}><Icon name="check" size={14} color={colors.accent} /><Txt v="bodyS" style={{ flex: 1 }}>{r.text}</Txt></Row>
+            <Row key={r.id} gap={8}><Icon name="check" size={14} color={colors.steel} /><Txt v="bodyS" style={{ flex: 1 }}>{r.text}</Txt></Row>
           ))}
         </Card>
       )}

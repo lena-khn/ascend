@@ -1,13 +1,14 @@
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, FadeIn, FadeInDown, FadeOut, FadeOutUp, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { CountUp, ProgressBar, RankBadge } from '@/components/rpg';
 import { Button, Orb, success, Txt } from '@/components/ui';
-import { Crest } from '@/components/character';
+import { PlayerPortrait } from '@/components/player-portrait';
 import { bossById } from '@/data/bosses';
 import { ACHIEVEMENTS, PRIVATE_ACHIEVEMENTS, STARTER_ACHIEVEMENTS } from '@/data/content';
 import { Medal, nextStarterAfter, type StarterId } from '@/components/starter';
@@ -46,6 +47,7 @@ export function CelebrationHost() {
   const pop = useApp((s) => s.popCelebration);
   const total = useApp((s) => totalXp(s));
   const insets = useSafeAreaInsets();
+  const { height, width } = useWindowDimensions();
 
   // Share real milestones with friends (if signed in). Never tasks, reflections or faith.
   useEffect(() => {
@@ -204,11 +206,13 @@ export function CelebrationHost() {
   const showHero = current.type === 'level' || current.type === 'rank' || current.type === 'boss';
 
   return (
-    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.96)' }}>
-      <Orb size={560} color="#FFFFFF" opacity={0.08} style={{ top: '10%', left: '-20%' }} />
+    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: showHero ? '#000000' : 'rgba(0,0,0,0.96)' }}>
+      {!showHero && <Orb size={560} color="#FFFFFF" opacity={0.08} style={{ top: '10%', left: '-20%' }} />}
       {showHero && (
         <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Crest stage={r.index} size={190} effect={0.9} /></View>
+          {/* The character takes the stage (the animated rig replaces this portrait when it lands). */}
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', overflow: 'hidden' }}><PlayerPortrait height={Math.max(height * 0.62, width * 1.6)} aura={1} base="#000000" fadeSides /></View>
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', '#000000']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '35%' }} />
         </Animated.View>
       )}
       <Sparks />

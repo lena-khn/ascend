@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { Crest, useCharacter } from '@/components/character';
@@ -7,7 +8,8 @@ import { Icon, type IconName } from '@/components/icon';
 import { Flicker, PressScale } from '@/components/motion';
 import { ProgressBar } from '@/components/rpg';
 import { useStarterMarks } from '@/components/starter';
-import { Row, tap, Txt } from '@/components/ui';
+import { PANEL, PlayerPortrait } from '@/components/player-portrait';
+import { Eyebrow, Row, tap, Txt } from '@/components/ui';
 import { MILESTONES } from '@/lib/habits';
 import { colors, radius, tint } from '@/theme';
 import { duration } from '@/theme/motion';
@@ -17,29 +19,48 @@ import { duration } from '@/theme/motion';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
-/** Your character at a glance. The XP bar fills live as you complete things on this screen. */
+/**
+ * The player's base: your character, lit like the welcome screen, with who you are (title, name),
+ * where you are (level, rank, XP) and today's three numbers. The XP bar fills live, and the light
+ * behind the character swells when you earn XP. Tap for the character screen.
+ */
 export function HeroCard({ streak, best, done, scheduled, xpToday }: { streak: number; best: number; done: number; scheduled: number; xpToday: number }) {
-  const { lv, rk, frame, effect, name, title } = useCharacter();
+  const { lv, rk, frame, total, name, title } = useCharacter();
+  const { width } = useWindowDimensions();
+  const panelH = 268;
+  const artH = Math.round(Math.min(width * 1.05, 420));
 
   return (
-    <View style={{ borderRadius: radius.xxl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle, overflow: 'hidden' }}>
-      <PressScale accessibilityRole="button" accessibilityLabel={`${name}, level ${lv.level}, ${rk.rank.name}. ${fmt(lv.toNext)} XP to level ${lv.level + 1}. Open your character.`}
-        onPress={() => { tap(); router.push('/character'); }} scaleTo={0.985}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, paddingBottom: 14 }}>
-        <Crest stage={rk.index} size={76} frame={frame} effect={effect} />
-        <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-          <View style={{ gap: 0 }}>
-            <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{title.toUpperCase()}</Txt>
-            <Txt v="headingL" numberOfLines={1}>Level {lv.level} · {rk.rank.name}</Txt>
+    <View style={{ borderRadius: radius.xxl, backgroundColor: PANEL, borderWidth: 1, borderColor: colors.borderSubtle, overflow: 'hidden' }}>
+      <PressScale accessibilityRole="button" accessibilityLabel={`${name}, ${title}. Level ${lv.level}, ${rk.rank.name}. ${fmt(lv.toNext)} XP to level ${lv.level + 1}. Open your character.`}
+        onPress={() => { tap(); router.push('/character'); }} scaleTo={0.99} style={{ height: panelH }}>
+        {/* Character on the right, head clear of the text. */}
+        <View style={{ position: 'absolute', right: -artH * 0.12, top: -artH * 0.045 }}>
+          <PlayerPortrait height={artH} pulseOn={total} fadeLeft />
+        </View>
+        <LinearGradient colors={[PANEL, 'rgba(5,7,10,0.85)', 'rgba(5,7,10,0)']} locations={[0, 0.42, 0.72]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
+
+        <View style={{ flex: 1, padding: 18, justifyContent: 'space-between' }}>
+          <View style={{ gap: 8, maxWidth: '62%' }}>
+            <Eyebrow text={title} />
+            <Txt v="displayM" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Txt>
+            <Row gap={8}>
+              <Crest stage={rk.index} size={24} frame={frame} />
+              <Txt v="bodyMStrong" color={colors.textSecondary} numberOfLines={1} style={{ flexShrink: 1 }}>{rk.rank.name}</Txt>
+            </Row>
           </View>
-          <ProgressBar progress={lv.progress} height={10} />
-          <Row between>
-            <Txt v="caption" color={colors.textSecondary} style={{ fontVariant: ['tabular-nums'] }}>{fmt(lv.intoLevel)} / {fmt(lv.levelSize)} XP</Txt>
-            <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{fmt(lv.toNext)} to level {lv.level + 1}</Txt>
-          </Row>
+          <View style={{ gap: 8, maxWidth: '68%' }}>
+            <Row gap={8} style={{ alignItems: 'baseline' }}>
+              <Txt v="hudS" color={colors.steel} style={{ letterSpacing: 1.4 }}>LV</Txt>
+              <Txt v="hudL" style={{ marginTop: -4 }}>{lv.level}</Txt>
+              <Txt v="caption" color={colors.textTertiary} numberOfLines={1} style={{ flexShrink: 1, fontVariant: ['tabular-nums'] }}>{fmt(lv.intoLevel)} / {fmt(lv.levelSize)} XP</Txt>
+            </Row>
+            <ProgressBar progress={lv.progress} height={6} />
+            <Txt v="caption" color={colors.textSecondary} numberOfLines={1}>{fmt(lv.toNext)} XP to level {lv.level + 1}</Txt>
+          </View>
         </View>
       </PressScale>
-      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.borderSubtle }}>
+      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.borderSubtle, backgroundColor: 'rgba(14,16,20,0.9)' }}>
         <Stat icon="flame" value={streak > 0 ? `${streak}` : '0'} label={streak > 0 ? (best > streak ? `day streak · best ${best}` : 'day streak') : 'start a streak'} lit={streak > 0} flicker onPress={() => router.push('/stats' as never)} a11y="Open streaks and calendar" />
         <View style={{ width: 1, backgroundColor: colors.borderSubtle }} />
         <Stat icon="check" value={scheduled ? `${done}/${scheduled}` : '—'} label="done today" lit={scheduled > 0 && done === scheduled} onPress={() => router.push('/progress' as never)} a11y="Open progress" />
@@ -51,7 +72,7 @@ export function HeroCard({ streak, best, done, scheduled, xpToday }: { streak: n
 }
 
 function Stat({ icon, value, label, lit, flicker, onPress, a11y }: { icon: IconName; value: string; label: string; lit: boolean; flicker?: boolean; onPress: () => void; a11y: string }) {
-  const ic = <Icon name={icon} size={15} color={lit ? colors.textPrimary : colors.textTertiary} filled={lit && icon !== 'check'} />;
+  const ic = <Icon name={icon} size={15} color={lit ? colors.steel : colors.textTertiary} filled={lit && icon !== 'check'} />;
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${value} ${label}. ${a11y}`} onPress={() => { tap(); onPress(); }}
       style={({ pressed }) => ({ flex: 1, minWidth: 0, paddingVertical: 11, paddingHorizontal: 8, alignItems: 'center', gap: 1, backgroundColor: pressed ? colors.bgElevated : 'transparent' })}>
@@ -66,7 +87,7 @@ export function NextMission({ title, minutes, xp, difficulty, easy, onStart }: {
   return (
     <View style={{ gap: 12, padding: 16, borderRadius: radius.xxl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderStrong }}>
       <Row between>
-        <Txt v="hudS" color={colors.accentLight}>{easy ? 'EASY RESTART' : 'NEXT QUEST'}</Txt>
+        <Eyebrow text={easy ? 'Easy restart' : 'Next quest'} />
         <Row gap={6}>
           <Tag text={`${minutes} min`} />
           <Tag text={difficulty} />
@@ -94,9 +115,9 @@ function Tag({ text, strong }: { text: string; strong?: boolean }) {
 /** The end of the day, remembered well (peak-end): what you did, and that tomorrow is ready. */
 export function DayComplete({ xpToday, streak, count }: { xpToday: number; streak: number; count: number }) {
   return (
-    <Animated.View entering={FadeIn.duration(duration.slow)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.xxl, backgroundColor: tint(colors.accent, 0.08), borderWidth: 1, borderColor: tint(colors.accent, 0.35) }}>
-      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-        <Icon name="trophy" size={22} color={colors.textOnAccent} />
+    <Animated.View entering={FadeIn.duration(duration.slow)} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderRadius: radius.xxl, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: tint(colors.steel, 0.35) }}>
+      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tint(colors.steel, 0.16), borderWidth: 1, borderColor: tint(colors.steel, 0.5), alignItems: 'center', justifyContent: 'center' }}>
+        <Icon name="trophy" size={22} color={colors.steel} />
       </View>
       <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
         <Txt v="headingM">Day complete</Txt>
@@ -153,7 +174,7 @@ export function NextMilestone({ streak }: { streak: number }) {
 /** Shown once, above the first quest, until the very first check-in: what to tap and what happens. */
 export function FirstQuestHint() {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: tint(colors.accent, 0.5) }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: radius.lg, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: tint(colors.steel, 0.4) }}>
       <Icon name="sparkles" size={16} color={colors.accentLight} />
       <Txt v="bodyS" style={{ flex: 1 }}>Done it? Tap the square on the right. You’ll see your XP land and earn your first mark.</Txt>
     </View>

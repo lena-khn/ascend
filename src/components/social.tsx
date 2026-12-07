@@ -16,19 +16,20 @@ export const MEDALS = ['#C49A35', '#9EA4AD', '#B07A4A'] as const; // gold, silve
 const initials = (name: string) => name.replace(/[^\p{L} ]/gu, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
 /** A player's avatar: initials inside their crest frame colour, with their level. */
-export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel, userId, groupPhoto }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean; userId?: string | null; groupPhoto?: string | null }) {
+export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel, userId, groupPhoto, isGroup }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean; userId?: string | null; groupPhoto?: string | null; /** A group without a photo shows a group emblem, not initials of its name. */ isGroup?: boolean }) {
   const frame = ring ?? crest?.frame ?? colors.borderStrong;
   const person = useAvatarUrl(groupPhoto ? null : userId);
   const group = useGroupPhotoUrl(groupPhoto);
   const photo = group ?? person;
   return (
     <View style={{ width: size, height: size }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: frame, backgroundColor: tint(colors.accent, 0.16), alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessibilityLabel={`${name}'s picture`} /> : <Txt v="headingS" style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>}
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: frame, backgroundColor: isGroup ? tint(colors.steel, 0.14) : colors.bgRaised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessibilityLabel={`${name}'s picture`} />
+          : isGroup ? <Icon name="users" size={size * 0.44} color={colors.steel} /> : <Txt v="headingS" color={colors.textSecondary} style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>}
       </View>
       {crest?.level && !hideLevel ? (
-        <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 5, height: 16, borderRadius: 8, backgroundColor: colors.accent, justifyContent: 'center' }}>
-          <Txt v="caption" color={colors.textOnAccent} style={{ fontSize: 9 }}>{crest.level}</Txt>
+        <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 5, height: 16, borderRadius: 8, backgroundColor: colors.bgBase, borderWidth: 1, borderColor: tint(colors.steel, 0.6), justifyContent: 'center' }}>
+          <Txt v="caption" color={colors.textPrimary} style={{ fontSize: 9 }}>{crest.level}</Txt>
         </View>
       ) : null}
       {isOnline(active ?? null) && <View style={{ position: 'absolute', right: 0, top: 0, width: 11, height: 11, borderRadius: 6, backgroundColor: '#3DDC97', borderWidth: 2, borderColor: colors.bgBase }} />}

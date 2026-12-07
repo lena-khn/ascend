@@ -20,11 +20,12 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'frame-bar', kind: 'frame', name: 'Bar Guardian', unlock: { by: 'boss', id: 'pull-up' }, value: '#6B7079' },
   { id: 'frame-white', kind: 'frame', name: 'Legend Gold', unlock: { by: 'rank', index: 6 }, value: '#D6B56A' },
 
-  { id: 'bg-night', kind: 'background', name: 'Night', unlock: { by: 'start' }, value: '#161616,#050505' },
-  { id: 'bg-deep', kind: 'background', name: 'Mist', unlock: { by: 'level', level: 5 }, value: '#242424,#0A0A0A' },
-  { id: 'bg-storm', kind: 'background', name: 'Stone', unlock: { by: 'path', level: 3 }, value: '#2C2C2C,#111111' },
-  { id: 'bg-dawn', kind: 'background', name: 'Dawn Ridge', unlock: { by: 'boss', id: 'morning-21' }, value: '#2A2620,#0C0B09' },
-  { id: 'bg-summit', kind: 'background', name: 'Summit', unlock: { by: 'rank', index: 4 }, value: '#3A3A3A,#000000' },
+  // Backdrops stay in the key art's own dark, cold light, so the character always sits in the scene.
+  { id: 'bg-night', kind: 'background', name: 'Night', unlock: { by: 'start' }, value: '#090A0D,#000000' },
+  { id: 'bg-deep', kind: 'background', name: 'Mist', unlock: { by: 'level', level: 5 }, value: '#111722,#000000' },
+  { id: 'bg-storm', kind: 'background', name: 'Stone', unlock: { by: 'path', level: 3 }, value: '#15171B,#030304' },
+  { id: 'bg-dawn', kind: 'background', name: 'Dawn Ridge', unlock: { by: 'boss', id: 'morning-21' }, value: '#1A150E,#030201' },
+  { id: 'bg-summit', kind: 'background', name: 'Summit', unlock: { by: 'rank', index: 4 }, value: '#0F1B30,#000000' },
 
   { id: 'fx-none', kind: 'effect', name: 'None', unlock: { by: 'start' }, value: '0' },
   { id: 'fx-glow', kind: 'effect', name: 'Soft Glow', unlock: { by: 'level', level: 8 }, value: '0.5' },
@@ -50,6 +51,19 @@ export function isUnlocked(c: Cosmetic, x: UnlockCtx): boolean {
     case 'path': return x.topPathLevel >= u.level;
     case 'boss': return x.bosses.includes(u.id);
     case 'achievements': return x.achievements >= u.count;
+  }
+}
+
+/** How close you are to unlocking `c`, 0–1, from real progress (bosses are won or not). */
+export function unlockProgress(c: Cosmetic, x: UnlockCtx): number {
+  const u = c.unlock;
+  switch (u.by) {
+    case 'start': return 1;
+    case 'level': return Math.min(1, x.level / u.level);
+    case 'rank': return Math.min(1, x.rankIndex / u.index);
+    case 'path': return Math.min(1, x.topPathLevel / u.level);
+    case 'boss': return x.bosses.includes(u.id) ? 1 : 0;
+    case 'achievements': return Math.min(1, x.achievements / u.count);
   }
 }
 

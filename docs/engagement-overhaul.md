@@ -138,3 +138,45 @@ the original 40) before deciding it works. Tasks, in order, with what to record:
 Score each task success / with help / fail. Compare against the same tasks on the old build
 (`git stash` of this change) with 3 people to have a baseline. Then check P6 analytics for a week:
 day-1 return rate and first-mission completion are the two numbers that matter most.
+
+---
+
+## 7. Visual redesign pass (anime RPG direction, from the approved welcome screen)
+
+**Design system** (`src/theme/index.ts`, `src/components/ui.tsx`, `rpg.tsx`): blue-black charcoal
+surfaces, white type and white primary buttons (as on the welcome screen), one steel-blue accent
+(`colors.steel` #8FB0E8, `steelDeep`, `steelGlow`) for progress, highlights, toggles and "you" states.
+Gold is reserved for legendary and boss rewards. New `Eyebrow` (the welcome screen's rule + spaced caps).
+Secondary buttons use the welcome screen's smoked-glass style. Every progress bar is the steel fill.
+
+**Character:** `src/components/player-portrait.tsx` shows Kael from the approved key art with calm
+breathing and a backlight that swells on real XP gains. It is a stand-in slot: the animated rig
+(`src/characters/CharacterView`, built in a separate session) replaces it in the Home hero and the
+level-up, rank and boss reveals when ready.
+
+| Screen | Change |
+|---|---|
+| Home | Cinematic hero: character, title, name, rank crest, LV and XP bar; habit actions and states in steel (each habit's own colour only on its icon). |
+| Character | Full showcase: equipped backdrop, aura and frame visibly change it; locked cosmetics show requirement and live progress. |
+| Journey | New default **Path** tab: the seven-rank ascent with reached / current / next / locked states, exact requirements for the next rank and rank unlocks. |
+| Level-up / rank / boss | Full-screen character reveal on black. |
+| Progress, Rankings, Community feed | Steel bars, "you" rows and milestone badges. |
+
+**Not yet redesigned beyond the shared tokens:** habit detail and calendars, achievements badge art,
+messages and group chats, user profiles, quit counter / break habits, utility screens. **Not possible
+here:** Spine (no editor/licence, no React Native runtime), authoring Rive files, new illustrated
+environments or badge art to the approved standard without the user's go-ahead on generation, and
+testing on real Android/iPhone devices.
+
+### Messages and profiles (follow-up pass)
+
+| Screen | Change |
+|---|---|
+| Messages inbox | One list with hairline dividers instead of a card per chat; unread = bold name, steel time and count (muted chats grey); groups show a group emblem, not initials; "New group" is a + button beside Chats / Requests; the encryption note appears once. |
+| Chat thread | Your bubbles deep steel with white text, theirs charcoal; steel read ticks, quote bars and send button; hairline header; in groups the sender's name shows once per run of messages. |
+| Player profile | Hero panel: large avatar in their rank colour, rank/title eyebrow with crest, name, @username, country, online state, streak, bio, and one stats strip. One primary action (Message for friends, otherwise Add friend / Accept), the rest secondary. Skills and badges as chips. Fixed the crest rendering inside a black square on web. |
+| Your Profile tab | Opens on your character (shared `CharacterBanner`, also used by Journey → Path) instead of an initial in a ring. |
+| Avatars | Charcoal fill, level badge in the HUD style (black with steel edge). |
+
+Other players are shown with their own photo or initials, never with Kael: the character art is yours, and
+using one face for everyone would misrepresent real people.
