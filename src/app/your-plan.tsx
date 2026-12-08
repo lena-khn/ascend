@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
-import { Alert, Platform, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { ProgressBar } from '@/components/rpg';
 import { Button, Card, Empty, IconTile, Orb, Pill, Row, Screen, TopBar, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { bossById } from '@/data/bosses';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
 import { coachNote, planActions, planDoneThisWeek, planMinutes, planState, planTitle, planWeek } from '@/lib/plan-setup';
@@ -15,8 +16,7 @@ const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const daysLabel = (d: number[]) => (d.length === 7 ? 'Every day' : d.length === 5 && [1, 2, 3, 4, 5].every((x) => d.includes(x)) ? 'Weekdays' : [1, 2, 3, 4, 5, 6, 0].filter((x) => d.includes(x)).map((x) => DAY[x]).join(' · '));
 
 function confirm(title: string, body: string, ok: string, run: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${body}`)) run(); return; }
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: ok, onPress: run }]);
+  ask({ title, body, confirm: ok }).then((yes) => { if (yes) run(); });
 }
 
 /** My Development Plan: what's in it, how it's going, and every way to change it. Never opens onboarding. */

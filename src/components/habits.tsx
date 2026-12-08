@@ -110,10 +110,11 @@ export function CheckButton({ done, doneAt, color, onPress, label, count, disabl
   const st = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done, disabled }} accessibilityLabel={label} hitSlop={6} disabled={disabled} onPress={onPress}>
-      <Burst fire={done} at={doneAt} color={color} size={48} />
-      <Animated.View style={[{ width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? color : tint(color, 0.12), borderWidth: done ? 0 : 1.5, borderColor: late ? tint(color, 0.35) : tint(color, 0.5), borderStyle: late ? 'dashed' : 'solid', opacity: disabled ? 0.35 : 1 }, st]}>
-        {/* Not done = an empty box (a faint tick would read as "already done"). */}
-        {count && !done ? <Txt v="hudS" color={color} style={{ letterSpacing: 0 }}>{count}</Txt> : done ? <Icon name="check" size={24} color={colors.textOnAccent} strokeWidth={3} /> : null}
+      <Burst fire={done} at={doneAt} color={color} size={44} />
+      {/* A ring that fills white when done: the same primary as every button. Not done = an empty
+          ring (a faint tick would read as "already done"). */}
+      <Animated.View style={[{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? colors.accent : 'transparent', borderWidth: done ? 0 : 1.5, borderColor: late ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.34)', borderStyle: late ? 'dashed' : 'solid', opacity: disabled ? 0.35 : 1 }, st]}>
+        {count && !done ? <Txt v="hudS" color={colors.textSecondary} style={{ letterSpacing: 0, fontSize: 10 }}>{count}</Txt> : done ? <Icon name="check" size={20} color={colors.textOnAccent} strokeWidth={2.8} /> : null}
       </Animated.View>
     </Pressable>
   );

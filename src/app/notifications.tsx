@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { IconButton, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { addDays, dateKey } from '@/lib/dates';
 import { CAT_LABEL } from '@/lib/notify';
 import { useApp, type Noti, type NotiCat } from '@/store/app';
@@ -89,8 +90,7 @@ export default function NotificationCentre() {
 
   const clear = () => {
     const run = () => s.clearInbox();
-    if (Platform.OS === 'web') { if (window.confirm('Clear all notifications?')) run(); return; }
-    Alert.alert('Clear all notifications?', 'This only clears the history in the app.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Clear', style: 'destructive', onPress: run }]);
+    ask({ title: 'Clear all notifications?', body: 'This only clears the history in the app. Your reminders stay on.', confirm: 'Clear all', destructive: true, icon: 'bell' }).then((yes) => { if (yes) run(); });
   };
 
   return (

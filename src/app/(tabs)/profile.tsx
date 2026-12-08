@@ -1,17 +1,16 @@
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { CharacterBanner } from '@/components/player-portrait';
-import { ProgressBar } from '@/components/rpg';
+import { PlayerAvatar } from '@/components/player-portrait';
 import { StarterMarks } from '@/components/starter';
-import { Card, Eyebrow, Row, Screen, Txt, tap } from '@/components/ui';
+import { Eyebrow, Row, Screen, Txt, tap } from '@/components/ui';
 import { PATHS } from '@/data/content';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, streak, totalXp, useApp } from '@/store/app';
-import { prettyDate } from '@/lib/dates';
+import { dateKey, daysBetween, prettyDate } from '@/lib/dates';
 import { useAuth } from '@/lib/session';
-import { colors, fonts, radius } from '@/theme';
+import { colors } from '@/theme';
 
 export default function Profile() {
   const s = useApp();
@@ -23,9 +22,12 @@ export default function Profile() {
   const spiritual = s.profile.areas.includes('spiritual') || !!s.profile.faith;
 
   // Profile holds what belongs to you. Habits, goals and your plan live in Journey, stats in Progress, people in Community.
-  type Item = { icon: IconName; title: string; sub: string; href: string };
+  type Item = { icon: IconName; title: string; sub: string; href: string; accent?: boolean };
+  const premium = s.profile.premium;
+  const newPlayer = Object.keys(s.achievements).length < 6 && (!s.profile.joinedAt || daysBetween(dateKey(new Date(s.profile.joinedAt)), dateKey()) < 21);
   const groups: { title: string; items: Item[] }[] = [
     { title: 'You', items: [
+      { icon: 'crown', title: 'ASCEND Premium', sub: premium ? `${premium.plan === 'annual' ? 'Yearly' : 'Monthly'} · ${premium.willRenew === false ? 'ends' : 'renews'} ${prettyDate(premium.renews)}` : 'Insights, no limits, Sovereign items', href: premium ? '/subscription' : '/premium', accent: true },
       { icon: 'pen', title: 'My transformation', sub: 'Promise, proof, photos, letters', href: '/transformation' },
       { icon: 'user', title: 'Character', sub: 'Crest, title, frames, effects', href: '/character' },
       ...(spiritual ? [{ icon: 'heart' as IconName, title: 'Spiritual growth', sub: 'Private journey', href: '/spiritual' }] : []),
@@ -36,92 +38,63 @@ export default function Profile() {
       { icon: 'settings', title: 'Settings & privacy', sub: 'Sounds, privacy, account', href: '/settings' },
     ] },
   ];
-  const premium = s.profile.premium;
 
   return (
     <Screen tabs>
-      {/* Identity: your character, the same one Home and Character show. Tap for the character screen. */}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${s.profile.name || 'You'}, ${rank.name}. Open your character`} onPress={() => { tap(); router.push('/character'); }}>
-        <CharacterBanner height={210} pulseOn={total}>
-          <View style={{ flex: 1, justifyContent: 'space-between' }}>
-            <View style={{ gap: 6 }}>
-              <Eyebrow text={rank.name} />
-              <Txt v="displayM" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{s.profile.name || 'You'}</Txt>
-              {username && <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>@{username}</Txt>}
-            </View>
-            <Txt v="bodyS" color={colors.textTertiary} numberOfLines={2}>{paths.map((p) => p.name).join(' · ') || 'Your own path'}</Txt>
-          </View>
-        </CharacterBanner>
+      {/* Identity, small: your face, name and standing. The full character is one tap away; Home
+          already shows him large, so Profile doesn't repeat the banner. */}
+      <Pressable accessibilityRole="button" accessibilityLabel={`${s.profile.name || 'You'}, ${rank.name}, level ${lv.level}. Open your character`} onPress={() => { tap(); router.push('/character'); }}
+        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingTop: 8, paddingBottom: 4, opacity: pressed ? 0.75 : 1 })}>
+        <PlayerAvatar size={72} />
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Txt v="displayM" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{s.profile.name || 'You'}</Txt>
+          <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>{[rank.name, `Level ${lv.level}`, username ? `@${username}` : null].filter(Boolean).join(' · ')}</Txt>
+        </View>
+        <Icon name="chevR" size={16} color={colors.textTertiary} />
       </Pressable>
 
-      {/* Three numbers and the road to the next level */}
-      <View style={{ gap: 14, padding: 16, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-        <Row>
-          {[
-            { v: String(lv.level), l: 'Level' },
-            { v: total.toLocaleString('en-US'), l: 'Total XP' },
-            { v: String(streak(s)), l: 'Day streak' },
-          ].map((x, i) => (
-            <View key={x.l} style={{ flex: 1, alignItems: 'center', gap: 2, borderLeftWidth: i ? 1 : 0, borderLeftColor: colors.borderSubtle }}>
-              <Txt v="hudL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 24, lineHeight: 28 }}>{x.v}</Txt>
-              <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{x.l}</Txt>
-            </View>
-          ))}
-        </Row>
-        <View style={{ gap: 6 }}>
-          <ProgressBar progress={lv.progress} height={6} />
-          <Row between gap={8}>
-            <Txt v="caption" color={colors.textSecondary} numberOfLines={1}>{lv.toNext.toLocaleString('en-US')} XP to level {lv.level + 1}</Txt>
-            <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{Math.round(lv.progress * 100)}%</Txt>
-          </Row>
-        </View>
-      </View>
+      {/* Lifetime numbers: no box, one hairline */}
+      <Row gap={0} style={{ borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, paddingVertical: 14 }}>
+        {[
+          { v: total.toLocaleString('en-US'), l: 'Total XP' },
+          { v: String(Math.max(s.bestStreak, streak(s))), l: 'Best streak' },
+          { v: String(Object.keys(s.achievements).length), l: 'Achievements' },
+        ].map((x) => (
+          <View key={x.l} style={{ flex: 1, gap: 2 }}>
+            <Txt v="hudM" numberOfLines={1}>{x.v}</Txt>
+            <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{x.l}</Txt>
+          </View>
+        ))}
+      </Row>
+      {paths.length > 0 && <Txt v="bodyS" color={colors.textTertiary} numberOfLines={2} style={{ marginTop: -4 }}>Paths: {paths.map((p) => p.name).join(' · ')}</Txt>}
 
-      <StarterMarks />
+      {/* The first marks are a beginner's path: only while they're still new here. */}
+      {newPlayer && <StarterMarks compact />}
 
       {s.arc && (
-        <Card>
+        <View style={{ gap: 10 }}>
           <Eyebrow text="My commitments" />
           {s.arc.rules.slice(0, 4).map((r) => (
             <Row key={r.id} gap={8}><Icon name="check" size={14} color={colors.steel} /><Txt v="bodyS" style={{ flex: 1 }}>{r.text}</Txt></Row>
           ))}
-        </Card>
+        </View>
       )}
 
-      {/* Premium: one compact row, never louder than your own progress */}
-      <Pressable accessibilityRole="button" accessibilityLabel={premium ? 'Manage ASCEND Premium' : 'See ASCEND Premium'} onPress={() => { tap(); router.push(premium ? '/subscription' : '/premium'); }}
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, opacity: pressed ? 0.85 : 1 })}>
-        <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="crown" size={20} color={colors.textOnAccent} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-          <Txt v="bodyMStrong" numberOfLines={1}>ASCEND Premium</Txt>
-          <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{premium ? `${premium.plan === 'annual' ? 'Yearly' : 'Monthly'} · renews ${prettyDate(premium.renews)}` : 'Unlimited habits and goals'}</Txt>
-        </View>
-        <View style={{ minHeight: 32, paddingHorizontal: 14, borderRadius: radius.pill, backgroundColor: premium ? colors.bgElevated : colors.accent, justifyContent: 'center' }}>
-          <Txt v="bodyS" numberOfLines={1} maxFontSizeMultiplier={1.15} color={premium ? colors.textPrimary : colors.textOnAccent} style={{ fontFamily: fonts.semibold }}>{premium ? 'Manage' : 'See Premium'}</Txt>
-        </View>
-      </Pressable>
-
-      {/* Settings-style groups: one card per group, rows divided by hairlines */}
+      {/* Settings-style groups: plain rows divided by hairlines */}
       {groups.map((g) => (
-        <View key={g.title} style={{ gap: 8 }}>
-          <Txt v="hudS" color={colors.textTertiary} style={{ paddingHorizontal: 4 }}>{g.title.toUpperCase()}</Txt>
-          <View style={{ borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }}>
-            {g.items.map((i, n) => (
-              <Pressable key={i.title} accessibilityRole="button" accessibilityLabel={i.title} accessibilityHint={i.sub} onPress={() => { tap(); router.push(i.href as never); }}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: pressed ? colors.bgElevated : 'transparent', borderTopWidth: n ? 1 : 0, borderTopColor: colors.borderSubtle })}>
-                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name={i.icon} size={17} color={colors.textPrimary} />
-                </View>
-                <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-                  <Txt v="bodyMStrong" numberOfLines={1}>{i.title}</Txt>
-                  <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{i.sub}</Txt>
-                </View>
-                <Icon name="chevR" size={16} color={colors.textTertiary} />
-              </Pressable>
-            ))}
-          </View>
+        <View key={g.title} style={{ marginTop: 8 }}>
+          <Txt v="hudS" color={colors.textSecondary} style={{ letterSpacing: 1.4, marginBottom: 4 }}>{g.title.toUpperCase()}</Txt>
+          {g.items.map((i) => (
+            <Pressable key={i.title} accessibilityRole="button" accessibilityLabel={i.title} accessibilityHint={i.sub} onPress={() => { tap(); router.push(i.href as never); }}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 60, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, opacity: pressed ? 0.6 : 1 })}>
+              <Icon name={i.icon} size={18} color={i.accent ? colors.steel : colors.textSecondary} />
+              <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+                <Txt v="bodyMStrong" numberOfLines={1}>{i.title}</Txt>
+                <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{i.sub}</Txt>
+              </View>
+              <Icon name="chevR" size={14} color={colors.textTertiary} />
+            </Pressable>
+          ))}
         </View>
       ))}
     </Screen>

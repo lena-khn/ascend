@@ -12,6 +12,10 @@
 // Always: never for Premium users, before sign-in, during onboarding or away from a main tab
 // screen; at most once per app session; never within `dismissCooldownMinutes` of a dismissal.
 // The daily count resets at local midnight.
+//
+// Guardrails (GUARDRAILS below) sit on top of every mode and can't be loosened from the server:
+// at most one popup per local day, nothing for 3 days after "Not now" or close, and nothing in the
+// first 2 days after joining. The server config can make it rarer, never more frequent.
 
 export type PromoMode = 'four_daily' | 'every_open' | 'custom';
 
@@ -32,10 +36,10 @@ export type PromoConfig = {
 
 export const DEFAULT_PROMO_CONFIG: PromoConfig = {
   enabled: true,
-  mode: 'four_daily',
-  maxPerDay: 4,
-  minGapMinutes: 180,
-  dismissCooldownMinutes: 60,
+  mode: 'custom',
+  maxPerDay: 1,
+  minGapMinutes: 20 * 60,
+  dismissCooldownMinutes: 3 * 24 * 60,
   delaySeconds: 4,
   sessionGapMinutes: 30,
 };
@@ -65,7 +69,12 @@ export type PromoContext = {
   shownThisSession: boolean;
   /** Purchases can be made (or tested) on this build. */
   canSell: boolean;
+  /** When this person finished onboarding (ms). New players get time to settle in first. */
+  joinedAt?: number;
 };
+
+/** Hard limits that apply in every mode, whatever the server says. */
+export const GUARDRAILS = { maxPerDay: 1, dismissQuietDays: 3, newPlayerDays: 2 } as const;
 
 export type PromoDecision = { show: true } | { show: false; reason: string };
 
@@ -132,6 +141,10 @@ export function decide(cfg: PromoConfig, stored: PromoState, ctx: PromoContext):
   if (ctx.busy) return no('busy');
   if (ctx.shownThisSession) return no('session');
   const s = rollDay(stored, ctx.now);
+  const DAY = 24 * 60 * MIN;
+  if (ctx.joinedAt !== undefined && ctx.now - ctx.joinedAt < GUARDRAILS.newPlayerDays * DAY) return no('new_player');
+  if (s.countToday >= GUARDRAILS.maxPerDay) return no('daily_cap');
+  if (s.lastDismissedAt !== null && ctx.now >= s.lastDismissedAt && ctx.now - s.lastDismissedAt < GUARDRAILS.dismissQuietDays * DAY) return no('cooldown');
   if (s.lastDismissedAt !== null && ctx.now - s.lastDismissedAt < cfg.dismissCooldownMinutes * MIN && ctx.now >= s.lastDismissedAt) return no('cooldown');
   const lim = limits(cfg);
   if (lim.maxPerDay !== null && s.countToday >= lim.maxPerDay) return no('daily_cap');

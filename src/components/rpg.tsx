@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { LinearGradient as LG } from 'expo-linear-gradient';
 
@@ -10,19 +10,48 @@ import { levelFromXp, rankFromXp, RANKS } from '@/lib/xp';
 import { colors, radius, tint } from '@/theme';
 import { duration, easing } from '@/theme/motion';
 
-/** Bar that animates to `progress` (0–1). Steel-blue fill (deep → light) unless `color` given. */
-export function ProgressBar({ progress, height = 8, color, style }: { progress: number; height?: number; color?: string; style?: StyleProp<ViewStyle> }) {
+/**
+ * Bar that animates to `progress` (0–1). Steel-blue fill (deep → light) unless `color` given.
+ * `level`: when it goes up, the bar fills to the end first and rolls over into the new level, instead
+ * of sliding backwards. `glintOn`: when this number rises (e.g. total XP), a soft band of light passes
+ * along the fill once, so a gain is seen where it lands. Both step aside for reduce motion.
+ */
+export function ProgressBar({ progress, height = 8, color, style, level, glintOn }: { progress: number; height?: number; color?: string; style?: StyleProp<ViewStyle>; level?: number; glintOn?: number }) {
   const reduce = useReducedMotion();
   const clamped = Math.max(0, Math.min(1, progress || 0));
   const p = useSharedValue(reduce ? clamped : 0);
   const w = useSharedValue(0);
-  useEffect(() => { p.value = reduce ? clamped : withTiming(clamped, { duration: duration.fill, easing: easing.standard }); }, [clamped, reduce, p]);
+  const g = useSharedValue(0);
+  const lastLevel = useRef(level);
+  const lastGlint = useRef(glintOn);
+  useEffect(() => {
+    const rolled = level !== undefined && lastLevel.current !== undefined && level > lastLevel.current;
+    lastLevel.current = level;
+    if (reduce) { p.value = clamped; return; }
+    p.value = rolled
+      ? withSequence(withTiming(1, { duration: duration.fill * 0.6, easing: easing.standard }), withTiming(0, { duration: 0 }), withDelay(120, withTiming(clamped, { duration: duration.fill, easing: easing.standard })))
+      : withTiming(clamped, { duration: duration.fill, easing: easing.standard });
+  }, [clamped, reduce, p, level]);
+  useEffect(() => {
+    const rose = glintOn !== undefined && lastGlint.current !== undefined && glintOn > lastGlint.current;
+    lastGlint.current = glintOn;
+    if (!rose || reduce) return;
+    g.value = 0;
+    g.value = withDelay(duration.fill * 0.5, withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }));
+  }, [glintOn, reduce, g]);
   // Slide a full-width fill in from the left (a transform: no layout pass per frame, unlike animating width).
   const fill = useAnimatedStyle(() => ({ opacity: w.value > 0 ? 1 : 0, transform: [{ translateX: (p.value - 1) * w.value }] }));
+  // The glint travels across the filled part only (it is a child of the fill, which clips it).
+  const glint = useAnimatedStyle(() => ({ opacity: g.value <= 0 || g.value >= 1 ? 0 : Math.sin(g.value * Math.PI), transform: [{ translateX: (1 - p.value) * w.value + (g.value * 1.2 - 0.2) * p.value * w.value }] }));
   return (
     <View onLayout={(e) => { w.value = e.nativeEvent.layout.width; }} style={[{ height, borderRadius: height / 2, backgroundColor: colors.bgRaised, overflow: 'hidden' }, style]}>
       <Animated.View style={[{ width: '100%', height, borderRadius: height / 2, overflow: 'hidden' }, fill]}>
         {color ? <View style={{ flex: 1, backgroundColor: color }} /> : <LG colors={[colors.steelDeep, colors.steel]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />}
+        {glintOn !== undefined && (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 56 }, glint]}>
+            <LG colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.85)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flex: 1 }} />
+          </Animated.View>
+        )}
       </Animated.View>
     </View>
   );

@@ -1,19 +1,17 @@
 import { router, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Keyboard, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Keyboard, Platform, Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { Button, Emblem, Row, success, tap, Txt } from '@/components/ui';
+import { Sheet } from '@/components/sheet';
+import { Button, Row, success, tap, Txt } from '@/components/ui';
 import { PREMIUM_BENEFITS, PREMIUM_PRICES } from '@/data/premium';
 import { BillingError, loadPlans, purchase, restore, type PlanOffer } from '@/lib/billing';
 import { decide, DEFAULT_PROMO_CONFIG, EMPTY_PROMO_STATE, PROMO_SCREENS, recordDismissed, recordShown, type PromoConfig, type PromoState } from '@/lib/promo-core';
 import { loadPromoConfig, loadPromoState, promoSession, savePromoState, sellMode, trackPromo } from '@/lib/promo';
 import { useAuth } from '@/lib/session';
 import { useApp } from '@/store/app';
-import { colors, gutter, radius, soft } from '@/theme';
-import { duration, easing } from '@/theme/motion';
+import { colors } from '@/theme';
 
 /**
  * The automatic Premium popup for Free users (rules: src/lib/promo-core.ts, settings: the
@@ -26,6 +24,7 @@ export function PremiumPromoHost() {
   const signedIn = auth.status === 'signedIn';
   const premium = useApp((s) => !!s.profile.premium);
   const onboarded = useApp((s) => s.profile.onboarded);
+  const joinedAt = useApp((s) => s.profile.joinedAt);
   const celebrating = useApp((s) => s.celebrations.length > 0);
   const pathname = usePathname();
   const sell = sellMode();
@@ -56,12 +55,14 @@ export function PremiumPromoHost() {
   useEffect(() => {
     if (!cfg || !stored.current || open) return;
     const check = () => decide(cfg, stored.current!, {
-      now: Date.now(), premium, signedIn, onboarded, canSell: sell !== null,
+      now: Date.now(), premium, signedIn, onboarded, canSell: sell !== null, joinedAt,
       onMainScreen: PROMO_SCREENS.has(pathname), busy: celebrating || Keyboard.isVisible(), shownThisSession: promoSession.shown(),
     });
     if (!check().show) return;
-    const t = setTimeout(() => {
+    const t = setTimeout(async () => {
       if (!check().show || promoSession.shown()) return;
+      // Never advertise something that can't be bought right now: Google Play must return the plan.
+      if (sell === 'play') { try { if (!(await loadPlans()).monthly) return; } catch { return; } if (!check().show || promoSession.shown()) return; }
       promoSession.markShown();
       stored.current = recordShown(stored.current!, Date.now());
       savePromoState(stored.current);
@@ -69,7 +70,7 @@ export function PremiumPromoHost() {
       setOpen(true);
     }, cfg.delaySeconds * 1000);
     return () => clearTimeout(t); // leaving the screen (or anything changing) cancels it
-  }, [cfg, loaded, open, premium, signedIn, onboarded, sell, pathname, celebrating]);
+  }, [cfg, loaded, open, premium, signedIn, onboarded, joinedAt, sell, pathname, celebrating]);
 
   const close = useCallback((how: string) => {
     setOpen(false);
@@ -94,9 +95,7 @@ export function PremiumPromoHost() {
 type SheetProps = { mode: PromoConfig['mode']; sell: 'play' | 'test'; premium: boolean; onClose: (how: string) => void };
 
 function PromoSheet({ mode, sell, premium, onClose }: SheetProps) {
-  const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
-  const reduce = useReducedMotion();
+  const [visible, setVisible] = useState(true);
   const [offer, setOffer] = useState<PlanOffer | undefined>();
   const [loadingPrice, setLoadingPrice] = useState(sell === 'play');
   const [busy, setBusy] = useState<null | 'buy' | 'restore'>(null);
@@ -115,32 +114,24 @@ function PromoSheet({ mode, sell, premium, onClose }: SheetProps) {
   // Became Premium some other way (restored on another screen, server sync): nothing left to sell.
   useEffect(() => { if (premium && !done && !busy) onClose('upgraded'); }, [premium, done, busy, onClose]);
 
-  // Android back button closes the popup rather than leaving the screen underneath.
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { if (!busy) onClose(done ? 'upgraded' : 'back'); return true; });
-    return () => sub.remove();
-  }, [busy, done, onClose]);
-
   const price = offer?.price ?? (sell === 'play' ? (loadingPrice ? '…' : null) : `$${PREMIUM_PRICES.monthly}`);
+  // Let the sheet animate out, then tell the host.
+  const leave = (how: string) => { setVisible(false); setTimeout(() => onClose(how), 180); };
+  const toPremium = () => { leave('upgraded'); router.push({ pathname: '/premium', params: { source: 'popup' } } as never); };
 
   const upgrade = async () => {
     trackPromo('upgrade_click', { mode });
-    // Development builds without billing: the full Premium sheet handles the (free) test purchase.
-    // Also used when Google Play couldn't return the plan here, so the sheet can show why.
-    if (sell === 'test' || !offer) {
-      onClose('upgraded');
-      router.push({ pathname: '/premium', params: { source: 'popup' } } as never);
-      return;
-    }
+    // Development builds without billing: the full Premium screen handles the (free) test purchase.
+    if (sell === 'test' || !offer) { toPremium(); return; }
     setBusy('buy'); setError(null);
     try {
       const e = await purchase('monthly', offer);
       if (e.premium) { trackPromo('subscribed', { mode, detail: 'monthly' }); success(); setDone(true); }
-      else setError('Google Play hasn’t confirmed the payment yet. Premium unlocks as soon as it does.');
+      else setError(`${store} hasn’t confirmed the payment yet. Premium switches on by itself as soon as it does.`);
     } catch (e) {
       const cancelled = e instanceof BillingError && e.code === 'cancelled';
       trackPromo(cancelled ? 'purchase_cancelled' : 'purchase_failed', { mode, detail: e instanceof BillingError ? e.code : 'error' });
-      if (!cancelled) setError((e as Error).message);
+      if (!cancelled) setError(`${(e as Error).message} You haven’t been charged.`);
     } finally { setBusy(null); }
   };
 
@@ -154,100 +145,48 @@ function PromoSheet({ mode, sell, premium, onClose }: SheetProps) {
     } catch (e) { setError((e as Error).message); } finally { setBusy(null); }
   };
 
-  const dismiss = (how: string) => { if (busy) return; tap(); onClose(done ? 'upgraded' : how); };
-  const compact = height < 700; // small phones: tighter spacing, benefit details hidden
-  const maxW = Math.min(width - Math.max(insets.left, insets.right, 12) * 2, 460);
+  if (done) {
+    return (
+      <Sheet visible={visible} onClose={() => leave('upgraded')} center icon="check" tone="success" eyebrow="Payment verified" title="Premium is active"
+        subtitle={`Premium Insights, unlimited habits and the Sovereign collection are unlocked on every phone you sign in to. Manage it any time in ${store} → Subscriptions.`}
+        footer={<Button label="Continue" onPress={() => leave('upgraded')} />} />
+    );
+  }
 
+  // One offer: a headline, three plain lines, one white button, then the store terms and quiet links.
   return (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 50 }} accessibilityViewIsModal>
-      <Animated.View entering={reduce ? undefined : FadeIn.duration(duration.base)} exiting={reduce ? undefined : FadeOut.duration(duration.fast)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay }}>
-        <Pressable style={{ flex: 1 }} onPress={() => dismiss('backdrop')} accessibilityRole="button" accessibilityLabel="Close Premium offer" />
-      </Animated.View>
-
-      <View pointerEvents="box-none" style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingTop: insets.top + 12, paddingBottom: Math.max(insets.bottom, 12) }}>
-        <Animated.View
-          entering={reduce ? undefined : FadeInDown.duration(duration.slow).easing(easing.enter)}
-          exiting={reduce ? undefined : FadeOutDown.duration(duration.base).easing(easing.exit)}
-          accessibilityRole="none"
-          style={[{ width: maxW, maxHeight: '100%', borderRadius: 28, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }, soft]}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => dismiss('close')} hitSlop={10}
-            style={{ position: 'absolute', top: 12, right: 12, zIndex: 2, width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
-            <Icon name="x" size={18} />
-          </Pressable>
-
-          {done ? (
-            <View style={{ padding: 24, paddingTop: 40, alignItems: 'center', gap: 12 }}>
-              <Emblem size={56} />
-              <Txt v="hudS" color={colors.success}>PAYMENT VERIFIED</Txt>
-              <Txt v="displayM" center>Welcome to Premium</Txt>
-              <Txt v="bodyM" color={colors.textSecondary} center>Everything in Premium is unlocked. Manage or cancel any time in {store} → Subscriptions.</Txt>
-              <Button label="Continue" onPress={() => onClose('upgraded')} style={{ alignSelf: 'stretch', marginTop: 8 }} />
-            </View>
-          ) : (
-            <>
-              <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: compact ? 20 : 28, paddingBottom: 8, gap: compact ? 12 : 16 }}>
-                <View style={{ alignItems: 'center', gap: compact ? 6 : 10 }}>
-                  <View style={{ width: compact ? 52 : 64, height: compact ? 52 : 64, borderRadius: 20, backgroundColor: colors.bgElevated, borderWidth: 1, borderColor: colors.glassBorder, alignItems: 'center', justifyContent: 'center' }}>
-                    <Emblem size={compact ? 32 : 40} />
-                  </View>
-                  <Txt v="hudS" color={colors.textSecondary}>ASCEND PREMIUM</Txt>
-                  <Txt v={compact ? 'headingL' : 'displayM'} center accessibilityRole="header">UNLOCK YOUR FULL POTENTIAL</Txt>
-                  <Txt v="bodyM" color={colors.textSecondary} center style={{ maxWidth: 320 }}>Take your transformation further with ASCEND Premium.</Txt>
-                </View>
-
-                <View style={{ gap: compact ? 8 : 10, padding: 14, borderRadius: radius.xxl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
-                  {PREMIUM_BENEFITS.map((b) => (
-                    <Row key={b.title} gap={12}>
-                      <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}><Icon name={b.icon} size={15} /></View>
-                      <View style={{ flex: 1, minWidth: 0 }}>
-                        <Txt v="bodyMStrong">{b.title}</Txt>
-                        {!compact && <Txt v="caption" color={colors.textTertiary}>{b.body}</Txt>}
-                      </View>
-                    </Row>
-                  ))}
-                </View>
-
-                <Row between style={{ paddingHorizontal: 4 }}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Txt v="bodyMStrong">Monthly</Txt>
-                    <Txt v="caption" color={colors.textTertiary}>Billed every month · cancel any time</Txt>
-                  </View>
-                  {price && (
-                    <Txt v="hudM" accessibilityLabel={`${price} per month`}>
-                      {price}<Txt v="caption" color={colors.textTertiary}>/month</Txt>
-                    </Txt>
-                  )}
-                </Row>
-              </ScrollView>
-
-              <View style={{ paddingHorizontal: gutter, paddingTop: 10, paddingBottom: 14, gap: 6, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
-                {error && <Txt v="bodyS" color={colors.danger} center>{error}</Txt>}
-                <Button label={busy === 'buy' ? 'Opening Google Play…' : 'Upgrade to Premium'} disabled={!!busy || (sell === 'play' && loadingPrice)} onPress={upgrade} />
-                <Row style={{ justifyContent: 'center', flexWrap: 'wrap' }} gap={2}>
-                  {sell === 'play' && (
-                    <Pressable onPress={doRestore} disabled={!!busy} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: 'center' }} accessibilityRole="button">
-                      <Txt v="bodyS" color={colors.textSecondary}>{busy === 'restore' ? 'Checking…' : 'Restore purchases'}</Txt>
-                    </Pressable>
-                  )}
-                  <Pressable onPress={() => { if (busy) return; trackPromo('upgrade_click', { mode, detail: 'all_plans' }); onClose('upgraded'); router.push({ pathname: '/premium', params: { source: 'popup' } } as never); }}
-                    disabled={!!busy} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: 'center' }} accessibilityRole="button">
-                    <Txt v="bodyS" color={colors.textSecondary}>See all plans</Txt>
-                  </Pressable>
-                  <Pressable onPress={() => dismiss('not_now')} disabled={!!busy} hitSlop={6} style={{ minHeight: 36, paddingHorizontal: 10, justifyContent: 'center' }} accessibilityRole="button">
-                    <Txt v="bodyS" color={colors.textSecondary}>Not now</Txt>
-                  </Pressable>
-                </Row>
-                <Txt v="caption" color={colors.textTertiary} center>
-                  {sell === 'test'
-                    ? 'Development build: no money is charged. '
-                    : 'No free trial. '}
-                  Billed monthly through {store}. Renews automatically until you cancel; cancel any time in {store} → Subscriptions and keep Premium until the paid period ends. Prices may vary by country.
-                </Txt>
-              </View>
-            </>
-          )}
-        </Animated.View>
+    <Sheet visible={visible} onClose={() => leave('close')} locked={!!busy} center eyebrow="ASCEND Premium"
+      title="See what’s really working" accessibilityLabel="ASCEND Premium"
+      footer={
+        <>
+          {error && <Txt v="bodyS" color={colors.danger} center>{error}</Txt>}
+          <Button label={busy === 'buy' ? `Opening ${store}…` : price ? `Continue · ${price} / month` : 'See Premium'} disabled={!!busy || (sell === 'play' && loadingPrice)} onPress={upgrade} />
+          <Txt v="caption" color={colors.textTertiary} center style={{ lineHeight: 16 }}>
+            {sell === 'test' ? 'Test purchase, no money is charged. ' : ''}Renews monthly through {store} until you cancel. Cancel any time and keep Premium to the end of the paid month.
+          </Txt>
+          <Row style={{ justifyContent: 'center', flexWrap: 'wrap' }} gap={0}>
+            <LinkText label="All plans" disabled={!!busy} onPress={() => { trackPromo('upgrade_click', { mode, detail: 'all_plans' }); toPremium(); }} />
+            {sell === 'play' && <LinkText label={busy === 'restore' ? 'Checking…' : 'Restore purchases'} disabled={!!busy} onPress={doRestore} />}
+            <LinkText label="Not now" disabled={!!busy} onPress={() => { tap(); leave('not_now'); }} />
+          </Row>
+        </>
+      }>
+      <View style={{ gap: 12, alignSelf: 'center' }}>
+        {PREMIUM_BENEFITS.slice(0, 3).map((b) => (
+          <Row key={b.id} gap={12}>
+            <Icon name="check" size={14} color={colors.steel} />
+            <Txt v="bodyM" color={colors.textSecondary}>{b.line}</Txt>
+          </Row>
+        ))}
       </View>
-    </View>
+    </Sheet>
+  );
+}
+
+function LinkText({ label, onPress, disabled }: { label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={6} accessibilityRole="button" style={{ minHeight: 32, paddingHorizontal: 10, justifyContent: 'center', opacity: disabled ? 0.5 : 1 }}>
+      <Txt v="caption" color={colors.textSecondary}>{label}</Txt>
+    </Pressable>
   );
 }

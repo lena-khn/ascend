@@ -25,6 +25,7 @@
     "expo-haptics": "~58.0.8",
     "expo-iap": "^6.5.1",
     "expo-image": "~58.0.18",
+    "expo-image-manipulator": "~58.0.16",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
@@ -65,9 +66,9 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs tests/db/xp-sources.test.mjs tests/db/usernames.test.mjs tests/db/streak-groups.test.mjs tests/db/telemetry.test.mjs",
+    "test:db": "node --test tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs tests/db/xp-sources.test.mjs tests/db/usernames.test.mjs tests/db/streak-groups.test.mjs tests/db/telemetry.test.mjs tests/db/points.test.mjs tests/db/social-home.test.mjs",
     "test:e2ee": "node --test tests/e2ee.test.ts tests/backup.test.ts",
-    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/play.test.ts tests/break.test.ts tests/auth.test.ts tests/net.test.ts tests/promo.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs tests/db/xp-sources.test.mjs tests/db/usernames.test.mjs tests/db/streak-groups.test.mjs tests/telemetry.test.ts tests/db/telemetry.test.mjs",
+    "test": "node --test tests/e2ee.test.ts tests/backup.test.ts tests/play.test.ts tests/break.test.ts tests/auth.test.ts tests/net.test.ts tests/claim.test.ts tests/test-data.test.ts tests/promo.test.ts tests/next-step.test.ts tests/db/community.test.mjs tests/db/e2ee-flow.test.mjs tests/db/extras.test.mjs tests/db/challenges.test.mjs tests/db/hardening.test.mjs tests/db/edits.test.mjs tests/db/billing.test.mjs tests/db/quit.test.mjs tests/db/promo.test.mjs tests/db/xp-sources.test.mjs tests/db/usernames.test.mjs tests/db/streak-groups.test.mjs tests/telemetry.test.ts tests/db/telemetry.test.mjs tests/db/points.test.mjs tests/db/social-home.test.mjs",
     "typecheck": "tsc --noEmit"
   },
   "private": true

@@ -1,0 +1,155 @@
+{
+  "id": "kael",
+  "size": [
+    1024,
+    1536
+  ],
+  "bones": [
+    {
+      "name": "root",
+      "pivot": [
+        470,
+        1500
+      ]
+    },
+    {
+      "name": "legs",
+      "parent": "root",
+      "pivot": [
+        470,
+        1500
+      ]
+    },
+    {
+      "name": "torso",
+      "parent": "root",
+      "pivot": [
+        465,
+        530
+      ]
+    },
+    {
+      "name": "cape",
+      "parent": "torso",
+      "pivot": [
+        650,
+        250
+      ]
+    },
+    {
+      "name": "head",
+      "parent": "torso",
+      "pivot": [
+        475,
+        238
+      ]
+    },
+    {
+      "name": "arm_r_upper",
+      "parent": "torso",
+      "pivot": [
+        335,
+        300
+      ]
+    },
+    {
+      "name": "arm_r_lower",
+      "parent": "arm_r_upper",
+      "pivot": [
+        310,
+        495
+      ]
+    },
+    {
+      "name": "arm_l_upper",
+      "parent": "torso",
+      "pivot": [
+        662,
+        360
+      ]
+    },
+    {
+      "name": "arm_l_lower",
+      "parent": "arm_l_upper",
+      "pivot": [
+        678,
+        548
+      ]
+    },
+    {
+      "name": "pauldron",
+      "parent": "torso",
+      "pivot": [
+        640,
+        300
+      ]
+    }
+  ],
+  "slots": [
+    {
+      "name": "cape",
+      "bone": "cape",
+      "attachment": "cape"
+    },
+    {
+      "name": "legs",
+      "bone": "legs",
+      "attachment": "legs"
+    },
+    {
+      "name": "head",
+      "bone": "head",
+      "attachment": "head"
+    },
+    {
+      "name": "eye_r",
+      "bone": "head",
+      "attachment": null
+    },
+    {
+      "name": "eye_l",
+      "bone": "head",
+      "attachment": null
+    },
+    {
+      "name": "mouth",
+      "bone": "head",
+      "attachment": null
+    },
+    {
+      "name": "torso",
+      "bone": "torso",
+      "attachment": "torso"
+    },
+    {
+      "name": "arm_l_lower",
+      "bone": "arm_l_lower",
+      "attachment": "arm_l_lower"
+    },
+    {
+      "name": "arm_l_upper",
+      "bone": "arm_l_upper",
+      "attachment": "arm_l_upper"
+    },
+    {
+      "name": "pauldron",
+      "bone": "pauldron",
+      "attachment": "pauldron"
+    },
+    {
+      "name": "arm_r_lower",
+      "bone": "arm_r_lower",
+      "attachment": "arm_r_lower"
+    },
+    {
+      "name": "hand_r",
+      "bone": "arm_r_lower",
+      "attachment": "hand_r"
+    },
+    {
+      "name": "arm_r_upper",
+      "bone": "arm_r_upper",
+      "attachment": "arm_r_upper"
+    }
+  ]
+}

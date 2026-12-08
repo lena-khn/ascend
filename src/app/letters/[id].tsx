@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Empty, Row, Screen, success, TopBar, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { dateKey, daysBetween, prettyDate } from '@/lib/dates';
 import { streak, totalXp, useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
@@ -13,8 +14,7 @@ import { colors, radius } from '@/theme';
 function confirm(run: () => void) {
   const t = 'Delete this letter?';
   const b = 'It and any attached photos are removed from this device.';
-  if (Platform.OS === 'web') { if (window.confirm(`${t}\n\n${b}`)) run(); return; }
-  Alert.alert(t, b, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: run }]);
+  ask({ title: t, body: b, confirm: 'Delete', destructive: true }).then((yes) => { if (yes) run(); });
 }
 
 /** A letter from your past self: sealed until its day, then opened beside the progress since. */

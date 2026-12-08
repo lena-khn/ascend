@@ -4,9 +4,10 @@ import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { TaskRow } from '@/components/rows';
-import { ProgressBar, Ring } from '@/components/rpg';
-import { Button, Card, Empty, Input, Screen, SectionHeader, success, tap, TopBar, Txt } from '@/components/ui';
-import { daysBetween, dateKey, prettyDate } from '@/lib/dates';
+import { ProgressBar } from '@/components/rpg';
+import { StreakWheel } from '@/components/streak-wheel';
+import { Button, Empty, Input, Screen, SectionHeader, success, tap, TopBar, Txt } from '@/components/ui';
+import { addDays, daysBetween, dateKey, prettyDate } from '@/lib/dates';
 import { useApp } from '@/store/app';
 import { colors, pillarColors, radius } from '@/theme';
 
@@ -22,20 +23,26 @@ export default function GoalDetail() {
   const pct = done / Math.max(1, g.milestones.length);
   const left = daysBetween(dateKey(), g.deadline);
   const tasks = s.tasks.filter((t) => t.goalId === g.id);
+  const start = dateKey(new Date(g.createdAt));
+  // Days worked on this goal: a task for it finished, or a habit in the same area done that day.
+  const worked = new Set<string>([
+    ...tasks.filter((t) => t.done && t.doneAt).map((t) => dateKey(new Date(t.doneAt!))),
+    ...s.habits.filter((h) => h.pillar === g.pillar && h.kind !== 'break' && !h.private).flatMap((h) => s.completions[h.id] ?? []),
+  ]);
 
   return (
     <Screen>
       <TopBar title="Goal" />
-      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-        <Ring progress={pct} size={96} color={color}><Txt v="hudM">{Math.round(pct * 100)}%</Txt></Ring>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Txt v="headingL">{g.title}</Txt>
-          <Txt v="bodyS" color={colors.textTertiary}>{g.completedAt ? 'Completed' : left >= 0 ? `${left} days left · ${prettyDate(g.deadline)}` : 'Past the deadline. Move it — that’s allowed.'}</Txt>
-          {g.why && <Txt v="bodyS" color={colors.textSecondary}>“{g.why}”</Txt>}
-        </View>
-      </Card>
+      <View style={{ gap: 6 }}>
+        <Txt v="displayM">{g.title}</Txt>
+        <Txt v="bodyS" color={colors.textTertiary}>{g.completedAt ? 'Completed' : left >= 0 ? `${left} days left · ${prettyDate(g.deadline)}` : 'Past the deadline. Move it — that’s allowed.'}</Txt>
+        {g.why && <Txt v="bodyM" color={colors.textSecondary}>“{g.why}”</Txt>}
+      </View>
 
-      <SectionHeader title="Milestones" action={`${done}/${g.milestones.length}`} />
+      <StreakWheel start={start} end={addDays(g.deadline, -1)} active={worked} />
+      <Txt v="caption" color={colors.textTertiary} center>A day lights up when you finish a task for this goal, or a habit in the same area.</Txt>
+
+      <SectionHeader title="Milestones" action={`${done}/${g.milestones.length} · ${Math.round(pct * 100)}%`} />
       <View style={{ gap: 8 }}>
         {g.milestones.map((m, i) => (
           <Pressable key={m.id} accessibilityRole="checkbox" accessibilityState={{ checked: m.done }} onPress={() => { if (!m.done) success(); else tap(); s.toggleMilestone(g.id, m.id); }}

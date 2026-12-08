@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { AREA_LABEL, ProofThumb, promiseStatus, StatBox } from '@/components/transformation';
 import { Button, Card, Chip, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { ACHIEVEMENTS } from '@/data/content';
 import { bookById } from '@/data/books';
 import { exerciseById } from '@/data/training';
@@ -20,8 +21,7 @@ type Tab = 'timeline' | 'body' | 'growth' | 'letters';
 type Entry = { key: string; date: string; at: number; icon: IconName; title: string; sub?: string; proof?: Proof; uri?: string; href?: string; area: 'body' | 'mind' | 'skills' | 'other' | 'milestone' };
 
 function confirm(title: string, body: string, ok: string, run: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${body}`)) run(); return; }
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: ok, style: 'destructive', onPress: run }]);
+  ask({ title, body, confirm: ok, destructive: true }).then((yes) => { if (yes) run(); });
 }
 
 /**

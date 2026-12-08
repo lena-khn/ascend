@@ -1,18 +1,18 @@
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Alert, Platform, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AREA_LABEL } from '@/components/transformation';
 import { Button, Card, Empty, Row, Screen, TopBar, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { prettyDate } from '@/lib/dates';
 import { useApp } from '@/store/app';
 import { colors, radius } from '@/theme';
 
 function confirm(title: string, body: string, run: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${body}`)) run(); return; }
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: run }]);
+  ask({ title, body, confirm: 'Delete', destructive: true }).then((yes) => { if (yes) run(); });
 }
 
 function Video({ uri }: { uri: string }) {

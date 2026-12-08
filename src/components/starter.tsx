@@ -9,15 +9,15 @@ import { Row, tap, Txt } from '@/components/ui';
 import { ACHIEVEMENTS, STARTER_ACHIEVEMENTS } from '@/data/content';
 import { levelFromXp } from '@/lib/xp';
 import { streak, totalXp, useApp } from '@/store/app';
-import { colors, radius, tint } from '@/theme';
+import { colors, tint } from '@/theme';
 
 type StarterId = (typeof STARTER_ACHIEVEMENTS)[number];
 const ICONS: Record<StarterId, IconName> = {
   'first-habit': 'plus', 'first-step': 'check', 'full-day': 'trophy', 'three-days': 'flame', 'week-strong': 'shield', 'first-level': 'bolt',
 };
-/** Each mark gets its own soft metal so the set reads as a collection, not six grey stars. */
+/** One metal for the whole set: the ASCEND steel. Six hues read as a sticker sheet, not a collection. */
 const TONES: Record<StarterId, string> = {
-  'first-habit': '#9CC28E', 'first-step': '#7FB8CC', 'full-day': '#D6B56A', 'three-days': '#D9A07A', 'week-strong': '#A69CD6', 'first-level': '#FFFFFF',
+  'first-habit': '#8FB0E8', 'first-step': '#8FB0E8', 'full-day': '#8FB0E8', 'three-days': '#8FB0E8', 'week-strong': '#8FB0E8', 'first-level': '#8FB0E8',
 };
 
 export type StarterMark = { id: StarterId; name: string; detail: string; earned: boolean; at?: number; progress: number; hint: string };
@@ -73,7 +73,7 @@ export function StarterMarks({ compact }: { compact?: boolean }) {
   if (compact && !next) return null; // all earned: Journey stays clean
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`First marks: ${got} of ${marks.length} earned. Open achievements`} onPress={() => { tap(); router.push('/achievements'); }}
-      style={({ pressed }) => ({ gap: 14, padding: 16, borderRadius: radius.xxl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, opacity: pressed ? 0.85 : 1 })}>
+      style={({ pressed }) => ({ gap: 14, paddingVertical: 4, opacity: pressed ? 0.7 : 1 })}>
       <Row between>
         <View style={{ flexShrink: 1 }}>
           <Txt v="hudS" color={colors.textSecondary}>YOUR FIRST MARKS</Txt>
@@ -81,20 +81,20 @@ export function StarterMarks({ compact }: { compact?: boolean }) {
         </View>
         <Icon name="chevR" size={16} color={colors.textTertiary} />
       </Row>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+      {compact && <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         {marks.map((m) => (
           <View key={m.id} style={{ flex: 1, alignItems: 'center' }} accessibilityLabel={`${m.name}: ${m.earned ? 'earned' : m.hint}`}>
-            <Medal id={m.id} earned={m.earned} size={compact ? 40 : 46} />
+            <Medal id={m.id} earned={m.earned} size={40} />
           </View>
         ))}
-      </View>
+      </View>}
       {next && (
         <View style={{ gap: 8, paddingTop: 2 }}>
           <View style={{ gap: 2 }}>
             <Txt v="bodyMStrong" numberOfLines={1}>Next: {next.name}</Txt>
             <Txt v="caption" color={colors.textTertiary} numberOfLines={2}>{next.hint}</Txt>
           </View>
-          <ProgressBar progress={next.progress} height={5} color={TONES[next.id]} />
+          <ProgressBar progress={next.progress} height={3} />
         </View>
       )}
       {!compact && (

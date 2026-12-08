@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react';
 import { Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
 import { fonts } from '@/theme';
 import { easing } from '@/theme/motion';
@@ -84,21 +84,8 @@ export function useOnTurnOn(on: boolean, at: number | undefined, play: () => voi
   }, [on, at, play]);
 }
 
-const SPARKS = 8;
-
-function Spark({ t, angle, color, radius }: { t: SharedValue<number>; angle: number; color: string; radius: number }) {
-  const st = useAnimatedStyle(() => {
-    const d = radius * (0.45 + 0.55 * t.value);
-    return {
-      opacity: t.value <= 0 ? 0 : 1 - t.value,
-      transform: [{ translateX: Math.cos(angle) * d }, { translateY: Math.sin(angle) * d }, { scale: 1 - 0.6 * t.value }],
-    };
-  });
-  return <Animated.View style={[{ position: 'absolute', width: 6, height: 6, borderRadius: 3, backgroundColor: color }, st]} />;
-}
-
 /**
- * A one-shot ring and spark burst, played when `fire` turns true (see useOnTurnOn; `at` is when).
+ * A one-shot ring that widens and fades, played when `fire` turns true (see useOnTurnOn; `at` is when).
  * Items that were already done stay still. Render it behind the element it frames.
  */
 export function Burst({ fire, at, color, size = 48 }: { fire: boolean; at?: number; color: string; size?: number }) {
@@ -111,13 +98,12 @@ export function Burst({ fire, at, color, size = 48 }: { fire: boolean; at?: numb
   }, [reduce, t]);
   useOnTurnOn(fire, at, play);
   const ring = useAnimatedStyle(() => ({
-    opacity: t.value <= 0 || t.value >= 1 ? 0 : 0.55 * (1 - t.value),
-    transform: [{ scale: 0.7 + 1.1 * t.value }],
+    opacity: t.value <= 0 || t.value >= 1 ? 0 : 0.4 * (1 - t.value),
+    transform: [{ scale: 0.9 + 0.5 * t.value }],
   }));
   return (
     <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={[{ position: 'absolute', width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color }, ring]} />
-      {Array.from({ length: SPARKS }, (_, i) => <Spark key={i} t={t} angle={(i / SPARKS) * Math.PI * 2 - Math.PI / 2} color={color} radius={size * 0.85} />)}
     </View>
   );
 }

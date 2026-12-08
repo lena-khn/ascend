@@ -6,6 +6,7 @@ import Svg, { Rect } from 'react-native-svg';
 import { Heatmap, TrendBars } from '@/components/habits';
 import { ACHIEVEMENTS } from '@/data/content';
 import { Icon, type IconName } from '@/components/icon';
+import { PremiumInsights } from '@/components/premium-insights';
 import { Card, Label, Row, Screen, tap, TopBar, Txt } from '@/components/ui';
 import { YearRing, type RingDay } from '@/components/year-ring';
 import { useYear } from '@/lib/year';
@@ -113,6 +114,8 @@ export default function Streaks() {
               <Consistency label="Last 30 days" pct={m.p ? Math.round((m.d / m.p) * 100) : 0} sub={`${m.d} of ${m.p} scheduled`} />
             </Row>
           </Card>
+
+          <PremiumInsights />
 
           {recent.length > 0 && (
             <Card style={{ gap: 10 }}>

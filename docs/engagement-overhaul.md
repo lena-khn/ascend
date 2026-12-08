@@ -180,3 +180,39 @@ testing on real Android/iPhone devices.
 
 Other players are shown with their own photo or initials, never with Kael: the character art is yours, and
 using one face for everyone would misrepresent real people.
+
+---
+
+## 8. "More fun, engaging and rewarding" pass (Dec 8 2026)
+
+The brief asked for a long list; most of it already existed and was kept as is (see the map below).
+This pass adds only the real gaps, and keeps Home calm: no new pop-ups on an ordinary tap, no
+randomness in rewards, nothing that punishes a missed day.
+
+| Change | Files | What it does |
+|---|---|---|
+| **Feedback ladder** | `src/lib/feedback.ts` (new), `src/lib/sound.ts`, `assets/sounds/{tick,unlock}.wav` (new, from `scripts/sounds/make-sounds.mjs`) | One `feel(moment)` per moment: habit check = light tap + soft glass tick; mission / day done = success + completion chime; milestone, path level, achievement = medium tap + two-note reward; find = same, louder; level / rank / boss = heavy-then-success double pulse + level-up sound; undo = selection tick, silent. Settings → Haptics and Sounds (with volume) still switch each half off. |
+| **Level bar** | `src/components/rpg.tsx` (`ProgressBar` `level`, `glintOn`), `src/components/hud.tsx` | On a level-up the Home bar fills to the end and rolls into the new level instead of sliding backwards; each XP gain sends one soft glint along the fill. Off under Reduce Motion. |
+| **Finds** (surprise cosmetics, transparent rules) | `src/data/cosmetics.ts` (`days` unlock, `FINDS`, `activeDays`), `src/store/app.ts` (`found`, `find` celebration), `src/components/celebrations.tsx`, `src/components/wardrobe.tsx`, `src/app/character.tsx`, `supabase/migrations/20261213000000_cosmetic_finds.sql` | Waystone frame (active day 7), Starlight aura (21), Low Tide backdrop (50), Hundred Days title (100). An active day is any day with real XP; days need not be in a row and are never lost. Revealed with a small card the first time; the rule and live progress are always listed in the wardrobe. Older saves that already passed a threshold get it quietly, so nobody gets a pile of pop-ups. Cosmetic only, never sold. |
+| **Coach line** | `src/lib/coach.ts` (new), `src/components/hud.tsx` | Day complete on Home now ends with one personal line built from real data, in the chosen tone: a skill path about to level ("Discipline is 40 XP from level 4 — Routine Builder."), what today trained, or this week's workouts. Between midnight and 5:00 it only ever says to sleep. |
+| **Fresh missions** | `src/lib/coach.ts` (`freshMissions`), `src/components/hud.tsx` | After the plan is done, up to two optional short missions from the player's own paths that were *not* trained today (least-trained this week first). They become ordinary to-dos (normal task XP rules and daily cap). Hidden within 90 minutes of bedtime, after 23:00, before 5:00, and once the daily XP cap is reached. Labelled "Optional — your day already counts." |
+| Lint | `src/components/onboarding.tsx` | Removed a duplicate `borderWidth` key (the later value already won). |
+
+**Already in ASCEND before this pass (kept):** +XP float from the tapped check, Home HUD and live XP
+bar, full-screen level / rank / boss / day-complete moments with Kael's clips, streak milestones,
+skill paths and nodes (`/tree`, Journey → Path), goals with milestones, daily / weekly / main / side /
+boss / event quests (`/quests`), challenge templates and friend challenges, events with dates,
+leagues and seasons with fair promotion, guilds, feed reactions and comments, cosmetics with level /
+rank / boss / points / premium unlocks, pause (1–7 days, streak safe), comeback mode, daily XP cap,
+private sensitive habits, sound volume, haptics and reduce-celebrations settings.
+
+**Verified:** typecheck, lint, `tests/db/points.test.mjs` (catalog matches the server, incl. finds).
+Screens checked at 390×844 in a throwaway headless browser on a fake signed-out profile (Home after a
+check, the find card, day-complete overlay, Home day complete with coach line and one fresh mission,
+wardrobe find sheet). Nothing was seeded in the shared Browser pane.
+
+**Not verified / still needs people and devices:** haptic patterns and the two new sounds on real
+Android and iPhone hardware (the web build has no haptics); whether the tick is pleasant after 30 taps
+(listen on device; regenerate with the script if not); whether fresh missions get used or ignored
+(add `fresh_mission_take` telemetry if wanted); character reactions on Home (needs the animated Kael
+rig to match the approved key art, see section 7).

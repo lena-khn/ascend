@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
-import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { PressScale } from '@/components/motion';
 import { Button, Card, IconTile, Row, tap, Txt, Label } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { BEFORE, currentRun, EMOTIONS, PEOPLE, PLACES, setbackMessage, type DayMark, type TriggerInfo } from '@/lib/break-core';
 import { addDays, dateKey, fromKey } from '@/lib/dates';
 import { useApp } from '@/store/app';
@@ -165,10 +166,7 @@ export function SetbackResponse({ habitId, trigger, onDone }: { habitId: string;
 
 /** Confirm a destructive action (works on web too). */
 export function confirmDelete(title: string, body: string, run: () => void, action = 'Delete') {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}
-
-${body}`)) run(); return; }
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: action, style: 'destructive', onPress: run }]);
+  ask({ title, body, confirm: action, destructive: true }).then((yes) => { if (yes) run(); });
 }
 
 /** Build good habits, break bad ones: the way into Break Bad Habits, with the urge button one tap away. */

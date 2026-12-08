@@ -125,8 +125,8 @@ export type Comment = { id: number; user_id: string; name: string; body: string;
 export const postActivity = (kind: string, body: string, data: Record<string, unknown> = {}, visibility: 'public' | 'friends' = 'friends') =>
   rpc<number | null>('post_activity', { p_kind: kind, p_body: body, p_data: data, p_visibility: visibility });
 /** Posts people write. */
-export const createPost = (kind: PostKind, body: string, visibility: Visibility, media: string[] = [], sharedFrom: number | null = null) =>
-  rpc<number>('post_create', { p_kind: kind, p_body: body, p_visibility: visibility, p_media: media, p_shared_from: sharedFrom, p_data: {} });
+export const createPost = (kind: PostKind, body: string, visibility: Visibility, media: string[] = [], sharedFrom: number | null = null, data: Record<string, unknown> = {}) =>
+  rpc<number>('post_create', { p_kind: kind, p_body: body, p_visibility: visibility, p_media: media, p_shared_from: sharedFrom, p_data: data });
 export const fetchFeed = (filter: FeedFilter = 'all', before: string | null = null, limit = 30) => rpc<Activity[]>('feed', { p_filter: filter, p_before: before, p_limit: limit, p_item: null });
 export const fetchPost = async (id: number) => (await rpc<Activity[]>('feed', { p_filter: 'item', p_before: null, p_limit: 1, p_item: id }))[0] ?? null;
 export async function deletePost(id: number) {
@@ -155,6 +155,45 @@ export function liveFeed(me: string, onNew: (id: number, author: string) => void
     .subscribe();
   return () => { client.removeChannel(ch); };
 }
+/**
+ * Calls a function added by a newer migration. If the server doesn't have it yet, returns `fallback`
+ * instead of failing, so the screens keep working (without that one feature) on an older backend.
+ */
+/** False once we learn the server doesn't have the saved-posts migration yet (bookmarks are then hidden). */
+export const socialFeatures = { saves: true };
+async function rpcSoft<T>(fn: string, args: Record<string, unknown>, fallback: T): Promise<T> {
+  if (!supabase) return fallback;
+  const { data, error } = await supabase.rpc(fn, args);
+  if (error) { if (error.code === 'PGRST202' || error.code === '42883') { if (fn === 'feed_extras' || fn === 'saved_posts') socialFeatures.saves = false; return fallback; } throw new Error(error.message); }
+  return (data ?? fallback) as T;
+}
+
+/** Screens showing posts listen here, so a post made or deleted elsewhere shows up at once. */
+const postListeners = new Set<() => void>();
+export const onPostsChanged = (fn: () => void) => { postListeners.add(fn); return () => { postListeners.delete(fn); }; };
+export const postsChanged = () => postListeners.forEach((fn) => fn());
+
+// ---- Saved posts, comment previews, profiles (migration 20261214000000_social_home) ---------------
+export type CommentPreview = { id: number; user_id: string; name: string; body: string };
+export type FeedExtras = Record<number, { saved: boolean; previews: CommentPreview[] }>;
+/** Saved flag and the newest two comments for a page of posts. Empty when the server is older. */
+export async function fetchFeedExtras(ids: number[]): Promise<FeedExtras> {
+  if (!ids.length) return {};
+  const rows = await rpcSoft<{ id: number; saved: boolean; previews: CommentPreview[] }[]>('feed_extras', { p_ids: ids.slice(0, 60) }, []);
+  return Object.fromEntries(rows.map((r) => [Number(r.id), { saved: r.saved, previews: r.previews ?? [] }]));
+}
+export const savePost = (id: number, on: boolean) => rpc<boolean>('post_save', { p_id: id, p_on: on }).then((r) => { track('post_save', { on }); return r; });
+export const fetchSaved = () => rpcSoft<Activity[]>('saved_posts', { p_limit: 60 }, []);
+/** Someone's posts for their profile grid (only what you're allowed to see). */
+export const fetchUserPosts = (user: string, before: string | null = null) => rpcSoft<Activity[] | null>('user_posts', { p_user: user, p_before: before, p_limit: 30 }, null);
+export type ProfileStats = { posts: number; followers: number; following: number; friends: number };
+export const fetchProfileStats = async (user: string) => (await rpcSoft<ProfileStats[]>('profile_stats', { p_user: user }, []))[0] ?? null;
+
+// ---- Group overview (welcome page) --------------------------------------------------------------
+export type RoomOverview = { members: number; new_this_week: number; newcomers: { user_id: string; name: string; joined_at: string }[]; my_joined_at: string | null; can_announce: boolean;
+  announcement: { id: number; user_id: string; name: string; body: string; created_at: string } | null };
+export const fetchRoomOverview = async (room: string) => (await rpcSoft<RoomOverview[]>('room_overview', { cid: room }, []))[0] ?? null;
+
 export const fetchComments = (activityId: number) => rpc<Comment[]>('activity_comments_for', { p_activity: activityId });
 export async function addComment(me: string, activityId: number, body: string, parentId: number | null = null) {
   if (!supabase) return false;
@@ -250,7 +289,7 @@ export const fetchRoomMembers = (room: string) => rpc<RoomMember[]>('room_member
 // ---- My settings ---------------------------------------------------------------------------------
 export type MyProfile = { id: string; name: string; username: string | null; country: string | null; bio: string; private_profile: boolean; share_stats: boolean; dm_policy: 'everyone' | 'friends' | 'nobody';
   show_online: boolean; read_receipts: boolean; typing_indicators: boolean; interests: string[]; notify_prefs: Record<string, boolean>; role: 'member' | 'moderator' | 'admin'; push_enabled: boolean; push_messages: boolean; avatar_path: string | null; share_achievements?: boolean;
-  quiet_start?: string | null; quiet_end?: string | null; time_zone?: string | null };
+  quiet_start?: string | null; quiet_end?: string | null; time_zone?: string | null; mention_policy?: 'everyone' | 'friends' | 'nobody' };
 export const fetchMyProfile = async () => (await rpc<MyProfile[]>('my_profile'))[0] ?? null;
 let myProfileCache: Promise<MyProfile | null> | null = null;
 /** Cached own settings (typing indicator / read receipt switches used by chat screens). */
@@ -268,6 +307,8 @@ export async function saveMyProfile(me: string, patch: Partial<Omit<MyProfile, '
 export type UsernameStatus = 'available' | 'taken' | 'reserved' | 'invalid' | 'yours';
 /** Whether a username is free (checked on the server, which sees every account, including private ones). */
 export const usernameAvailable = (u: string) => rpc<UsernameStatus>('username_available', { u });
+/** Same check before an account exists (sign-up). Never says who has a name. */
+export const usernameFree = (u: string) => rpc<Exclude<UsernameStatus, 'yours'>>('username_free', { u });
 
 // ---- Friends extras ------------------------------------------------------------------------------
 export const removeFriend = (id: string) => rpc('friend_remove', { other: id });

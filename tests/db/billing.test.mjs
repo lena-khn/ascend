@@ -127,7 +127,9 @@ describe('fair by design', () => {
        where n.nspname in ('public', 'private')
          and (p.prosrc ilike '%entitlement%' or p.prosrc ilike '%play_purchases%' or p.prosrc ilike '%premium_active%')`);
     // check_promo_event: Premium popup analytics only accepts a 'subscribed' row for a verified entitlement.
-    const allowed = new Set(['billing_apply_play', 'billing_token_owner', 'billing_mark_acknowledged', 'entitlement_refresh', 'premium_active', 'check_promo_event']);
+    // points_status / set_look / avatar_info: Premium cosmetics only (may a Premium aura be shown?). Points come
+    // from verified XP alone (private.points_earned never reads Premium; see points.test.mjs).
+    const allowed = new Set(['billing_apply_play', 'billing_token_owner', 'billing_mark_acknowledged', 'entitlement_refresh', 'premium_active', 'check_promo_event', 'points_status', 'set_look', 'avatar_info']);
     assert.deepEqual(rows.map((r) => r.proname).filter((n) => !allowed.has(n)), []);
   });
 });

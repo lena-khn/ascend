@@ -5,7 +5,7 @@ import Svg, { Circle, Defs, G, LinearGradient as SvgGradient, Path, Polygon, Sto
 import { ProgressBar } from '@/components/rpg';
 import { EaglePaths } from '@/components/eagle';
 import { Row, tap, Txt } from '@/components/ui';
-import { COSMETICS } from '@/data/cosmetics';
+import { auraOf, cosmeticById } from '@/data/cosmetics';
 import { pathStats } from '@/data/paths';
 import { levelFromXp, RANKS } from '@/lib/xp';
 import { rankOf, totalXp, useApp } from '@/store/app';
@@ -45,19 +45,26 @@ export function Crest({ stage, size = 96, frame = colors.borderStrong, effect = 
   );
 }
 
-/** Everything the character card needs, from real progress. */
+/**
+ * Everything the character card needs, from real progress. Premium items fall back to the free
+ * default while Premium isn't active (they come back when it is); items bought with points stay.
+ */
 export function useCharacter() {
   const s = useApp();
   const total = totalXp(s);
   const lv = levelFromXp(total);
   const rk = rankOf(s);
-  const pick = (id: string) => COSMETICS.find((c) => c.id === id);
+  const premium = !!s.profile.premium;
+  const pick = (id?: string) => { const c = cosmeticById(id); return c && (c.unlock.by !== 'premium' || premium) ? c : undefined; };
   const frame = pick(s.character.frame)?.value ?? colors.borderStrong;
   const bg = (pick(s.character.background)?.value ?? '#161616,#050505').split(',') as [string, string];
-  const effect = Number(pick(s.character.effect)?.value ?? 0);
+  const aura = pick(s.character.effect) ? auraOf(s.character.effect) : auraOf('fx-none');
+  const effect = aura.strength;
   const title = pick(s.character.title)?.name ?? 'The Initiate';
+  const animation = (pick(s.character.animation)?.value ?? 'breath') as 'breath' | 'pulse' | 'sweep';
+  const character = pick(s.character.character) ?? cosmeticById('char-kael')!;
   const paths = pathStats(s).filter((p) => !p.private).sort((a, b) => b.xp - a.xp);
-  return { s, total, lv, rk, frame, bg, effect, title, paths, name: s.profile.name || 'Player' };
+  return { s, total, lv, rk, frame, bg, effect, auraColor: aura.color, animation, character, title, paths, premium, name: s.profile.name || 'Player' };
 }
 
 /** The main character card: crest, name, title, rank, level and XP. */

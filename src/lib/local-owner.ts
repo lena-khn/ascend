@@ -9,10 +9,15 @@
 //     letters, Break Bad Habits) is lost, because it is restored when that account signs in again,
 //   * signing in as a different account than the one that owns the local progress stashes it first,
 //   * sync never uploads unless the local progress belongs to the signed-in account (`ownsLocal`).
-// Progress made before signing in at all (owner = none) is claimed by the first account that signs in,
-// exactly as before.
+// Progress made before signing in at all (owner = none) is claimed by the account that signs in only if
+// that account has no backup yet (a new account). If it has one, the account's own progress wins and
+// what was on the phone is set aside: signing in must never replace someone's real progress with
+// whatever happened to be on the device. Nothing is claimed until the backup has actually been read, so
+// a bad connection can't make an existing account look new (src/lib/claim-core.ts).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { claimAction, type Cloud } from '@/lib/claim-core';
+import { removeTestData } from '@/lib/test-data';
 import { useApp } from '@/store/app';
 
 const OWNER_KEY = 'ascend-owner';
@@ -51,7 +56,7 @@ async function unstash(uid: string): Promise<boolean> {
   const raw = await AsyncStorage.getItem(STASH(uid)).catch(() => null);
   if (!raw) return false;
   try {
-    useApp.setState({ ...(JSON.parse(raw) as object), celebrations: [] } as never);
+    useApp.setState({ ...removeTestData(JSON.parse(raw) as object), celebrations: [] } as never);
   } catch {
     return false;
   }
@@ -59,33 +64,38 @@ async function unstash(uid: string): Promise<boolean> {
   return true;
 }
 
+/** Put progress that isn't any account's to one side on this phone, and clear the screen. */
+async function setAside() {
+  await AsyncStorage.setItem(STASH('signed-out'), JSON.stringify(localState()));
+  useApp.getState().resetAll();
+}
+
 /**
  * Make sure the local progress belongs to `uid` before anything is restored or uploaded.
- * Runs once per sign-in (see restoreOnce in src/lib/sync.ts).
+ * Runs once per sign-in (see restoreOnce in src/lib/sync.ts). `readCloud` reads the account's backup and
+ * throws when it can't; then nothing is claimed, so nothing is uploaded until a later try succeeds.
  */
-export async function claimLocal(uid: string) {
+export async function claimLocal(uid: string, readCloud: () => Promise<Cloud>) {
   const cur = await readOwner();
-  if (cur === uid) return;
-  if (cur && cur !== uid) {
+  if (cur === uid && hasProgress()) return;
+  if (cur) {
     // Someone else's progress is on screen: put it away for them, start clean for this account.
-    await stash(cur);
-    useApp.getState().resetAll();
+    // (Same account with an empty phone: check its backup again before anything new counts as its own.)
+    if (cur !== uid) { await stash(cur); useApp.getState().resetAll(); }
+    await writeOwner(null);
   }
+  const cloud = await readCloud();
   // This account's own progress from an earlier session on this phone comes back first. If someone
   // also started fresh progress while logged out, that is kept aside on the phone, never mixed in
   // and never uploaded over the account's real progress.
   const saved = !!(await AsyncStorage.getItem(STASH(uid)).catch(() => null));
-  if (saved && hasProgress()) {
-    await AsyncStorage.setItem(STASH('signed-out'), JSON.stringify(localState()));
-    useApp.getState().resetAll();
+  const legacy = await AsyncStorage.getItem(LEGACY_SYNCED_KEY).catch(() => null);
+  if (hasProgress()) {
+    if (saved || claimAction(localState(), cloud, !!legacy) === 'setAside') await setAside();
+    // The old per-phone "already synced" list only ever described this progress, so it moves with it.
+    else if (legacy && !(await AsyncStorage.getItem(SYNCED_KEY(uid)))) await AsyncStorage.setItem(SYNCED_KEY(uid), legacy);
   }
   if (!hasProgress()) await unstash(uid);
-  else if (!cur) {
-    // Progress made before signing in: it becomes this account's, as before. The old per-phone
-    // "already synced" list only ever described this progress, so it moves with it.
-    const legacy = await AsyncStorage.getItem(LEGACY_SYNCED_KEY).catch(() => null);
-    if (legacy && !(await AsyncStorage.getItem(SYNCED_KEY(uid)))) await AsyncStorage.setItem(SYNCED_KEY(uid), legacy);
-  }
   await AsyncStorage.removeItem(LEGACY_SYNCED_KEY).catch(() => {});
   await writeOwner(uid);
 }
@@ -95,9 +105,11 @@ export async function claimLocal(uid: string) {
  * survive), then clear the screen for whoever uses the phone next. Call only after the final sync.
  */
 export async function releaseLocal(uid: string) {
-  await readOwner();
+  const mine = (await readOwner()) === uid;
   await writeOwner(null); // first: sync stops uploading immediately (ownsLocal is false)
-  await stash(uid);
+  // Never claimed (the backup couldn't be read): it isn't known to be this account's, so don't file it as theirs.
+  if (mine) await stash(uid);
+  else if (hasProgress()) await setAside();
   useApp.getState().resetAll();
 }
 

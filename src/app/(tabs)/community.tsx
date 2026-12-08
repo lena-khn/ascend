@@ -1,37 +1,37 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Hub as ChallengesHub } from '@/components/community/challenges';
-import { Groups as GroupsTab } from '@/components/community/groups';
-import { People } from '@/components/community/people';
+import { Discover, type DiscoverView } from '@/components/community/discover';
 import { CommunityHome } from '@/components/community/home';
 import { Inbox } from '@/components/community/messages';
-import { Rankings } from '@/components/community/rankings';
+import { ProfileView } from '@/components/community/profile-view';
 import { Icon, type IconName } from '@/components/icon';
-import { Segmented, SignedIn } from '@/components/social';
-import { Button, Card, Label, Row, Screen, tap, Txt } from '@/components/ui';
+import { SignedIn } from '@/components/social';
+import { Label, Screen, tap, Txt } from '@/components/ui';
 import * as chat from '@/lib/chat';
 import { fetchFriends, fetchNotes, subscribeNotes, useLoad } from '@/lib/social';
-import { colors, fonts, radius } from '@/theme';
 import { track } from '@/lib/telemetry';
+import { colors, fonts, radius } from '@/theme';
 
-// Five plain sections, always in the same place, each one tap away. Nothing hides behind header icons.
+// Instagram's five places, in the same order: Home · Discover · Create · Messages · Profile.
+// Create isn't a page here — like Instagram's +, it opens the post editor.
 const TABS = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'discover', label: 'Discover', icon: 'search' },
-  { id: 'messages', label: 'Messages', icon: 'message' },
-  { id: 'challenges', label: 'Challenges', icon: 'flag' },
-  { id: 'rankings', label: 'Rankings', icon: 'trophy' },
+  { id: 'create', label: 'Create', icon: 'plus' },
+  { id: 'messages', label: 'Messages', icon: 'send' },
+  { id: 'profile', label: 'Profile', icon: 'user' },
 ] as const satisfies readonly { id: string; label: string; icon: IconName }[];
-type Section = (typeof TABS)[number]['id'];
-const isSection = (s: unknown): s is Section => TABS.some((x) => x.id === s);
-type Find = 'find' | 'friends' | 'requests' | 'groups';
+type Section = Exclude<(typeof TABS)[number]['id'], 'create'>;
+const SECTIONS: Section[] = ['home', 'discover', 'messages', 'profile'];
+const isSection = (s: unknown): s is Section => SECTIONS.includes(s as Section);
+const VIEWS: DiscoverView[] = ['requests', 'friends', 'groups', 'challenges', 'rankings'];
 
 /**
- * Community, simply: Home (what your people are doing) · Discover (people and groups) · Messages ·
- * Challenges · Rankings. Uses the app's one shared login. `?s=discover` (etc.) opens a section; old
- * links still work: `?s=groups` and `?s=discover&tab=groups` open Discover → Groups, `?s=chats` Messages.
+ * Community, simply: the same five places as Instagram, always in the same spot, one tap each. Uses the
+ * app's one login. Links: `?s=discover` (etc.) opens a section; `&v=groups|challenges|rankings|friends|requests`
+ * a part of Discover. Old links still work (`?s=chats`, `?s=groups`, `?s=challenges`, `?s=rankings`).
  */
 export default function Community() {
   return (
@@ -41,17 +41,30 @@ export default function Community() {
   );
 }
 
-function Count({ n }: { n: number }) {
+function Count({ n, dot }: { n: number; dot?: boolean }) {
   if (!n) return null;
-  return <View style={{ position: 'absolute', top: -5, right: -9, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: colors.bgBase }}><Txt v="caption" color={colors.textOnAccent} style={{ fontSize: 9, lineHeight: 12 }}>{n > 99 ? '99+' : n}</Txt></View>;
+  if (dot) return <View style={[s.dot]} />;
+  return <View style={s.count}><Txt v="caption" color={colors.textOnAccent} style={{ fontSize: 9, lineHeight: 12, fontWeight: '700' }}>{n > 99 ? '99+' : n}</Txt></View>;
 }
 
 function Hub({ me }: { me: string }) {
-  const params = useLocalSearchParams<{ s?: string; tab?: string }>();
-  const legacy = params.s === 'groups' || (params.s === 'discover' && params.tab === 'groups');
-  const section: Section = legacy ? 'discover' : params.s === 'chats' ? 'messages' : isSection(params.s) ? params.s : 'home';
-  const [find, setFind] = useState<Find | null>(legacy ? 'groups' : null);
-  const go = (s: Section) => { tap(); track('community_section', { section: s }); router.setParams({ s, tab: undefined } as never); };
+  const params = useLocalSearchParams<{ s?: string; tab?: string; v?: string }>();
+  // Old links: groups / challenges / rankings now live inside Discover; chats is Messages.
+  const legacyView: DiscoverView | null = params.s === 'groups' || (params.s === 'discover' && params.tab === 'groups') ? 'groups'
+    : params.s === 'challenges' ? 'challenges' : params.s === 'rankings' ? 'rankings' : null;
+  const section: Section = legacyView ? 'discover' : params.s === 'chats' ? 'messages' : isSection(params.s) ? params.s : 'home';
+  const linked = legacyView ?? (VIEWS.includes(params.v as DiscoverView) ? (params.v as DiscoverView) : 'main');
+  const [view, setView] = useState<DiscoverView>(linked);
+  const [seenLink, setSeenLink] = useState(linked);
+  if (linked !== seenLink) { setSeenLink(linked); setView(linked); }
+
+  const go = (t: (typeof TABS)[number]['id']) => {
+    tap();
+    if (t === 'create') { track('community_section', { section: 'create' }); router.push('/post/new' as never); return; }
+    track('community_section', { section: t });
+    if (t === section && t === 'discover') setView('main'); // tapping Discover again goes back to its start, like Instagram
+    router.setParams({ s: t, tab: undefined, v: undefined } as never);
+  };
 
   // Live badges: unread chats + message requests, incoming friend requests, unread notifications.
   const inbox = useLoad(() => chat.inbox(me), [me]);
@@ -70,65 +83,59 @@ function Hub({ me }: { me: string }) {
   const requests = (friends.data ?? []).filter((f) => f.status === 'pending' && f.incoming).length;
   const unreadNotes = (notes.data ?? []).filter((n) => !n.read_at).length + liveNotes.filter((id) => !(notes.data ?? []).some((n) => n.id === id)).length;
   const badge: Partial<Record<Section, number>> = { messages: unreadDm, discover: requests };
-  // Discover opens on requests when someone is waiting, otherwise on search.
-  const view: Find = find ?? (requests ? 'requests' : 'find');
+  const title = section === 'home' ? 'Community' : section === 'discover' ? 'Discover' : section === 'messages' ? 'Messages' : 'Profile';
 
   return (
     <>
-      <Row between style={{ paddingTop: 4 }}>
-        <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>Community</Txt>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Notifications${unreadNotes ? `, ${unreadNotes} new` : ''}`} onPress={() => { tap(); router.push('/notifications'); }}
-          style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="bell" size={20} /><View style={{ position: 'absolute', top: 6, right: 6 }}><Count n={unreadNotes} /></View>
-        </Pressable>
-      </Row>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
+        <Txt v="displayM" numberOfLines={1} style={{ flexShrink: 1 }}>{title}</Txt>
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Notifications${unreadNotes ? `, ${unreadNotes} new` : ''}`} onPress={() => { tap(); router.push('/notifications'); }} style={s.headBtn}>
+            <Icon name="heart" size={20} /><View style={{ position: 'absolute', top: 7, right: 7 }}><Count n={unreadNotes} dot /></View>
+          </Pressable>
+        </View>
+      </View>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, gap: 2, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+      {/* The five places. Labels stay on: nobody has to guess what an icon means. */}
+      <View accessibilityRole="tablist" style={s.bar}>
         {TABS.map((t) => {
           const on = t.id === section;
-          const n = badge[t.id] ?? 0;
+          const n = t.id === 'create' ? 0 : badge[t.id as Section] ?? 0;
+          if (t.id === 'create') {
+            return (
+              <Pressable key={t.id} accessibilityRole="button" accessibilityLabel="Create a post" onPress={() => go('create')} style={s.tab}>
+                <View style={s.create}><Icon name="plus" size={18} color={colors.textOnAccent} strokeWidth={2.6} /></View>
+                <Label v="caption" allowFontScaling={false} numberOfLines={1} color={colors.textSecondary} style={{ fontSize: 10.5, fontFamily: fonts.medium }}>Create</Label>
+              </Pressable>
+            );
+          }
           return (
             <Pressable key={t.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${t.label}${n ? `, ${n} new` : ''}`} onPress={() => go(t.id)}
-              style={({ pressed }) => ({ flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54, paddingHorizontal: 1, borderRadius: radius.lg, backgroundColor: on ? colors.accent : pressed ? colors.bgElevated : 'transparent' })}>
+              style={({ pressed }) => [s.tab, pressed && { opacity: 0.7 }]}>
               <View>
-                <Icon name={t.icon} size={18} color={on ? colors.textOnAccent : colors.textSecondary} strokeWidth={on ? 2.2 : 1.8} />
-                <Count n={n} />
+                <Icon name={t.icon} size={21} color={on ? colors.textPrimary : colors.textTertiary} strokeWidth={on ? 2.3 : 1.8} />
+                <View style={{ position: 'absolute', top: -5, right: -9 }}><Count n={n} /></View>
               </View>
-              <Label v="caption" allowFontScaling={false} numberOfLines={1} color={on ? colors.textOnAccent : colors.textSecondary} style={{ fontSize: 10.5, fontFamily: on ? fonts.semibold : fonts.medium }}>{t.label}</Label>
+              <Label v="caption" allowFontScaling={false} numberOfLines={1} color={on ? colors.textPrimary : colors.textTertiary} style={{ fontSize: 10.5, fontFamily: on ? fonts.semibold : fonts.medium }}>{t.label}</Label>
+              <View style={{ height: 2, width: 18, borderRadius: 1, backgroundColor: on ? colors.steel : 'transparent' }} />
             </Pressable>
           );
         })}
       </View>
 
-      {section === 'home' && <CommunityHome me={me} goTo={(x) => go(x)} />}
-      {section === 'discover' && (
-        <>
-          {/* One selector: find people, your friends, requests waiting on you, groups. */}
-          <Segmented value={view} onChange={(f) => { setFind(f); track('discover_tab', { tab: f }); }}
-            items={[{ id: 'find', label: 'Find' }, { id: 'friends', label: 'Friends' }, { id: 'requests', label: requests ? `Requests ${requests}` : 'Requests' }, { id: 'groups', label: 'Groups' }] as const} />
-          {view !== 'groups' ? <People me={me} tab={view} /> : (
-            <>
-              <GroupsTab me={me} />
-              <Card onPress={() => router.push('/guilds' as never)} style={{ gap: 4 }}>
-                <Row gap={8}><Icon name="shield" size={16} color={colors.accentLight} /><Txt v="headingS">Guilds</Txt></Row>
-                <Txt v="bodyS" color={colors.textSecondary}>Small teams that climb the season rankings together.</Txt>
-              </Card>
-            </>
-          )}
-        </>
-      )}
-      {section === 'messages' && (
-        <>
-          <Inbox me={me} />
-        </>
-      )}
-      {section === 'challenges' && (
-        <>
-          <Button label="Create a challenge" icon="plus" kind="secondary" onPress={() => router.push('/event/new' as never)} />
-          <ChallengesHub />
-        </>
-      )}
-      {section === 'rankings' && <Rankings me={me} />}
+      {section === 'home' && <CommunityHome me={me} goTo={() => { setView('main'); router.setParams({ s: 'discover', v: undefined } as never); }} />}
+      {section === 'discover' && <Discover me={me} view={view} setView={(v) => { setView(v); }} requests={requests} />}
+      {section === 'messages' && <Inbox me={me} />}
+      {section === 'profile' && <ProfileView id={me} me={me} />}
     </>
   );
 }
+
+const s = StyleSheet.create({
+  headBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.bgElevated, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', paddingTop: 6, paddingBottom: 2, borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder },
+  tab: { flex: 1, minWidth: 0, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 56 },
+  create: { width: 34, height: 26, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  count: { minWidth: 17, height: 17, borderRadius: 9, backgroundColor: colors.steel, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4, borderWidth: 1.5, borderColor: colors.bgBase },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#FF5C7A', borderWidth: 1.5, borderColor: colors.bgBase },
+});

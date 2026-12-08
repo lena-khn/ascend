@@ -1,5 +1,11 @@
 # ASCEND Premium: Google Play billing setup
 
+## Status (8 Dec 2026)
+- **Not live yet.** The production `play-billing` function answers `billing_not_configured`: the Supabase secret `GOOGLE_PLAY_SERVICE_ACCOUNT` is missing (steps 4–5), so no purchase can be verified yet.
+- `eas.json` now sets `EXPO_PUBLIC_PLAY_BILLING=1` for the `preview` and `production` profiles, so step 8's flag is already done. Builds from now on show Google Play's real price and the Subscribe button **only if** Google Play returns the `ascend_premium` plan. Otherwise Premium says it isn't available yet and the Premium popup never appears.
+- Still yours to do: steps 1, 3, 4, 5 (secrets), 6 and 7. Then build, upload to Internal testing, and buy as a license tester.
+- iPhone: there is no App Store build or Apple In-App Purchase yet. iPhone shows "coming soon" and never sells.
+
 The code is ready. Premium stays **"coming soon"** in every build until you finish the steps below and
 build with `EXPO_PUBLIC_PLAY_BILLING=1`. Only you can do these steps, because they involve your Google
 accounts and payments profile. Never put the service-account key in the app or in git.

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Ascent } from '@/components/ascent';
 import { BreakEntry } from '@/components/break';
@@ -17,7 +17,7 @@ import { addDays, dateKey, dayShort, daysBetween, fromKey, prettyDate } from '@/
 import { isFlexible, scheduleLabel, statusOn } from '@/lib/habits';
 import { planDoneThisWeek, planState, planTitle, planWeek } from '@/lib/plan-setup';
 import { isDone, useApp } from '@/store/app';
-import { colors, pathColors, pillarColors, radius, tint } from '@/theme';
+import { colors, pathColors, pillarColors, radius } from '@/theme';
 
 const SECTIONS = [
   { id: 'path', label: 'Path', icon: 'crown' },
@@ -54,14 +54,14 @@ export default function Journey() {
         )}
       </Row>
 
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', padding: 4, borderRadius: radius.pill, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder }}>
+      {/* Sections as plain text tabs with an underline: quieter than a second pill bar under the tab bar. */}
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 22, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong }}>
         {SECTIONS.map((x) => {
           const on = x.id === section;
           return (
             <Pressable key={x.id} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={x.label} onPress={() => go(x.id)}
-              style={{ flex: 1, minWidth: 0, minHeight: 42, borderRadius: radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: on ? colors.accent : 'transparent' }}>
-              <Icon name={x.icon} size={15} color={on ? colors.textOnAccent : colors.textSecondary} />
-              <Label v="bodyMStrong" color={on ? colors.textOnAccent : colors.textSecondary}>{x.label}</Label>
+              style={{ minHeight: 44, justifyContent: 'center', borderBottomWidth: 2, borderColor: on ? colors.textPrimary : 'transparent', marginBottom: -StyleSheet.hairlineWidth }}>
+              <Label v="bodyMStrong" color={on ? colors.textPrimary : colors.textTertiary}>{x.label}</Label>
             </Pressable>
           );
         })}
@@ -110,13 +110,14 @@ function Habits() {
           const pct = p.length ? dn / p.length : 0;
           return (
             <Pressable key={d} onPress={() => { tap(); setDay(d); }} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${prettyDate(d)}, ${dn} of ${p.length} done`}
-              style={{ flex: 1, minWidth: 0, minHeight: 64, paddingVertical: 8, borderRadius: radius.lg, alignItems: 'center', gap: 4, backgroundColor: on ? colors.accent : colors.glassCard, borderWidth: 1, borderColor: on ? colors.accent : colors.glassBorder }}>
-              <Label v="caption" center color={on ? colors.textOnAccent : colors.textTertiary} style={{ alignSelf: 'stretch' }}>{d === today ? 'Today' : dayShort(d)}</Label>
-              <Txt v="hudM" color={on ? colors.textOnAccent : colors.textPrimary}>{fromKey(d).getDate()}</Txt>
+              style={{ flex: 1, minWidth: 0, minHeight: 64, paddingVertical: 8, borderRadius: radius.lg, alignItems: 'center', gap: 4, backgroundColor: on ? colors.bgRaised : 'transparent' }}>
+              <Label v="caption" center color={on ? colors.textPrimary : colors.textTertiary} style={{ alignSelf: 'stretch' }}>{d === today ? 'Today' : dayShort(d)}</Label>
+              <Txt v="hudM" color={on ? colors.textPrimary : colors.textSecondary}>{fromKey(d).getDate()}</Txt>
               <View style={{ height: 10, justifyContent: 'center' }}>
+                {/* One mark per day: a steel dot when everything was done, a short rail otherwise. */}
                 {p.length > 0 && pct >= 1
-                  ? <Icon name="check" size={11} color={on ? colors.textOnAccent : colors.success} strokeWidth={3} />
-                  : <View style={{ width: 18, height: 3, borderRadius: 2, backgroundColor: on ? tint('#000000', 0.15) : colors.bgRaised, overflow: 'hidden' }}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: on ? colors.textOnAccent : colors.accentLight }} /></View>}
+                  ? <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: colors.steel }} />
+                  : <View style={{ width: 16, height: 2, borderRadius: 1, backgroundColor: on ? colors.borderStrong : colors.bgRaised, overflow: 'hidden' }}><View style={{ width: `${pct * 100}%`, height: 2, backgroundColor: colors.steel }} /></View>}
               </View>
             </Pressable>
           );
@@ -150,8 +151,6 @@ function Habits() {
           </View>
         </>
       )}
-
-      <Txt v="caption" color={colors.textTertiary} center>Tap ✓ to complete · tap again to undo · tap a habit for its streak and calendar</Txt>
 
       {/* Paused and archived: still here, never lost */}
       {(g.paused.length > 0 || g.archived.length > 0 || s.routines.length > 0) && (

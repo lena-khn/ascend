@@ -3,13 +3,10 @@ import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import * as ImagePicker from 'expo-image-picker';
 
 import { Loading, PlayerAvatar, SignedIn } from '@/components/social';
 import { Button, Card, Chip, Input, Row, Screen, SectionHeader, Toggle, TopBar, Txt } from '@/components/ui';
 import { SKILL_PATHS as PATHS } from '@/data/paths';
-import { removeAvatar, uploadAvatar } from '@/lib/avatars';
-import { useApp } from '@/store/app';
 import { useAuth } from '@/lib/session';
 import { fetchBlocks, fetchMyProfile, saveMyProfile, unblockPlayer, useLoad, usernameAvailable, type MyProfile, type UsernameStatus } from '@/lib/social';
 import { colors } from '@/theme';
@@ -122,29 +119,12 @@ function Form({ me }: { me: string }) {
   );
 }
 
-/** Profile picture: visible wherever your profile is visible (hidden when private or blocked). */
+/** Your picture (photo or character) — edited on its own screen with crop, zoom and preview. */
 function PhotoPicker({ me, name }: { me: string; name: string }) {
-  const minor = useApp((s) => s.assessment?.age === '13–17'); // photo features are off for under-18s
-  const [v, setV] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  if (minor) return null;
-  const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.6, base64: true, exif: false });
-    const a = r.assets?.[0];
-    if (r.canceled || !a?.base64) return;
-    setBusy(true); setErr(null);
-    try { await uploadAvatar(me, a.base64); setV((x) => x + 1); } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
-  };
   return (
-    <View style={{ alignItems: 'center', gap: 8 }}>
-      <PlayerAvatar key={v} name={name || 'Me'} size={88} userId={me} hideLevel />
-      <Row gap={16}>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={pick}><Txt v="bodyMStrong" color={colors.accent}>{busy ? 'Uploading…' : 'Change picture'}</Txt></Pressable>
-        <Pressable accessibilityRole="button" disabled={busy} onPress={async () => { await removeAvatar(me); setV((x) => x + 1); }}><Txt v="bodyS" color={colors.textTertiary}>Remove</Txt></Pressable>
-      </Row>
-      {err && <Txt v="bodyS" color={colors.danger}>{err}</Txt>}
-    </View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Change profile picture" onPress={() => router.push('/profile-photo' as never)} style={{ alignItems: 'center', gap: 8 }}>
+      <PlayerAvatar name={name || 'Me'} size={88} userId={me} hideLevel />
+      <Txt v="bodyMStrong" color={colors.accentLight}>Change picture</Txt>
+    </Pressable>
   );
 }

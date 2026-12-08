@@ -1,111 +1,63 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Crest, useCharacter } from '@/components/character';
-import { PlayerPortrait } from '@/components/player-portrait';
-import { Segmented } from '@/components/social';
 import { Icon } from '@/components/icon';
 import { ProgressBar } from '@/components/rpg';
-import { Card, Eyebrow, Row, Screen, SectionHeader, tap, TopBar, Txt } from '@/components/ui';
-import { bossById } from '@/data/bosses';
+import { Card, Row, Screen, SectionHeader, TopBar, Txt } from '@/components/ui';
+import { ItemAction, ItemGrid, itemsOf, KindTabs, PointsCard, Showcase, useWardrobe } from '@/components/wardrobe';
 import { ACHIEVEMENTS } from '@/data/content';
-import { COSMETICS, isUnlocked, unlockProgress, unlockText, type CosmeticKind } from '@/data/cosmetics';
-import { RANKS } from '@/lib/xp';
-import { colors, radius, tint } from '@/theme';
+import { cosmeticById, COSMETICS, isUnlocked, type Cosmetic, type CosmeticKind } from '@/data/cosmetics';
+import { useAuth } from '@/lib/session';
+import { colors } from '@/theme';
 
-const KINDS: { id: CosmeticKind; label: string; key: 'frame' | 'background' | 'effect' | 'title' }[] = [
-  { id: 'title', label: 'Title', key: 'title' },
-  { id: 'frame', label: 'Frame', key: 'frame' },
-  { id: 'background', label: 'Background', key: 'background' },
-  { id: 'effect', label: 'Effect', key: 'effect' },
-];
-
-/** Your character: the crest card, what you've earned to wear, your attributes and records. */
+/**
+ * Your character: the showcase (with whatever you're previewing), your collection by category,
+ * equip in one tap, and how each locked item is earned. Points and Premium items open the shop flow
+ * right here; nothing changes until you press Equip, and nothing is bought without a confirmation.
+ */
 export default function Character() {
-  const c = useCharacter();
+  const auth = useAuth();
+  const me = auth.status === 'signedIn' ? auth.userId ?? null : null;
+  const w = useWardrobe(me);
+  const c = w.c;
   const s = c.s;
-  const [kind, setKind] = useState<CosmeticKind>('title');
-  const ctx = {
-    level: c.lv.level, rankIndex: c.rk.index, topPathLevel: Math.max(1, ...c.paths.filter((p) => p.xp > 0).map((p) => p.level)),
-    bosses: Object.entries(s.bosses).filter(([, r]) => r.wonAt).map(([id]) => id), achievements: Object.keys(s.achievements).length,
-  };
-  const key = KINDS.find((k) => k.id === kind)!.key;
+  const [kind, setKind] = useState<CosmeticKind>('effect');
+  const [sel, setSel] = useState<string | null>(null);
+  const selected = cosmeticById(sel);
+  const items = itemsOf(kind);
+  const owned = COSMETICS.filter((x) => isUnlocked(x, w.ctx)).length;
   const missionsDone = Object.values(s.completions).reduce((a, l) => a + l.length, 0);
   const goalsDone = s.goals.filter((g) => g.completedAt).length;
 
-  const { width } = useWindowDimensions();
-  const showH = Math.round(Math.min(width * 1.25, 520));
+  const select = (x: Cosmetic) => {
+    setSel(x.id);
+    w.setPreview((p) => ({ ...p, [x.kind]: x.id }));
+  };
 
   return (
     <Screen>
       <TopBar title="Character" />
+      <Showcase w={w} />
 
-      {/* The showcase: your character in the backdrop, light and frame you've equipped. */}
-      <View style={{ height: showH, borderRadius: radius.xxl, overflow: 'hidden', borderWidth: 1.5, borderColor: c.frame }}>
-        <LinearGradient colors={c.bg} style={StyleSheet.absoluteFill} />
-        <View style={{ position: 'absolute', top: -showH * 0.02, alignSelf: 'center' }}>
-          <PlayerPortrait height={showH * 1.12} aura={c.effect} base={c.bg[1]} fadeSides pulseOn={c.total} />
-        </View>
-        <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.75)', '#000000']} locations={[0, 0.5, 1]} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: showH * 0.42 }} />
-        <View style={{ position: 'absolute', left: 18, right: 18, bottom: 18, gap: 8 }}>
-          <Eyebrow text={c.title} />
-          <Txt v="displayL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{c.name}</Txt>
-          <Row gap={8}>
-            <Crest stage={c.rk.index} size={26} frame={c.frame} />
-            <Txt v="bodyMStrong" color={colors.textSecondary}>{c.rk.rank.name}</Txt>
-            <View style={{ flex: 1 }} />
-            <Txt v="hudS" color={colors.steel} style={{ letterSpacing: 1.4 }}>LV</Txt>
-            <Txt v="hudM">{c.lv.level}</Txt>
-          </Row>
-          <ProgressBar progress={c.lv.progress} height={6} />
-          <Row between>
-            <Txt v="caption" color={colors.textTertiary} style={{ fontVariant: ['tabular-nums'] }}>{c.total.toLocaleString('en-US')} XP total</Txt>
-            <Txt v="caption" color={colors.textSecondary}>{c.lv.toNext.toLocaleString('en-US')} to level {c.lv.level + 1}</Txt>
-          </Row>
-        </View>
-      </View>
-
-      <View style={{ flexDirection: 'row', borderRadius: radius.xl, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgSurface }}>
-        {[[String(missionsDone), 'Check-ins'], [String(ctx.achievements), 'Achievements'], [String(ctx.bosses.length), 'Bosses'], [String(goalsDone), 'Goals']].map(([v, l], i) => (
+      <View style={{ flexDirection: 'row', borderRadius: 14, borderWidth: 1, borderColor: colors.borderSubtle, backgroundColor: colors.bgSurface }}>
+        {[[`${c.total.toLocaleString('en-US')}`, 'Total XP'], [String(w.ctx.achievements), 'Achievements'], [String(w.ctx.bosses.length), 'Bosses'], [`${owned}/${COSMETICS.length}`, 'Collected']].map(([v, l], i) => (
           <View key={l} style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderLeftWidth: i ? 1 : 0, borderColor: colors.borderSubtle }}>
-            <Txt v="hudM">{v}</Txt><Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{l}</Txt>
+            <Txt v="hudM" numberOfLines={1} adjustsFontSizeToFit>{v}</Txt><Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{l}</Txt>
           </View>
         ))}
       </View>
 
+      <PointsCard w={w} signedIn={!!me} onShop={() => router.push('/shop' as never)} />
+
       <SectionHeader title="Customise" />
-      <Segmented items={KINDS.map((k) => ({ id: k.id, label: k.label }))} value={kind} onChange={setKind} />
-      <View style={{ gap: 8 }}>
-        {COSMETICS.filter((x) => x.kind === kind).map((x) => {
-          const got = isUnlocked(x, ctx);
-          const on = s.character[key] === x.id;
-          const p = unlockProgress(x, ctx);
-          return (
-            <Pressable key={x.id} disabled={!got} accessibilityRole="button" accessibilityLabel={`${x.name}. ${got ? (on ? 'Equipped' : 'Tap to equip') : `Locked. ${unlockText(x, (i) => RANKS[i].name, (id) => bossById(id)?.name ?? id)}`}`}
-              accessibilityState={{ selected: on, disabled: !got }} onPress={() => { tap(); s.setCharacter({ [key]: x.id }); }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, borderRadius: radius.lg, backgroundColor: on ? colors.accentSoft : colors.glassCard, borderWidth: 1, borderColor: on ? tint(colors.steel, 0.6) : colors.glassBorder, opacity: pressed ? 0.85 : 1 })}>
-              <View style={{ width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgElevated, opacity: got ? 1 : 0.5 }}>
-                {kind === 'frame' ? <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 3, borderColor: x.value }} />
-                  : kind === 'background' ? <LinearGradient colors={x.value.split(',') as [string, string]} style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 1, borderColor: colors.borderStrong }} />
-                    : <Icon name={kind === 'effect' ? 'sparkles' : 'crown'} size={18} color={got ? colors.steel : colors.textTertiary} />}
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                <Txt v="headingS" color={got ? colors.textPrimary : colors.textSecondary} numberOfLines={1}>{x.name}</Txt>
-                {got ? <Txt v="bodyS" color={on ? colors.steel : colors.textTertiary}>{on ? 'Equipped' : 'Tap to equip'}</Txt> : (
-                  <>
-                    <Txt v="bodyS" color={colors.textTertiary} numberOfLines={1}>{unlockText(x, (i) => RANKS[i].name, (id) => bossById(id)?.name ?? id)}</Txt>
-                    {x.unlock.by !== 'boss' && <ProgressBar progress={p} height={3} />}
-                  </>
-                )}
-              </View>
-              <Icon name={on ? 'check' : got ? 'chevR' : 'lock'} size={16} color={on ? colors.steel : colors.textTertiary} />
-            </Pressable>
-          );
-        })}
-      </View>
-      <Txt v="caption" color={colors.textTertiary}>Everything here is earned by real progress. Nothing can be bought, and XP is never spent.</Txt>
+      <KindTabs value={kind} onChange={(k) => { setKind(k); setSel(null); }} />
+      {selected && selected.kind === kind && <ItemAction key={selected.id} w={w} x={selected} signedIn={!!me} />}
+      <ItemGrid w={w} items={items} selected={sel} onSelect={select} />
+      {kind === 'character' && (
+        <Txt v="caption" color={colors.textTertiary}>Kael is the first ASCEND character. More characters arrive as their artwork is finished — each one is free to preview before you unlock it.</Txt>
+      )}
+      <Txt v="caption" color={colors.textTertiary}>Starter and progress items are free. Finds come from active days — any day you earn XP, in a row or not. Point items are earned with ASCEND Points and are yours to keep. Premium items are included while you’re subscribed. None of it changes XP or rankings.</Txt>
 
       <SectionHeader title="Attributes" action="Skills" onAction={() => router.push('/tree' as never)} />
       <Card style={{ gap: 10 }}>
@@ -117,10 +69,12 @@ export default function Character() {
         ))}
       </Card>
 
-      <SectionHeader title="Earned achievements" action="All" onAction={() => router.push('/achievements')} />
+      <SectionHeader title="Records" action="Achievements" onAction={() => router.push('/achievements')} />
       <Card style={{ gap: 10 }}>
-        {ACHIEVEMENTS.filter((a) => s.achievements[a.id]).slice(0, 6).map((a) => <Row key={a.id} gap={10}><Icon name="star" size={16} color={colors.accentLight} /><Txt v="bodyM" style={{ flex: 1 }}>{a.name}</Txt></Row>)}
-        {ctx.achievements === 0 && <Txt v="bodyS" color={colors.textTertiary}>Complete your first mission to earn one.</Txt>}
+        <Row between><Txt v="bodyM" color={colors.textSecondary}>Check-ins</Txt><Txt v="hudS">{missionsDone}</Txt></Row>
+        <Row between><Txt v="bodyM" color={colors.textSecondary}>Goals completed</Txt><Txt v="hudS">{goalsDone}</Txt></Row>
+        {ACHIEVEMENTS.filter((a) => s.achievements[a.id]).slice(0, 4).map((a) => <Row key={a.id} gap={10}><Icon name="star" size={16} color={colors.accentLight} /><Txt v="bodyM" style={{ flex: 1 }}>{a.name}</Txt></Row>)}
+        {w.ctx.achievements === 0 && <Txt v="bodyS" color={colors.textTertiary}>Complete your first mission to earn an achievement.</Txt>}
       </Card>
     </Screen>
   );

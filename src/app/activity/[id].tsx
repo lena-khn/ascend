@@ -16,7 +16,7 @@ export default function ActivityThread() {
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgBase, paddingTop: insets.top + 8 }}>
-      <View style={{ paddingHorizontal: gutter }}><TopBar title="Discussion" /></View>
+      <View style={{ paddingHorizontal: gutter }}><TopBar title="Post" /></View>
       <SignedIn>{(me) => <Thread id={Number(id)} me={me} />}</SignedIn>
     </View>
   );
@@ -52,13 +52,15 @@ function Thread({ id, me }: { id: number; me: string }) {
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: 20, gap: 14 }} keyboardShouldPersistTaps="handled">
         {post.loading ? <Loading /> : post.data ? <PostCard a={post.data} me={me} onChange={post.reload} detail /> : <Loading error="This post isn’t available." />}
-        {c.loading ? <Loading /> : top.length === 0 ? <Txt v="bodyS" color={colors.textTertiary} center>No replies yet. Be the first to help or cheer them on.</Txt> : (
+        {post.data && <View style={{ height: 1, backgroundColor: colors.borderSubtle, marginTop: 4 }} />}
+        {post.data && <Txt v="headingS">Comments{top.length ? ` · ${(c.data ?? []).length}` : ''}</Txt>}
+        {c.loading ? <Loading /> : top.length === 0 ? <Txt v="bodyS" color={colors.textTertiary} center>No comments yet. Be the first to help or cheer them on.</Txt> : (
           <View style={{ gap: 14 }}>{top.map((x) => <View key={x.id} style={{ gap: 10 }}>{item(x)}{kids(x.id).map((k) => item(k, true))}</View>)}</View>
         )}
         {err && <Txt v="bodyS" color={colors.danger} center>{err}</Txt>}
       </ScrollView>
       {post.data && (
-        <Composer value={text} onChange={setText} placeholder={replyTo ? `Reply to ${replyTo.name}` : 'Add a reply'} maxLength={500}
+        <Composer value={text} onChange={setText} placeholder={replyTo ? `Reply to ${replyTo.name}` : 'Add a comment…'} maxLength={500}
           context={replyTo ? `Replying to ${replyTo.user_id === me ? 'yourself' : replyTo.name}` : null} onCancelContext={() => setReplyTo(null)}
           onSend={async () => { try { setErr(null); await addComment(me, id, text.trim(), replyTo?.id ?? null); setText(''); setReplyTo(null); c.reload(); } catch (e) { setErr((e as Error).message); } }} />
       )}

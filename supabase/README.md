@@ -21,6 +21,8 @@ The live project (`pjboihymcwdunfifnwcb`) already has all migrations below appli
 | `migrations/20261202000000_premium_billing.sql` | Premium entitlements from Google Play: private purchase tokens, `public.entitlements` (read own, never writable by users) |
 | `migrations/20261203000000_rankings_today.sql` … `20261208000000_streak_groups.sql` | Today rankings, Quit Counter, Premium popup, XP sources, unique usernames, streak-gated groups |
 | `migrations/20261209000000_app_telemetry.sql` | Usage analytics and error reports: write-only tables, rate limits, 400-day retention, founder reports in `private.*` |
+| `migrations/20261211000000_identity_points.sql` | Social picture choice (photo or character), public character look, ASCEND Points (derived from verified XP, levels and challenge badges), Character Shop catalog and purchases — applied live 2026-12-07 |
+| `migrations/20261212000000_signup_username.sql` | Choose your username at sign-up (still unique for everyone; falls back to a generated one if taken), `username_free()` for signed-out visitors — applied live 2026-12-07 |
 | `functions/push/` | Edge Function that sends queued push notifications through Expo |
 | `functions/play-billing/` | Verifies a Play purchase token with the Google Play Developer API and records the entitlement |
 | `functions/play-rtdn/` | Real-time Developer Notifications (Pub/Sub push): renewals, cancellations, refunds |
@@ -38,7 +40,7 @@ Security design and limits: [`../SECURITY.md`](../SECURITY.md). Feature/test rep
    ```
 3. Dashboard settings:
    - Realtime → Settings: turn **off** “Allow public access to channels”.
-   - Authentication → URL Configuration → Redirect URLs: `ascend://**`, `exp://**`, `http://localhost:8081/**`
+   - Authentication → URL Configuration → Redirect URLs: `ascend://**`, `exp://**`, `http://localhost:*/**` (any local port)
      and your production web address. (These cover `/auth-callback` and `/reset-password`; see “Password reset” below.)
    - Authentication → Sign In / Providers → Email: minimum password length 8.
    - Password reset email: see “Password reset” below.

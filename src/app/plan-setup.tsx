@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { FocusTile, GoalChip, NumberTile, PlanOption, PlanProgress, PlanQuestion, TileGrid } from '@/components/plan-setup';
 import { Button, Card, Chip, IconButton, IconTile, Input, Label, Row, Screen, success, tap, Toggle, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { bossById } from '@/data/bosses';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
 import {
@@ -46,8 +47,7 @@ const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const daysLabel = (d: number[]) => (d.length === 7 ? 'Every day' : d.length === 5 && [1, 2, 3, 4, 5].every((x) => d.includes(x)) ? 'Weekdays' : WEEK.filter((x) => d.includes(x)).map((x) => DAY[x]).join(' · '));
 
 function confirm(title: string, body: string, ok: string, run: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${body}`)) run(); return; }
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: ok, onPress: run }]);
+  ask({ title, body, confirm: ok }).then((yes) => { if (yes) run(); });
 }
 
 export default function PlanSetupScreen() {

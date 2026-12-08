@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { CelebrationHost } from '@/components/celebrations';
 import { PremiumPromoHost } from '@/components/premium-promo';
+import { DialogHost } from '@/components/sheet';
 import { useEntitlementSync } from '@/lib/billing';
 import { scheduleAll, syncCommunity, syncInbox, useNotificationRouting } from '@/lib/notify';
 import { ensureDevice } from '@/lib/e2ee';
@@ -159,6 +160,8 @@ function RootApp() {
           <CelebrationHost />
           {/* Automatic Premium popup for Free users; only on main tabs, never mid-task (src/lib/promo-core.ts). */}
           <PremiumPromoHost />
+          {/* Confirmations (ask() in src/components/sheet.tsx): one ASCEND dialog on every platform. */}
+          <DialogHost />
         </View>
       </ThemeProvider>
     </GestureHandlerRootView>

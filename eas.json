@@ -21,7 +21,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://pjboihymcwdunfifnwcb.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Kut1QdtdMgpVHeiwaX451w_xUlO2KIz"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Kut1QdtdMgpVHeiwaX451w_xUlO2KIz",
+        "EXPO_PUBLIC_PLAY_BILLING": "1"
       },
       "channel": "preview"
     },
@@ -32,7 +33,8 @@
       },
       "env": {
         "EXPO_PUBLIC_SUPABASE_URL": "https://pjboihymcwdunfifnwcb.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Kut1QdtdMgpVHeiwaX451w_xUlO2KIz"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_Kut1QdtdMgpVHeiwaX451w_xUlO2KIz",
+        "EXPO_PUBLIC_PLAY_BILLING": "1"
       },
       "channel": "production"
     }

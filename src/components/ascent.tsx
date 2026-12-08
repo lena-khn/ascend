@@ -4,12 +4,12 @@ import { View } from 'react-native';
 import { Crest, useCharacter } from '@/components/character';
 import { Icon } from '@/components/icon';
 import { PressScale } from '@/components/motion';
-import { CharacterBanner } from '@/components/player-portrait';
+import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { ProgressBar } from '@/components/rpg';
 import { Eyebrow, Row, tap, Txt } from '@/components/ui';
 import { COSMETICS } from '@/data/cosmetics';
 import { RANKS } from '@/lib/xp';
-import { colors, radius, tint } from '@/theme';
+import { colors, tint } from '@/theme';
 
 // Journey → Path: the climb through the seven ranks, drawn as one ascent. Everything is read from
 // real progress (XP, earned achievements, best streak): reached ranks are lit, the next one shows
@@ -25,17 +25,26 @@ export function Ascent() {
 
   return (
     <View style={{ gap: 16 }}>
-      {/* Where you stand: the character, the stage, and the one next step. */}
-      <CharacterBanner height={196} pulseOn={total}>
-        <View style={{ flex: 1, justifyContent: 'space-between' }}>
-          <View style={{ gap: 6 }}>
-            <Eyebrow text={`Stage ${rk.index + 1} of ${RANKS.length}`} />
-            <Txt v="displayM" numberOfLines={1}>{rk.rank.name}</Txt>
-            <Txt v="bodyS" color={colors.textSecondary} numberOfLines={2}>{next ? `Next: ${next.name}. ${Math.round(rk.progress * 100)}% of the way there.` : 'You reached the summit. Keep it.'}</Txt>
-          </View>
-          {next && <ProgressBar progress={rk.progress} height={6} />}
+      {/* Where you stand: the crest of your rank, lit from behind. Journey is about the climb, so the
+          rank is the hero here; the character himself lives on Home and Character. */}
+      <View style={{ alignItems: 'center', gap: 6, paddingTop: 8, paddingBottom: 12 }}>
+        <View style={{ width: 168, height: 132, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg pointerEvents="none" width={168} height={168} style={{ position: 'absolute', top: -18 }}>
+            <Defs>
+              <RadialGradient id="rankLight" cx="50%" cy="50%" r="50%">
+                <Stop offset="0" stopColor={colors.steel} stopOpacity={0.12} />
+                <Stop offset="1" stopColor={colors.steel} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Rect width="100%" height="100%" fill="url(#rankLight)" />
+          </Svg>
+          <Crest stage={rk.index} size={116} frame={colors.steel} />
         </View>
-      </CharacterBanner>
+        <Eyebrow text={`Stage ${rk.index + 1} of ${RANKS.length}`} />
+        <Txt v="displayL" center numberOfLines={1}>{rk.rank.name}</Txt>
+        <Txt v="bodyS" color={colors.textSecondary} center numberOfLines={1}>{next ? `${Math.round(rk.progress * 100)}% of the way to ${next.name}` : 'You reached the summit. Keep it.'}</Txt>
+        {next && <View style={{ alignSelf: 'stretch', marginTop: 10, marginHorizontal: 40 }}><ProgressBar progress={rk.progress} height={3} /></View>}
+      </View>
 
       <View>
         {order.map((i, k) => {
@@ -59,11 +68,11 @@ export function Ascent() {
               <View style={{ flex: 1, minWidth: 0, paddingTop: 10, paddingBottom: last ? 0 : 22, gap: 6 }}>
                 <Row gap={8}>
                   <Txt v="headingM" color={reached || isNext ? colors.textPrimary : colors.textTertiary} numberOfLines={1} style={{ flexShrink: 1 }}>{r.name}</Txt>
-                  {current && <Tag text="You are here" lit />}
+                  {current && <Txt v="hudS" color={colors.steel} style={{ letterSpacing: 1.4 }}>YOU ARE HERE</Txt>}
                   {reached && !current && <Icon name="check" size={14} color={colors.steel} />}
                 </Row>
                 {isNext && next ? (
-                  <View style={{ gap: 8, padding: 12, borderRadius: radius.lg, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle }}>
+                  <View style={{ gap: 10, paddingTop: 2 }}>
                     {rk.requirements.map((q) => (
                       <View key={q.label} style={{ gap: 4 }}>
                         <Row between><Txt v="bodyS" color={colors.textSecondary}>{q.label}</Txt><Txt v="caption" color={q.have >= q.need ? colors.steel : colors.textTertiary} style={{ fontVariant: ['tabular-nums'] }}>{q.have >= q.need ? 'Done' : `${fmt(q.have)} / ${fmt(q.need)}`}</Txt></Row>
@@ -77,9 +86,7 @@ export function Ascent() {
                   <Txt v="bodyS" color={colors.textSecondary}>Level {lv.level} · {fmt(total)} XP · {achieved} achievements</Txt>
                 ) : null}
                 {unlocks.length > 0 && (
-                  <Row gap={6} style={{ flexWrap: 'wrap' }}>
-                    {unlocks.map((c) => <Tag key={c.id} text={`${reached ? 'Unlocked' : 'Unlocks'}: ${c.name}`} lit={reached} />)}
-                  </Row>
+                  <Txt v="caption" color={reached ? colors.steel : colors.textTertiary} numberOfLines={1}>{reached ? 'Unlocked' : 'Unlocks'} {unlocks.map((c) => c.name).join(', ')}</Txt>
                 )}
               </View>
             </View>
@@ -91,14 +98,6 @@ export function Ascent() {
         style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 8 }}>
         <Txt v="bodyMStrong" color={colors.steel}>How ranks work</Txt><Icon name="chevR" size={14} color={colors.steel} />
       </PressScale>
-    </View>
-  );
-}
-
-function Tag({ text, lit }: { text: string; lit?: boolean }) {
-  return (
-    <View style={{ paddingHorizontal: 8, minHeight: 22, paddingVertical: 2, borderRadius: radius.pill, justifyContent: 'center', backgroundColor: lit ? colors.accentSoft : colors.bgElevated, borderWidth: 1, borderColor: lit ? tint(colors.steel, 0.35) : 'transparent' }}>
-      <Txt v="caption" allowFontScaling={false} color={lit ? colors.steel : colors.textTertiary} numberOfLines={1}>{text}</Txt>
     </View>
   );
 }

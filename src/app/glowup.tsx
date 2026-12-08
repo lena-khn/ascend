@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
@@ -85,11 +84,6 @@ export default function GlowUp() {
             </View>
           </>
         )}
-      </Card>
-      <Card style={{ gap: 6 }}>
-        <Txt v="headingS">AI style suggestions</Txt>
-        <Txt v="bodyS" color={colors.textSecondary}>Optional photo-based suggestions for hairstyles, grooming and skincare are coming with Premium. They’ll give ideas you can choose from — never a score of how you look.</Txt>
-        <Button label="See Premium" kind="ghost" onPress={() => router.push('/premium')} />
       </Card>
     </Screen>
   );

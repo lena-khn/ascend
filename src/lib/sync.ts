@@ -2,12 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { backupMode, sealForUpload } from '@/lib/backup';
 import { openSnapshot, type SealedSnapshot } from '@/lib/backup-core';
+import type { Cloud } from '@/lib/claim-core';
 import { claimLocal, ownsLocal, SYNCED_KEY } from '@/lib/local-owner';
 import { pullQuit, pushQuit, resetQuitSync } from '@/lib/quit-sync';
 import { supabase } from '@/lib/supabase';
 import { BOSSES } from '@/data/bosses';
 import { COSMETICS } from '@/data/cosmetics';
 import { pathStats } from '@/data/paths';
+import { removeTestData } from '@/lib/test-data';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, streak, totalXp, useApp } from '@/store/app';
 
@@ -55,41 +57,58 @@ export function snapshot(opts: { encrypted?: boolean } = {}) {
 const hasLocalProgress = () => { const s = useApp.getState(); return s.profile.onboarded || s.habits.length > 0; };
 
 /** Put a restored snapshot into the app. */
-export async function applySnapshot(userId: string, data: Record<string, unknown> & { xp?: { ref?: string }[] }) {
+export async function applySnapshot(userId: string, saved: Record<string, unknown> & { xp?: { ref?: string }[] }) {
+  const data = removeTestData(saved);
   useApp.setState({ ...data, celebrations: [] } as never);
   await AsyncStorage.setItem(SYNCED_KEY(userId), JSON.stringify((data.xp ?? []).map((e) => e.ref).filter(Boolean)));
 }
 
-const restoring = new Map<string, Promise<'restored' | 'none' | 'locked'>>();
-/** restoreIfEmpty, run at most once per account per app start (layout and sign-in screens share it). */
+/** The account's backup. Throws when it can't be read: "no answer" must never be taken for "no backup". */
+async function readCloud(userId: string): Promise<Cloud> {
+  const mode = await backupMode(userId);
+  const { data, error } = await supabase!.from('user_snapshots').select('data, enc').eq('user_id', userId).maybeSingle();
+  if (error) throw new Error(error.message);
+  if (data?.enc) return mode.kind === 'encrypted' ? { kind: 'progress', data: openSnapshot(mode.key, userId, data.enc as SealedSnapshot) as Record<string, unknown> } : { kind: 'locked' };
+  return data?.data ? { kind: 'progress', data: data.data } : { kind: 'none' };
+}
+
+type Restored = 'restored' | 'none' | 'locked';
+const restoring = new Map<string, Promise<Restored>>();
+/** Accounts whose backup couldn't be read yet: nothing is uploaded for them, and sync tries again. */
+const unread = new Set<string>();
+/** Claim + restore, at most once per account per app start (layout and sign-in screens share it). */
 export function restoreOnce(userId: string) {
-  // First make sure the progress on this phone is this account's (src/lib/local-owner.ts).
-  if (!restoring.has(userId)) restoring.set(userId, claimLocal(userId).then(() => restoreIfEmpty(userId)).catch(() => 'none' as const));
+  if (!restoring.has(userId)) {
+    const run = restore(userId).then((r) => { unread.delete(userId); return r; }, (): Restored => {
+      if (restoring.get(userId) === run) { restoring.delete(userId); unread.add(userId); } // not after a log-out
+      return 'none';
+    });
+    restoring.set(userId, run);
+  }
   return restoring.get(userId)!;
 }
 
 /** After logging out: the next sign-in (even the same account) checks ownership and restores again. */
 export function forgetSession() {
   restoring.clear();
+  unread.clear();
   resetQuitSync();
 }
 
 /**
- * Restore cloud progress if this device has none yet.
+ * Make sure the progress on this phone is this account's (src/lib/local-owner.ts), then bring back the
+ * cloud progress if the phone has none.
  * 'locked' = the backup is end-to-end encrypted and this device needs the passphrase first.
  */
-export async function restoreIfEmpty(userId: string): Promise<'restored' | 'none' | 'locked'> {
+async function restore(userId: string): Promise<Restored> {
   if (!supabase) return 'none';
-  const mode = await backupMode(userId).catch(() => null);
-  if (hasLocalProgress()) return mode?.kind === 'locked' ? 'locked' : 'none';
-  const { data } = await supabase.from('user_snapshots').select('data, enc').eq('user_id', userId).maybeSingle();
-  if (data?.enc) {
-    if (mode?.kind !== 'encrypted') return 'locked';
-    await applySnapshot(userId, openSnapshot(mode.key, userId, data.enc as SealedSnapshot));
-    return 'restored';
-  }
-  if (!data?.data) return 'none';
-  await applySnapshot(userId, data.data);
+  let read: Promise<Cloud> | null = null;
+  const cloudOnce = () => (read ??= readCloud(userId));
+  await claimLocal(userId, cloudOnce);
+  if (hasLocalProgress()) return (await backupMode(userId).catch(() => null))?.kind === 'locked' ? 'locked' : 'none';
+  const cloud = await cloudOnce();
+  if (cloud.kind !== 'progress') return cloud.kind;
+  await applySnapshot(userId, cloud.data);
   return 'restored';
 }
 
@@ -131,14 +150,23 @@ async function pushXp(userId: string) {
   await AsyncStorage.setItem(REJECTED_KEY(userId), JSON.stringify(rejected));
 }
 
+/** The character look others see (validated by the server: you must own point items, Premium needs Premium). */
+function publicLook(dropPremium = false) {
+  const c = useApp.getState().character;
+  const slots = { character: c.character ?? 'char-kael', effect: c.effect, background: c.background, frame: c.frame, title: c.title, animation: c.animation ?? 'anim-breath' };
+  return Object.fromEntries(Object.entries(slots).filter(([, id]) => { const x = COSMETICS.find((k) => k.id === id); return x && !(dropPremium && x.unlock.by === 'premium'); }));
+}
+
 /** Starts background sync for a signed-in user. Returns a stop function. */
 export function startSync(userId: string): () => void {
   if (!supabase) return () => {};
   const client = supabase;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let lastLook = '';
   const flush = async () => {
     // Never upload progress that isn't this account's (another account's, or a logged-out phone).
-    if (!ownsLocal(userId)) return;
+    if (unread.has(userId)) await restoreOnce(userId);
+    if (!ownsLocal(userId) || unread.has(userId)) return;
     const s = useApp.getState();
     if (hasLocalProgress()) {
       // Never overwrite the backup with an empty device, and never replace an encrypted backup
@@ -149,6 +177,13 @@ export function startSync(userId: string): () => void {
       // The row always exists (created at sign-up / by ensure_profile), so this is a plain update of your own
       // public card. Presence comes from heartbeat().
       await client.from('profiles').update({ name: s.profile.name, private_profile: s.profile.privateProfile, crest: publicCrest() }).eq('id', userId);
+      // Your public look, only when it changed. If the server refuses an item (Premium ended), show the rest.
+      const look = JSON.stringify(publicLook());
+      if (look !== lastLook) {
+        const { error } = await client.rpc('set_look', { p_look: JSON.parse(look) });
+        if (!error) lastLook = look;
+        else if (!(await client.rpc('set_look', { p_look: publicLook(true) })).error) lastLook = look;
+      }
     }
     await pushXp(userId);
     if (ownsLocal(userId)) await pushQuit(client, userId).catch(() => {});

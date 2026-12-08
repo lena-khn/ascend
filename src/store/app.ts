@@ -5,6 +5,7 @@ import { persist } from 'zustand/middleware';
 
 import type { IconName } from '@/components/icon';
 import { ACHIEVEMENTS, type Faith } from '@/data/content';
+import { activeDays, FINDS } from '@/data/cosmetics';
 import { PILLAR_STAT, STATS, type StatId } from '@/data/goals';
 import { PATH_LEVELS, pathById, pathLevel, pathOfEvent, pathXpOf } from '@/data/paths';
 import type { Assessment, Plan } from '@/lib/plan';
@@ -68,6 +69,7 @@ import {
   type Difficulty,
   type Priority,
 } from '@/lib/xp';
+import { removeTestData } from '@/lib/test-data';
 import { coalescedStorage } from '@/store/persist';
 import type { Pillar } from '@/theme';
 
@@ -205,6 +207,8 @@ export type Celebration =
   | { type: 'rank'; rank: string }
   | { type: 'community'; name: string }
   | { type: 'achievement'; id: string }
+  /** A cosmetic found by showing up (src/data/cosmetics.ts FINDS). */
+  | { type: 'find'; id: string }
   | { type: 'pr'; label: string }
   | { type: 'allDone' }
   | { type: 'boss'; id: string }
@@ -239,6 +243,8 @@ type State = {
   routines: Routine[];
   xp: XpEvent[];
   achievements: Record<string, number>;
+  /** Finds already revealed (cosmetic id → when), so undo and redo never reveal one twice. */
+  found: Record<string, number>;
   recovered: string[]; // date keys recovered with a comeback mission
   checkIns: CheckIn[];
   reflections: Reflection[];
@@ -270,7 +276,7 @@ type State = {
   bestStreak: number;
   adaptDismissed: string[]; // adaptive suggestions the user said no to
   comebackStart: string | null; // first day back after 3+ missed days
-  character: { title: string; frame: string; background: string; effect: string };
+  character: { title: string; frame: string; background: string; effect: string; character?: string; animation?: string };
   bosses: Record<string, { start: string; stage: number; wonAt?: number }>;
   lastOpened: string | null; // last day the dashboard was opened (for the daily refresh moment)
   habitLogs: Record<string, HabitLog>; // `${habitId}:${date}` -> record
@@ -443,6 +449,7 @@ const initial: State = {
   routines: [],
   xp: [],
   achievements: {},
+  found: {},
   recovered: [],
   checkIns: [],
   reflections: [],
@@ -470,7 +477,7 @@ const initial: State = {
   bestStreak: 0,
   adaptDismissed: [],
   comebackStart: null,
-  character: { title: 't-initiate', frame: 'frame-plain', background: 'bg-night', effect: 'fx-none' },
+  character: { title: 't-initiate', frame: 'frame-plain', background: 'bg-night', effect: 'fx-none', character: 'char-kael', animation: 'anim-breath' },
   bosses: {},
   lastOpened: null,
   habitLogs: {},
@@ -622,7 +629,25 @@ const appStore = create<State & Actions>()(
             if (pathById(path).nodes.some((n) => n.level === lvA && n.level > 1) && !pathById(path).private) node = `path-${path}-${lvA}`;
           }
         }
-        set({ xp: [...s.xp, ev], celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
+        // A find: the first XP of a day can make it the 7th, 21st, 50th or 100th active day.
+        const found: Record<string, number> = {};
+        if (!s.xp.some((e) => e.date === today && e.amount > 0)) {
+          const days = activeDays(s.xp) + 1;
+          // Only the find made today is revealed; older ones (a save from before finds, a restore) are
+          // recorded quietly, so nobody gets a pile of pop-ups at once.
+          for (const f of FINDS) {
+            if (days < f.unlock.count || s.found?.[f.id]) continue;
+            found[f.id] = Date.now();
+            if (days === f.unlock.count) queue.push({ type: 'find', id: f.id });
+          }
+        }
+        set({ xp: [...s.xp, ev], found: { ...s.found, ...found }, celebrations: [...s.celebrations, ...(s.prefs.reduceCelebrations ? queue.filter((q) => q.type !== 'xp') : queue)] });
+        for (const c of queue) {
+          if (c.type !== 'find') continue;
+          const f = FINDS.find((x) => x.id === c.id)!;
+          const id = f.id;
+          setTimeout(() => get().notify({ key: `find:${id}`, cat: 'progress', title: `You found: ${f.name}`, body: `Active day ${f.unlock.count}. It’s in your wardrobe.`, href: '/character' }), 0);
+        }
         if (node) unlock(node);
         if (la >= 2) unlock('first-level');
         if (ra.id === 'rookie') unlock('rookie');
@@ -1340,8 +1365,8 @@ const appStore = create<State & Actions>()(
     },
     {
       name: 'ascend-v1',
-      version: 5,
-      migrate: (persisted) => ({ ...initial, ...(persisted as object) }) as unknown as State & Actions,
+      version: 6, // 6: removes made-up test data that got into an account (src/lib/test-data.ts)
+      migrate: (persisted) => removeTestData({ ...initial, ...(persisted as object) }) as unknown as State & Actions,
       storage: coalescedStorage<State & Actions>(),
       partialize: (s) => {
         const { celebrations: _c, ...rest } = s;

@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Button, Card, Chip, IconTile, Input, Row, Screen, tap, Toggle, TopBar, Txt } from '@/components/ui';
+import { ask } from '@/components/sheet';
 import { categoryById, HABIT_CATEGORIES, HABIT_COLORS, HABIT_ICONS, SUGGESTED_HABITS, type HabitSuggestion } from '@/data/habits';
 import { isArchived, isPausedNow } from '@/lib/habits';
 import { FREE_LIMITS, XP, type Difficulty } from '@/lib/xp';
@@ -38,8 +39,7 @@ const GUESS: [RegExp, string][] = [
 const guessCategory = (title: string) => GUESS.find(([re]) => re.test(title))?.[1] ?? 'discipline';
 
 function confirm(title: string, body: string, ok: string, run: () => void) {
-  if (Platform.OS === 'web') { if (window.confirm(`${title}\n\n${body}`)) run(); return; }
-  Alert.alert(title, body, [{ text: 'Cancel', style: 'cancel' }, { text: ok, style: 'destructive', onPress: run }]);
+  ask({ title, body, confirm: ok, destructive: true }).then((yes) => { if (yes) run(); });
 }
 
 /** Create or edit a habit (`?id=` edits, `?suggest=` pre-fills from a suggestion). */
@@ -95,7 +95,7 @@ export default function HabitForm() {
   const valid = f.title.trim().length > 0 && days.length > 0;
 
   const save = () => {
-    if (atLimit) { router.push('/premium?feature=limits'); return; }
+    if (atLimit) { router.push('/premium?feature=limits&source=habit_limit' as never); return; }
     if (!valid) return;
     const cat = categoryById(f.category)!;
     const data = {

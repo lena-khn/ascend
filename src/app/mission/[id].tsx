@@ -13,7 +13,7 @@ import { lessonFor, missionInfo } from '@/data/missions';
 import { pathById, pathOfHabit } from '@/data/paths';
 import { todaysMissions } from '@/lib/adapt';
 import { falconSays } from '@/lib/companion';
-import { playSound } from '@/lib/sound';
+import { feel } from '@/lib/feedback';
 import { track } from '@/lib/telemetry';
 import { dateKey } from '@/lib/dates';
 import { levelFromXp, XP } from '@/lib/xp';
@@ -56,7 +56,7 @@ export default function MissionScreen() {
     if (done && !wasDone.current) {
       wasDone.current = true;
       setGain({ xp: total - xpBefore.current, before: xpBefore.current });
-      playSound('complete'); // a level-up adds its own sound from the celebration
+      feel('mission'); // a level-up adds its own moment from the celebration
       setStage('celebrate');
     }
   }, [done, total]);
@@ -77,7 +77,7 @@ export default function MissionScreen() {
     setStage('do');
     timer.start();
   };
-  const complete = () => { success(); timer.reset(); s.toggleHabit(h.id); s.dropToasts(); track('mission_complete', { level, short: !!h.useShort }); };
+  const complete = () => { timer.reset(); s.toggleHabit(h.id); s.dropToasts(); track('mission_complete', { level, short: !!h.useShort }); };
 
   // ---- Celebration ---------------------------------------------------------------------
   if (stage === 'celebrate' && gain) {

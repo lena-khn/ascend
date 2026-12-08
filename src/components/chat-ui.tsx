@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, Modal, Platform, Pressable, ScrollView, TextInput, View, type KeyboardEvent, type TextInputInstance } from 'react-native';
+import { Keyboard, Platform, Pressable, TextInput, View, type KeyboardEvent, type TextInputInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
+import { Sheet, SheetRow } from '@/components/sheet';
 import { Button, Chip, tap, Txt } from '@/components/ui';
 import { colors, radius, type } from '@/theme';
 
@@ -32,8 +33,8 @@ export function useKeyboardHeight() {
 }
 
 /** Message composer: grows to 5 lines, Send on the right, optional attach button and a context bar (reply/edit). */
-export function Composer({ value, onChange, onSend, placeholder, onAttach, context, onCancelContext, disabled, maxLength = 2000, onTyping }: {
-  value: string; onChange: (t: string) => void; onSend: () => void; placeholder: string; onAttach?: () => void; context?: string | null; onCancelContext?: () => void; disabled?: boolean; maxLength?: number; onTyping?: () => void;
+export function Composer({ value, onChange, onSend, placeholder, onAttach, attachIcon = 'image', attachLabel = 'Attach a photo', context, onCancelContext, disabled, maxLength = 2000, onTyping }: {
+  value: string; onChange: (t: string) => void; onSend: () => void; placeholder: string; onAttach?: () => void; attachIcon?: IconName; attachLabel?: string; context?: string | null; onCancelContext?: () => void; disabled?: boolean; maxLength?: number; onTyping?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const kb = useKeyboardHeight();
@@ -51,8 +52,8 @@ export function Composer({ value, onChange, onSend, placeholder, onAttach, conte
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         {onAttach && (
-          <Pressable accessibilityLabel="Attach a photo" hitSlop={6} onPress={() => { tap(); onAttach(); }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgElevated }}>
-            <Icon name="image" size={18} color={colors.textSecondary} />
+          <Pressable accessibilityRole="button" accessibilityLabel={attachLabel} hitSlop={6} onPress={() => { tap(); onAttach(); }} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bgElevated }}>
+            <Icon name={attachIcon} size={18} color={colors.textSecondary} />
           </Pressable>
         )}
         <TextInput maxFontSizeMultiplier={1.3}
@@ -78,53 +79,40 @@ export function Composer({ value, onChange, onSend, placeholder, onAttach, conte
 
 /** Bottom sheet of actions (long-press menus). */
 export function ActionSheet({ visible, onClose, title, actions, header }: { visible: boolean; onClose: () => void; title?: string; header?: ReactNode; actions: { icon?: IconName; label: string; onPress: () => void; danger?: boolean }[] }) {
-  const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' }}>
-        <Pressable onPress={() => {}} style={{ backgroundColor: colors.bgSurface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 16, paddingBottom: insets.bottom + 16, gap: 4, borderWidth: 1, borderColor: colors.glassBorder }}>
-          <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong, marginBottom: 8 }} />
-          {header}
-          {title ? <Txt v="bodyS" color={colors.textTertiary} style={{ paddingHorizontal: 8, paddingBottom: 6 }} numberOfLines={2}>{title}</Txt> : null}
-          {actions.map((a) => (
-            <Pressable key={a.label} accessibilityRole="button" onPress={() => { tap(); onClose(); a.onPress(); }} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 8, borderRadius: radius.md, backgroundColor: pressed ? colors.bgElevated : 'transparent' })}>
-              {a.icon && <Icon name={a.icon} size={18} color={a.danger ? colors.danger : colors.textSecondary} />}
-              <Txt v="bodyL" color={a.danger ? colors.danger : colors.textPrimary}>{a.label}</Txt>
-            </Pressable>
-          ))}
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <Sheet visible={visible} onClose={onClose} hideClose accessibilityLabel={title ?? 'Actions'}>
+      {header}
+      {title ? <Txt v="bodyS" color={colors.textTertiary} style={{ paddingHorizontal: 12 }} numberOfLines={2}>{title}</Txt> : null}
+      <View style={{ gap: 2, marginHorizontal: -8 }}>
+        {actions.map((a) => <SheetRow key={a.label} icon={a.icon} label={a.label} danger={a.danger} onPress={() => { onClose(); a.onPress(); }} />)}
+      </View>
+    </Sheet>
   );
 }
 
 /** Edit a piece of your own text (post, reply). Shows the server's error (e.g. spam rules) inline. */
 export function EditTextSheet({ visible, onClose, initial, title = 'Edit', maxLength = 500, onSave }: { visible: boolean; onClose: () => void; initial: string; title?: string; maxLength?: number; onSave: (text: string) => Promise<void> }) {
-  return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>{visible && <EditTextForm onClose={onClose} initial={initial} title={title} maxLength={maxLength} onSave={onSave} />}</Modal>;
-}
-function EditTextForm({ onClose, initial, title, maxLength, onSave }: { onClose: () => void; initial: string; title: string; maxLength: number; onSave: (text: string) => Promise<void> }) {
-  const insets = useSafeAreaInsets();
-  const kb = useKeyboardHeight();
   const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  // A fresh form each time the sheet opens (state adjusted during render, React's recommended way).
+  const [was, setWas] = useState(visible);
+  if (visible !== was) { setWas(visible); if (visible) { setText(initial); setErr(null); } }
   const save = async () => {
     if (!text.trim()) { setErr('It can’t be empty.'); return; }
     setBusy(true); setErr(null);
     try { await onSave(text.trim()); onClose(); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
   return (
-    <Pressable accessibilityLabel="Close" onPress={onClose} style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end', paddingBottom: Platform.OS === 'ios' ? kb : 0 }}>
-      <Pressable onPress={() => {}} style={{ backgroundColor: colors.bgSurface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, padding: 16, paddingBottom: insets.bottom + 16, gap: 12, borderWidth: 1, borderColor: colors.glassBorder }}>
-        <Txt v="headingM">{title}</Txt>
+    <Sheet visible={visible} onClose={onClose} title={title} locked={busy}
+      footer={<Button label={busy ? 'Saving…' : 'Save changes'} disabled={busy || text.trim() === initial.trim()} onPress={save} />}>
+      <View style={{ gap: 6 }}>
         <TextInput maxFontSizeMultiplier={1.3} value={text} onChangeText={setText} multiline autoFocus maxLength={maxLength} accessibilityLabel={title}
-          style={[type.bodyL, { minHeight: 96, maxHeight: 220, color: colors.textPrimary, backgroundColor: colors.bgElevated, borderRadius: radius.lg, padding: 12, textAlignVertical: 'top' }]} placeholderTextColor={colors.textTertiary} />
+          style={[type.bodyL, { minHeight: 112, maxHeight: 220, color: colors.textPrimary, backgroundColor: colors.bgElevated, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.borderStrong, padding: 14, textAlignVertical: 'top' }]} placeholderTextColor={colors.textTertiary} />
         <Txt v="caption" color={colors.textTertiary} style={{ textAlign: 'right' }}>{text.length}/{maxLength}</Txt>
         {err && <Txt v="bodyS" color={colors.danger}>{err}</Txt>}
-        <Button label={busy ? 'Saving…' : 'Save'} disabled={busy || text.trim() === initial.trim()} onPress={save} />
-        <Button label="Cancel" kind="ghost" onPress={onClose} />
-      </Pressable>
-    </Pressable>
+      </View>
+    </Sheet>
   );
 }
 
@@ -135,52 +123,41 @@ const REASONS = ['Harassment or bullying', 'Spam or scam', 'Hate or discriminati
  * whether to include the decrypted text with the report (off by default, clearly explained).
  */
 type ReportProps = { visible: boolean; onClose: () => void; onSubmit: (reason: string, content: string | null) => Promise<void>; encryptedText?: string | null };
-export function ReportSheet(props: ReportProps) {
-  // A fresh form each time the sheet opens.
-  return <Modal visible={props.visible} transparent animationType="slide" onRequestClose={props.onClose}>{props.visible && <ReportForm {...props} />}</Modal>;
-}
-function ReportForm({ onClose, onSubmit, encryptedText }: ReportProps) {
-  const insets = useSafeAreaInsets();
+export function ReportSheet({ visible, onClose, onSubmit, encryptedText }: ReportProps) {
   const [reason, setReason] = useState<string | null>(null);
   const [include, setInclude] = useState(false);
   const [state, setState] = useState<'idle' | 'sending' | 'done' | string>('idle');
+  // A fresh form each time the sheet opens.
+  const [was, setWas] = useState(visible);
+  if (visible !== was) { setWas(visible); if (visible) { setReason(null); setInclude(false); setState('idle'); } }
+  const done = state === 'done';
+  const send = async () => {
+    setState('sending');
+    try { await onSubmit(reason!, include ? encryptedText ?? null : null); setState('done'); } catch (e) { setState((e as Error).message); }
+  };
   return (
-    <>
-      <View style={{ flex: 1, backgroundColor: colors.overlay, justifyContent: 'flex-end' }}>
-        <View style={{ maxHeight: '85%', backgroundColor: colors.bgSurface, borderTopLeftRadius: radius.xxl, borderTopRightRadius: radius.xxl, borderWidth: 1, borderColor: colors.glassBorder }}>
-          <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: insets.bottom + 20, gap: 14 }}>
-            <Txt v="headingL">Report</Txt>
-            {state === 'done' ? (
-              <>
-                <Txt v="bodyM" color={colors.textSecondary}>Thanks. A moderator will review it. You can also block this person so they can’t contact you.</Txt>
-                <Button label="Done" onPress={onClose} />
-              </>
-            ) : (
-              <>
-                <Txt v="bodyS" color={colors.textSecondary}>What’s wrong? Reports are private — the person isn’t told who reported them.</Txt>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REASONS.map((r) => <Chip key={r} label={r} selected={reason === r} onPress={() => setReason(r)} />)}</View>
-                {encryptedText != null && (
-                  <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: include }} onPress={() => setInclude(!include)} style={{ flexDirection: 'row', gap: 12, padding: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: include ? colors.accent : colors.glassBorder, backgroundColor: colors.glassCard }}>
-                    <Icon name={include ? 'check' : 'lock'} size={18} color={include ? colors.accent : colors.textTertiary} />
-                    <View style={{ flex: 1, gap: 4 }}>
-                      <Txt v="bodyMStrong">Include this message’s text</Txt>
-                      <Txt v="bodyS" color={colors.textTertiary}>This chat is end-to-end encrypted, so moderators can’t see it. If you include it, the text below is sent to moderators with your report.</Txt>
-                      {include && <Txt v="bodyS" color={colors.textSecondary} numberOfLines={4}>“{encryptedText}”</Txt>}
-                    </View>
-                  </Pressable>
-                )}
-                {state !== 'idle' && state !== 'sending' && <Txt v="bodyS" color={colors.danger}>{state}</Txt>}
-                <Button label={state === 'sending' ? 'Sending…' : 'Send report'} disabled={!reason || state === 'sending'} onPress={async () => {
-                  setState('sending');
-                  try { await onSubmit(reason!, include ? encryptedText ?? null : null); setState('done'); } catch (e) { setState((e as Error).message); }
-                }} />
-                <Button label="Cancel" kind="ghost" onPress={onClose} />
-              </>
-            )}
-          </ScrollView>
-        </View>
-      </View>
-    </>
+    <Sheet visible={visible} onClose={onClose} locked={state === 'sending'}
+      icon={done ? 'check' : 'flag'} tone={done ? 'success' : 'steel'} center={done}
+      title={done ? 'Report sent' : 'Report'}
+      subtitle={done ? 'Thanks. A moderator will review it. You can also block this person so they can’t contact you.' : 'What’s wrong? Reports are private: the person isn’t told who reported them.'}
+      footer={done ? <Button label="Done" onPress={onClose} /> : <Button label={state === 'sending' ? 'Sending…' : 'Send report'} disabled={!reason || state === 'sending'} onPress={send} />}>
+      {!done && (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REASONS.map((r) => <Chip key={r} label={r} selected={reason === r} onPress={() => setReason(r)} />)}</View>
+          {encryptedText != null && (
+            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: include }} onPress={() => setInclude(!include)} style={{ flexDirection: 'row', gap: 12, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: include ? colors.steel : colors.glassBorder, backgroundColor: colors.glassCard }}>
+              <Icon name={include ? 'check' : 'lock'} size={18} color={include ? colors.steel : colors.textTertiary} />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Txt v="bodyMStrong">Include this message’s text</Txt>
+                <Txt v="bodyS" color={colors.textTertiary}>This chat is end-to-end encrypted, so moderators can’t see it. If you include it, the text below is sent to moderators with your report.</Txt>
+                {include && <Txt v="bodyS" color={colors.textSecondary} numberOfLines={4}>“{encryptedText}”</Txt>}
+              </View>
+            </Pressable>
+          )}
+          {state !== 'idle' && state !== 'sending' && <Txt v="bodyS" color={colors.danger}>{state}</Txt>}
+        </>
+      )}
+    </Sheet>
   );
 }
 

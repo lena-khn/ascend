@@ -8,6 +8,9 @@ import { useApp } from '@/store/app';
 const SOURCES = {
   complete: require('@/assets/sounds/complete.wav'),
   levelup: require('@/assets/sounds/levelup.wav'),
+  // Made by scripts/sounds/make-sounds.mjs: a soft habit tick and a two-note "reward found".
+  tick: require('@/assets/sounds/tick.wav'),
+  unlock: require('@/assets/sounds/unlock.wav'),
 } as const;
 
 const players: Partial<Record<keyof typeof SOURCES, AudioPlayer>> = {};
@@ -19,8 +22,10 @@ export const soundVolume = () => {
   return p.sound ? Math.max(0, Math.min(1, p.soundVolume ?? 0.6)) : 0;
 };
 
-export function playSound(name: keyof typeof SOURCES) {
-  const volume = soundVolume();
+export type SoundName = keyof typeof SOURCES;
+
+export function playSound(name: SoundName, gain = 1) {
+  const volume = soundVolume() * gain;
   if (volume <= 0) return;
   try {
     if (!ready) { ready = true; setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers' }).catch(() => {}); }

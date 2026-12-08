@@ -1,20 +1,17 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { Crest } from '@/components/character';
-import { habitColor } from '@/components/habits';
 import { Icon, type IconName } from '@/components/icon';
 import { ProgressBar } from '@/components/rpg';
-import { Card, Chip, Row, Screen, tap, Txt } from '@/components/ui';
+import { Chip, Eyebrow, Row, Screen, tap, Txt } from '@/components/ui';
 import { WeekBars } from '@/components/week-bars';
 import { ACHIEVEMENTS } from '@/data/content';
 import { addDays, dateKey, fromKey, lastDays } from '@/lib/dates';
 import { isArchived, rateOf, streakOf, weekStart } from '@/lib/habits';
 import { planDoneThisWeek, planWeek } from '@/lib/plan-setup';
-import { levelFromXp } from '@/lib/xp';
-import { dayStats, rankOf, streak, totalXp, useApp } from '@/store/app';
-import { colors, radius, tint } from '@/theme';
+import { dayStats, streak, totalXp, useApp } from '@/store/app';
+import { colors, tint } from '@/theme';
 
 type Period = 'week' | 'month';
 type S = ReturnType<typeof useApp.getState>;
@@ -36,18 +33,15 @@ function summary(s: S, days: string[]) {
 }
 
 /**
- * Progress: one place to see how you're improving. Today, this week or month, streaks, each habit's
- * consistency, level and XP, goals and achievements — then deeper views one tap away.
+ * Progress: how consistent you are. One hero number for the week or month, streaks, each habit,
+ * then everything deeper in one list. (Today lives on Home; level and rank on Home and Character.)
  */
 export default function Progress() {
   const s = useApp();
   const [period, setPeriod] = useState<Period>('week');
   const today = dateKey();
-  const lv = levelFromXp(totalXp(s));
-  const rk = rankOf(s);
   const cur = streak(s);
   const best = Math.max(s.bestStreak, cur);
-  const t = dayStats(s, today);
 
   const days = period === 'week' ? lastDays(7) : lastDays(30);
   const prevDays = period === 'week' ? lastDays(7, addDays(today, -7)) : lastDays(30, addDays(today, -30));
@@ -60,18 +54,45 @@ export default function Progress() {
   const goals = s.goals.filter((g) => !g.completedAt);
   const got = ACHIEVEMENTS.filter((a) => s.achievements[a.id]).sort((a, b) => s.achievements[b.id] - s.achievements[a.id]);
 
+  const links: { icon: IconName; label: string; value?: string; href: string }[] = [
+    { icon: 'target', label: 'Goals', value: goals.length ? `${goals.length} active` : 'None yet', href: '/journey?s=goals' },
+    { icon: 'star', label: 'Achievements', value: `${got.length} of ${ACHIEVEMENTS.length}`, href: '/achievements' },
+    { icon: 'calendar', label: 'Streaks & year calendar', href: '/stats' },
+    { icon: 'clock', label: 'Completion history', href: '/history' },
+    { icon: 'bolt', label: 'XP history', value: `${totalXp(s).toLocaleString('en-US')} XP`, href: '/xp' },
+    { icon: 'brain', label: 'Skills', href: '/tree' },
+    { icon: 'note', label: 'Daily report', href: '/report' },
+  ];
+
   return (
     <Screen tabs>
-      <Txt v="displayM">Progress</Txt>
-
-      {/* Today */}
-      <Card style={{ gap: 10 }}>
-        <Row between>
-          <Txt v="headingS">Today</Txt>
-          <Txt v="bodyS" color={colors.textSecondary}>{t.paused ? 'Paused' : t.planned ? `${Math.min(t.done, t.planned)} of ${t.planned} habits` : 'Rest day'}</Txt>
+      <Row between gap={8}>
+        <Txt v="displayM">Progress</Txt>
+        <Row gap={6}>
+          <Chip label="Week" selected={period === 'week'} onPress={() => setPeriod('week')} />
+          <Chip label="30 days" selected={period === 'month'} onPress={() => setPeriod('month')} />
         </Row>
-        <ProgressBar progress={t.planned ? Math.min(1, t.done / t.planned) : 0} height={8} />
-      </Card>
+      </Row>
+
+      {/* The one number this screen is about: how consistent you were. No frame around it. */}
+      <View style={{ gap: 14, paddingTop: 6 }}>
+        <View style={{ gap: 4 }}>
+          <Eyebrow text={period === 'week' ? 'Consistency · last 7 days' : 'Consistency · last 30 days'} />
+          <Row gap={12} style={{ alignItems: 'baseline' }}>
+            <Txt v="hudXL" style={{ fontSize: 64, lineHeight: 68, letterSpacing: -2.5 }}>{now.pct}<Txt v="hudL" color={colors.textSecondary}>%</Txt></Txt>
+            {before.planned > 0 && now.planned > 0 && diff !== 0 && (
+              <Txt v="bodyS" color={diff > 0 ? colors.steel : colors.textTertiary}>{diff > 0 ? `+${diff}` : `−${-diff}`} pts vs previous {period === 'week' ? 'week' : '30 days'}</Txt>
+            )}
+          </Row>
+          <Txt v="bodyS" color={colors.textSecondary}>{now.planned ? `${now.done} of ${now.planned} scheduled habits done · ${now.full} full day${now.full === 1 ? '' : 's'}` : 'Nothing was scheduled in this period.'}</Txt>
+        </View>
+        {period === 'week' ? <WeekBars days={7} bare /> : <MonthGrid s={s} />}
+        <Row gap={0} style={{ alignItems: 'stretch', borderTopWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, paddingTop: 14 }}>
+          <Stat value={`${now.checkIns}`} label="habits done" />
+          <Stat value={`${now.missions}`} label="missions done" />
+          <Stat value={now.xp.toLocaleString('en-US')} label="XP earned" />
+        </Row>
+      </View>
 
       {/* My plan: this week's missions against the plan's weekly target */}
       {s.plan && (() => {
@@ -79,140 +100,80 @@ export default function Progress() {
         const done = planDoneThisWeek(s, today);
         const target = s.plan.weeklyTarget ?? 0;
         return (
-          <Card onPress={() => router.push('/your-plan' as never)} style={{ gap: 10 }}>
+          <Pressable accessibilityRole="button" onPress={() => { tap(); router.push('/your-plan' as never); }} style={({ pressed }) => ({ gap: 8, opacity: pressed ? 0.7 : 1 })}>
             <Row between>
               <Txt v="headingS" numberOfLines={1} style={{ flex: 1 }}>My plan{w ? ` · week ${w.week} of ${w.of}` : ''}</Txt>
               <Txt v="bodyS" color={colors.textSecondary}>{s.plan.status === 'paused' ? 'Paused' : target ? `${done} of ${target} this week` : `${done} this week`}</Txt>
             </Row>
-            <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={6} />
-            {w && <ProgressBar progress={Math.min(1, w.week / w.of)} height={3} />}
-          </Card>
+            <ProgressBar progress={target ? Math.min(1, done / target) : 0} height={3} />
+          </Pressable>
         );
       })()}
 
-      {/* Streak */}
-      <Card onPress={() => router.push('/stats' as never)} style={{ gap: 12 }}>
-        <Row between>
-          <Txt v="headingS">Streak</Txt>
-          <Row gap={2}><Txt v="bodyS" color={colors.textSecondary}>Calendar & milestones</Txt><Icon name="chevR" size={13} color={colors.textTertiary} /></Row>
-        </Row>
+      {/* Streak: three numbers, the calendar one tap away */}
+      <View style={{ gap: 12, marginTop: 8 }}>
+        <SectionTitle title="Streak" action="Calendar" onPress={() => router.push('/stats' as never)} />
         <Row gap={0} style={{ alignItems: 'stretch' }}>
-          <Stat icon="flame" value={`${cur}`} label={cur === 1 ? 'day now' : 'days now'} />
-          <Stat icon="trophy" value={`${best}`} label="best ever" divider />
-          <Stat icon="snow" value={`${s.freezeBank}`} label={s.freezeBank === 1 ? 'freeze saved' : 'freezes saved'} divider />
+          <Stat icon="flame" value={`${cur}`} label={cur === 1 ? 'day now' : 'days now'} lit={cur > 0} />
+          <Stat value={`${best}`} label="best ever" />
+          <Stat value={`${s.freezeBank}`} label={s.freezeBank === 1 ? 'freeze saved' : 'freezes saved'} />
         </Row>
-        <Txt v="caption" color={colors.textTertiary}>A day counts when you complete at least one habit. Rest days and paused days never break it. Every 7 days in a row earns a streak freeze.</Txt>
-      </Card>
-
-      {/* Week / month */}
-      <Row gap={8}>
-        <Chip label="This week" selected={period === 'week'} onPress={() => setPeriod('week')} />
-        <Chip label="Last 30 days" selected={period === 'month'} onPress={() => setPeriod('month')} />
-      </Row>
-      <Card style={{ gap: 14 }}>
-        <Row between style={{ alignItems: 'flex-end' }}>
-          <View style={{ gap: 2 }}>
-            <Txt v="caption" color={colors.textTertiary}>Consistency</Txt>
-            <Txt v="hudXL" style={{ fontSize: 38, lineHeight: 42 }}>{now.pct}%</Txt>
-          </View>
-          {before.planned > 0 && now.planned > 0 && (
-            <Txt v="bodyS" color={diff >= 0 ? colors.success : colors.textSecondary}>{diff >= 0 ? `▲ ${diff}` : `▼ ${-diff}`} pts vs previous {period === 'week' ? 'week' : '30 days'}</Txt>
-          )}
-        </Row>
-        <Txt v="bodyS" color={colors.textSecondary}>{now.planned ? `${now.done} of ${now.planned} scheduled habits done · ${now.full} full day${now.full === 1 ? '' : 's'}` : 'Nothing was scheduled in this period.'}</Txt>
-        {period === 'week' ? <WeekBars days={7} /> : <MonthGrid s={s} />}
-        <View style={{ height: 1, backgroundColor: colors.borderSubtle }} />
-        <Row gap={0} style={{ alignItems: 'stretch' }}>
-          <Stat value={`${now.checkIns}`} label="habits done" />
-          <Stat value={`${now.missions}`} label="missions done" divider />
-          <Stat value={now.xp.toLocaleString('en-US')} label="XP earned" divider />
-        </Row>
-      </Card>
+        <Txt v="caption" color={colors.textTertiary}>Rest days and paused days never break it. Every 7 days in a row earns a freeze.</Txt>
+      </View>
 
       {/* Habit by habit */}
       {habits.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <Txt v="headingM">Habit consistency</Txt>
-          <View style={{ borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }}>
-            {habits.map(({ h, rate, k }, i) => (
-              <Pressable key={h.id} accessibilityRole="button" accessibilityLabel={`${h.title}: ${rate.pct}% done, ${k.count} ${k.unit} streak. Open history.`} onPress={() => { tap(); router.push(`/habit/${h.id}`); }}
-                style={({ pressed }) => ({ gap: 6, paddingHorizontal: 14, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderColor: colors.borderSubtle, opacity: pressed ? 0.7 : 1 })}>
-                <Row between gap={8}>
-                  <Txt v="bodyMStrong" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{h.title}</Txt>
-                  <Txt v="caption" color={colors.textTertiary}>{k.count}{k.unit === 'week' ? 'w' : 'd'} streak</Txt>
-                  <Txt v="bodyMStrong" style={{ width: 44, textAlign: 'right' }}>{rate.pct}%</Txt>
-                </Row>
-                <ProgressBar progress={rate.pct / 100} height={4} color={habitColor(h)} />
-              </Pressable>
-            ))}
-          </View>
-        </View>
-      )}
-
-      {/* Level & XP */}
-      <Card onPress={() => router.push('/character')} style={{ gap: 10 }}>
-        <Row gap={12}>
-          <Crest stage={rk.index} size={40} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Txt v="headingS" numberOfLines={1}>Level {lv.level} · {rk.rank.name}</Txt>
-            <Txt v="bodyS" color={colors.textSecondary} numberOfLines={1}>{totalXp(s).toLocaleString('en-US')} XP in total · {lv.toNext.toLocaleString('en-US')} to level {lv.level + 1}</Txt>
-          </View>
-          <Icon name="chevR" size={16} color={colors.textTertiary} />
-        </Row>
-        <ProgressBar progress={lv.progress} height={6} />
-      </Card>
-
-      {/* Goals */}
-      <Card onPress={() => router.push('/journey?s=goals' as never)} style={{ gap: 10 }}>
-        <Row between><Txt v="headingS">Goals</Txt><Icon name="chevR" size={16} color={colors.textTertiary} /></Row>
-        {goals.length === 0 ? <Txt v="bodyS" color={colors.textSecondary}>No active goals. Set one in Journey → Goals.</Txt> : goals.slice(0, 4).map((g) => {
-          const d = g.milestones.filter((m) => m.done).length;
-          return (
-            <View key={g.id} style={{ gap: 4 }}>
-              <Row between gap={8}><Txt v="bodyM" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{g.title}</Txt><Txt v="caption" color={colors.textTertiary}>{d}/{g.milestones.length} steps</Txt></Row>
-              <ProgressBar progress={g.milestones.length ? d / g.milestones.length : 0} height={4} />
-            </View>
-          );
-        })}
-      </Card>
-
-      {/* Achievements */}
-      <Card onPress={() => router.push('/achievements')} style={{ gap: 10 }}>
-        <Row between><Txt v="headingS">Achievements · {got.length} of {ACHIEVEMENTS.length}</Txt><Icon name="chevR" size={16} color={colors.textTertiary} /></Row>
-        {got.length ? got.slice(0, 3).map((a) => (
-          <Row key={a.id} gap={10}><Icon name="star" size={16} color={colors.legendary} /><Txt v="bodyM" numberOfLines={1} style={{ flex: 1 }}>{a.name}</Txt></Row>
-        )) : <Txt v="bodyS" color={colors.textSecondary}>Complete your first habit to earn one.</Txt>}
-      </Card>
-
-      {/* Deeper views */}
-      <View style={{ gap: 8 }}>
-        <Txt v="headingM">More detail</Txt>
-        <View style={{ borderRadius: radius.xl, backgroundColor: colors.glassCard, borderWidth: 1, borderColor: colors.glassBorder, overflow: 'hidden' }}>
-          {([
-            ['calendar', 'Streaks & year calendar', '/stats'],
-            ['clock', 'Completion history', '/history'],
-            ['bolt', 'XP history', '/xp'],
-            ['target', 'Skills', '/tree'],
-            ['note', 'Daily report', '/report'],
-          ] as [IconName, string, string][]).map(([icon, label, href], i) => (
-            <Pressable key={href} accessibilityRole="button" onPress={() => { tap(); router.push(href as never); }}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 14, borderTopWidth: i ? 1 : 0, borderColor: colors.borderSubtle, backgroundColor: pressed ? colors.bgElevated : 'transparent' })}>
-              <Icon name={icon} size={17} color={colors.textSecondary} />
-              <Txt v="bodyM" style={{ flex: 1 }}>{label}</Txt>
-              <Icon name="chevR" size={14} color={colors.textTertiary} />
+        <View style={{ gap: 4, marginTop: 8 }}>
+          <SectionTitle title="By habit" />
+          {habits.map(({ h, rate, k }) => (
+            <Pressable key={h.id} accessibilityRole="button" accessibilityLabel={`${h.title}: ${rate.pct}% done, ${k.count} ${k.unit} streak. Open history.`} onPress={() => { tap(); router.push(`/habit/${h.id}`); }}
+              style={({ pressed }) => ({ gap: 8, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, opacity: pressed ? 0.7 : 1 })}>
+              <Row between gap={8}>
+                <Txt v="bodyMStrong" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{h.title}</Txt>
+                {k.count > 0 && <Txt v="caption" color={colors.textTertiary}>{k.count}{k.unit === 'week' ? 'w' : 'd'} streak</Txt>}
+                <Txt v="bodyMStrong" style={{ width: 44, textAlign: 'right', fontVariant: ['tabular-nums'] }}>{rate.pct}%</Txt>
+              </Row>
+              <ProgressBar progress={rate.pct / 100} height={3} />
             </Pressable>
           ))}
         </View>
+      )}
+
+      {/* Everything deeper, in one list */}
+      <View style={{ marginTop: 8 }}>
+        <SectionTitle title="More" />
+        {links.map((l) => (
+          <Pressable key={l.href} accessibilityRole="button" accessibilityLabel={l.value ? `${l.label}, ${l.value}` : l.label} onPress={() => { tap(); router.push(l.href as never); }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong, opacity: pressed ? 0.6 : 1 })}>
+            <Icon name={l.icon} size={17} color={colors.textTertiary} />
+            <Txt v="bodyM" numberOfLines={1} style={{ flex: 1, minWidth: 0 }}>{l.label}</Txt>
+            {l.value && <Txt v="bodyS" color={colors.textTertiary} numberOfLines={1}>{l.value}</Txt>}
+            <Icon name="chevR" size={14} color={colors.textTertiary} />
+          </Pressable>
+        ))}
       </View>
     </Screen>
   );
 }
 
-function Stat({ value, label, icon, divider }: { value: string; label: string; icon?: IconName; divider?: boolean }) {
+function SectionTitle({ title, action, onPress }: { title: string; action?: string; onPress?: () => void }) {
   return (
-    <View style={{ flex: 1, minWidth: 0, gap: 2, paddingLeft: divider ? 12 : 0, borderLeftWidth: divider ? 1 : 0, borderColor: colors.borderSubtle }}>
+    <Row between style={{ minHeight: 28 }}>
+      <Txt v="hudS" color={colors.textSecondary} style={{ letterSpacing: 1.4 }}>{title.toUpperCase()}</Txt>
+      {action && onPress && (
+        <Pressable accessibilityRole="link" hitSlop={8} onPress={() => { tap(); onPress(); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+          <Txt v="bodyS" color={colors.textSecondary}>{action}</Txt><Icon name="chevR" size={13} color={colors.textTertiary} />
+        </Pressable>
+      )}
+    </Row>
+  );
+}
+
+function Stat({ value, label, icon, lit }: { value: string; label: string; icon?: IconName; lit?: boolean }) {
+  return (
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <Row gap={6}>
-        {icon && <Icon name={icon} size={14} color={colors.textSecondary} />}
+        {icon && <Icon name={icon} size={14} color={lit ? colors.steel : colors.textTertiary} filled={lit} />}
         <Txt v="hudL" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ fontSize: 24, lineHeight: 28 }}>{value}</Txt>
       </Row>
       <Txt v="caption" color={colors.textTertiary} numberOfLines={1}>{label}</Txt>

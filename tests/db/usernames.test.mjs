@@ -60,3 +60,39 @@ describe('every account has a unique username', () => {
     assert.match(await fails(db, null, `select public.username_available('x')`), /not signed in|permission/);
   });
 });
+
+describe('choosing a username at sign-up (20261212000000_signup_username.sql)', () => {
+  async function signUpWith(name, username) {
+    const id = randomUUID();
+    await db.query(`insert into auth.users (id, raw_user_meta_data) values ($1, $2)`, [id, JSON.stringify({ name, username })]);
+    return (await db.query(`select username from public.profiles where id = $1`, [id])).rows[0].username;
+  }
+
+  test('the chosen username is used exactly, lower-cased', async () => {
+    assert.equal(await signUpWith('Momo', 'Night_Owl7'), 'night_owl7');
+  });
+
+  test('a taken, reserved or invalid choice still creates the account with a unique username', async () => {
+    const first = await signUpWith('Kai', 'kai_runs');
+    const second = await signUpWith('Kai', 'kai_runs');
+    assert.equal(first, 'kai_runs');
+    assert.notEqual(second, first);
+    assert.match(second, /^kai_runs[0-9a-z]+$/);
+    const reserved = await signUpWith('Max', 'admin');
+    assert.notEqual(reserved, 'admin');
+    assert.match(reserved, /^[a-z0-9_]{3,20}$/);
+    assert.match(await signUpWith('Zoë', 'no spaces!'), /^[a-z0-9_]{3,20}$/);
+    const none = (await db.query(`select count(*)::int as n from (select lower(username) from public.profiles group by 1 having count(*) > 1) d`)).rows[0].n;
+    assert.equal(none, 0, 'no duplicates, ignoring case');
+  });
+
+  test('signed-out visitors can check if a username is free, without learning who has it', async () => {
+    await signUpWith('Ivy', 'ivy_reads');
+    const free = async (u) => (await as(db, null, `select public.username_free($1) as r`, [u]))[0].r;
+    assert.equal(await free('ivy_reads'), 'taken');
+    assert.equal(await free('IVY_READS'), 'taken');
+    assert.equal(await free('support'), 'reserved');
+    assert.equal(await free('a!'), 'invalid');
+    assert.equal(await free('totally_new_name'), 'available');
+  });
+});

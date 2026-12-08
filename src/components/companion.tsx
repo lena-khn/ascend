@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { G, Path } from 'react-native-svg';
 
+import { drift, useLivingClock } from '@/characters/living';
 import { EagleMark } from '@/components/eagle';
 import { Txt } from '@/components/ui';
 import { colors, radius } from '@/theme';
@@ -11,22 +12,30 @@ export type Mood = 'happy' | 'proud' | 'cheer' | 'sleepy' | 'calm';
 
 /**
  * The companion: the ASCEND eagle in a round badge, with a mood.
- * Proud adds two small sparkles, cheer lifts the eagle, sleepy dims it and stops the bob.
+ * It hovers on a living clock (never a fixed loop): a soft rise and fall with a slight bank, as a bird
+ * holding still in the air does. Proud adds two small sparkles, cheer lifts it, sleepy dims it and lets
+ * it settle. Mood changes ease over a moment instead of snapping. Reduce Motion: still.
  * (Still exported as Falcon so existing screens don't change.)
  */
 export function Falcon({ mood = 'happy', size = 72 }: { mood?: Mood; size?: number }) {
-  const reduce = useReducedMotion();
-  const bob = useSharedValue(0);
+  const { time, reduce } = useLivingClock(mood !== 'sleepy');
+  // how awake the hover is (0 asleep → 1), and the cheer lift: both ease when the mood changes
+  const awake = useSharedValue(mood === 'sleepy' ? 0 : 1);
+  const lifted = useSharedValue(mood === 'cheer' ? 1 : 0);
   useEffect(() => {
-    if (reduce || mood === 'sleepy') return;
-    bob.value = withRepeat(withSequence(withTiming(-4, { duration: 900, easing: Easing.inOut(Easing.quad) }), withTiming(0, { duration: 900, easing: Easing.inOut(Easing.quad) })), -1, false);
-    return () => { cancelAnimation(bob); bob.value = 0; };
-  }, [bob, reduce, mood]);
-  const st = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }] }));
-  const lift = mood === 'cheer' ? -size * 0.05 : 0;
+    const ease = { duration: reduce ? 0 : 520, easing: Easing.bezier(0.2, 0, 0, 1) };
+    awake.value = withTiming(mood === 'sleepy' ? 0 : 1, ease);
+    lifted.value = withTiming(mood === 'cheer' ? 1 : 0, ease);
+  }, [mood, reduce, awake, lifted]);
+  const st = useAnimatedStyle(() => {
+    const t = time.value;
+    const a = awake.value;
+    const y = (drift(t, 0.32, 41) * 3 - 1) * a; // rises and falls about 3 pt, never on a fixed beat
+    return { transform: [{ translateY: y - size * 0.05 * lifted.value }, { rotate: `${drift(t, 0.21, 42) * 2.2 * a}deg` }] };
+  });
   return (
     <Animated.View accessibilityLabel={`Eagle companion, ${mood}`} style={[{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.borderSubtle, alignItems: 'center', justifyContent: 'center' }, st]}>
-      <View style={{ transform: [{ translateY: lift }], opacity: mood === 'sleepy' ? 0.55 : 1 }}>
+      <View style={{ opacity: mood === 'sleepy' ? 0.55 : 1 }}>
         <EagleMark size={size * 0.74} />
       </View>
       {(mood === 'proud' || mood === 'sleepy') && (

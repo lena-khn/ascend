@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Icon } from '@/components/icon';
-import { Button, Card, Chip, IconButton, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
+import { StreakWheel } from '@/components/streak-wheel';
+import { Button, Chip, IconButton, Input, Row, Screen, TopBar, Txt } from '@/components/ui';
 import { AREAS } from '@/data/content';
 import { addDays, dateKey, prettyDate } from '@/lib/dates';
 import { FREE_LIMITS } from '@/lib/xp';
@@ -25,7 +25,7 @@ export default function NewGoal() {
   const valid = title.trim() && milestones.some((m) => m.trim());
 
   const save = () => {
-    if (atLimit) { router.push('/premium?feature=limits'); return; }
+    if (atLimit) { router.push('/premium?feature=limits&source=goal_limit' as never); return; }
     if (!valid) return;
     track('goal_created');
     const id = addGoal({
@@ -44,6 +44,11 @@ export default function NewGoal() {
       <Row gap={8} style={{ flexWrap: 'wrap' }}>{AREAS.map((a) => <Chip key={a.id} label={a.name} selected={areaId === a.id} onPress={() => setAreaId(a.id)} />)}</Row>
       <Txt v="bodyS" color={colors.textSecondary}>Deadline · {prettyDate(addDays(dateKey(), days))}</Txt>
       <Row gap={8} style={{ flexWrap: 'wrap' }}>{DEADLINES.map((x) => <Chip key={x.d} label={x.label} selected={days === x.d} onPress={() => setDays(x.d)} />)}</Row>
+      {/* Your streak wheel for this goal: every day you work on it lights up one segment. */}
+      <View style={{ alignItems: 'center', gap: 6, paddingVertical: 6 }}>
+        <StreakWheel key={days} start={dateKey()} end={addDays(dateKey(), days - 1)} size={176} preview />
+        <Txt v="bodyS" color={colors.textSecondary} center>Your streak wheel. Each day you work on this goal lights up a segment.</Txt>
+      </View>
 
       <Row between><Txt v="headingS">Milestones</Txt><Txt v="bodyS" color={colors.textTertiary}>+50 XP each</Txt></Row>
       <View style={{ gap: 10 }}>
@@ -55,10 +60,7 @@ export default function NewGoal() {
         ))}
         {milestones.length < 6 && <Button label="Add a step" kind="ghost" icon="plus" onPress={() => setMilestones([...milestones, ''])} />}
       </View>
-      <Card>
-        <Row gap={8}><Icon name="sparkles" size={16} color={colors.accentLight} /><Txt v="hudS" color={colors.accentLight}>WHY IT WORKS</Txt></Row>
-        <Txt v="bodyM" color={colors.textSecondary}>Specific goals with clear checkpoints are easier to act on than “get fit”. Each step should be something you could finish in 1–4 weeks.</Txt>
-      </Card>
+      <Txt v="caption" color={colors.textTertiary}>Tip: make each step something you could finish in 1–4 weeks.</Txt>
     </Screen>
   );
 }

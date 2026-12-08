@@ -8,16 +8,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { CountUp, ProgressBar, RankBadge } from '@/components/rpg';
 import { Button, Orb, success, Txt } from '@/components/ui';
-import { PlayerPortrait } from '@/components/player-portrait';
+import { CharacterView } from '@/characters/CharacterView';
 import { bossById } from '@/data/bosses';
 import { ACHIEVEMENTS, PRIVATE_ACHIEVEMENTS, STARTER_ACHIEVEMENTS } from '@/data/content';
 import { Medal, nextStarterAfter, type StarterId } from '@/components/starter';
-import { COSMETICS, unlockedAtLevel } from '@/data/cosmetics';
+import { COSMETICS, FINDS, unlockedAtLevel } from '@/data/cosmetics';
 import { pathById, pathGains } from '@/data/paths';
 import { dateKey } from '@/lib/dates';
 import { online, postActivity } from '@/lib/social';
-import { playSound } from '@/lib/sound';
+import { feel } from '@/lib/feedback';
 import { exerciseById } from '@/data/training';
+import { Swatch } from '@/components/wardrobe';
 import { levelFromXp } from '@/lib/xp';
 import { rankOf, streak, totalXp, useApp, xpOn } from '@/store/app';
 import { colors, glow, radius } from '@/theme';
@@ -47,7 +48,7 @@ export function CelebrationHost() {
   const pop = useApp((s) => s.popCelebration);
   const total = useApp((s) => totalXp(s));
   const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
+  const { height } = useWindowDimensions();
 
   // Share real milestones with friends (if signed in). Never tasks, reflections or faith.
   useEffect(() => {
@@ -61,16 +62,20 @@ export function CelebrationHost() {
   useEffect(() => {
     if (!current) return;
     const smallStreak = current.type === 'streak' && !bigStreak(current);
-    if (smallStreak) { success(); playSound('complete'); const t = setTimeout(pop, 3200); return () => clearTimeout(t); }
+    if (smallStreak) { feel('milestone'); const t = setTimeout(pop, 3200); return () => clearTimeout(t); }
+    if (current.type === 'find') { feel('unlock'); const t = setTimeout(pop, 4200); return () => clearTimeout(t); }
     if (current.type === 'undo') { const t = setTimeout(pop, 2200); return () => clearTimeout(t); }
     if (current.type === 'xp' || current.type === 'achievement' || current.type === 'pr' || current.type === 'path' || current.type === 'accepted' || current.type === 'newDay') {
-      if (current.type === 'path' || current.type === 'accepted') success();
-      if (current.type === 'achievement' || current.type === 'path') playSound('complete');
+      if (current.type === 'accepted') success();
+      if (current.type === 'achievement' || current.type === 'path') feel('milestone');
       const t = setTimeout(pop, current.type === 'xp' ? 1600 : current.type === 'accepted' ? 1300 : 2600);
       return () => clearTimeout(t);
     }
-    success();
-    if (current.type === 'level' || current.type === 'rank' || current.type === 'boss' || current.type === 'streak') playSound('levelup');
+    // Full-screen moments: level, rank, boss and big streaks get the strongest feedback; a finished
+    // day gets the completion chime; the community unlock just a success buzz.
+    if (current.type === 'level' || current.type === 'rank' || current.type === 'boss' || current.type === 'streak') feel('levelUp');
+    else if (current.type === 'allDone') feel('mission');
+    else success();
   }, [current, pop]);
 
   if (!current) return null;
@@ -166,6 +171,26 @@ export function CelebrationHost() {
     );
   }
 
+  if (current.type === 'find') {
+    const f = FINDS.find((x) => x.id === current.id);
+    if (!f) { pop(); return null; }
+    const kind = { character: 'Character', effect: 'Aura', background: 'Backdrop', frame: 'Frame', title: 'Title', animation: 'Animation' }[f.kind];
+    return (
+      <Animated.View entering={FadeInDown.duration(duration.slow).easing(easing.enter)} exiting={FadeOut.duration(duration.fast)} accessibilityLiveRegion="polite"
+        style={[{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 104, borderRadius: radius.xl, backgroundColor: colors.bgSurface, borderWidth: 1, borderColor: colors.steel }, glow]}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`You found ${f.name}, a ${kind.toLowerCase()}, on active day ${f.unlock.count}. Open your character to equip it.`}
+          onPress={() => { pop(); router.push('/character'); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 }}>
+          <Animated.View entering={ZoomIn.delay(160).duration(duration.slow).easing(easing.enter)}><Swatch x={f} size={52} /></Animated.View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Txt v="hudS" color={colors.accentLight}>YOU FOUND SOMETHING</Txt>
+            <Txt v="headingS" numberOfLines={1}>{f.name} · {kind}</Txt>
+            <Txt v="bodyS" color={colors.textSecondary} numberOfLines={2}>Active day {f.unlock.count}. Showing up is the whole rule. Tap to equip.</Txt>
+          </View>
+        </Pressable>
+      </Animated.View>
+    );
+  }
+
   if (current.type === 'achievement') {
     const a = ACHIEVEMENTS.find((x) => x.id === current.id);
     if (!a) { pop(); return null; }
@@ -203,16 +228,21 @@ export function CelebrationHost() {
     : current.type === 'level' ? (tone === 'direct' ? 'Earned, not given. Next level is waiting.' : tone === 'calm' ? 'Steady steps got you here. Keep the pace that works for you.' : 'Every level here is real effort. Be proud of this one.')
     : current.type === 'rank' ? `You earned ${current.rank}.${unlocked && unlocked.min > 0 ? ` ${unlocked.name} is open.` : ''}`
       : current.type === 'community' ? 'Meet people at the same stage as you.' : 'You did what you said you would. Rest well.';
-  const showHero = current.type === 'level' || current.type === 'rank' || current.type === 'boss';
+  const showHero = current.type === 'level' || current.type === 'rank' || current.type === 'boss' || current.type === 'allDone';
+  // Each moment has its own performance: level-up gathers and rises in light, a rank or a boss is a
+  // victory, a finished day is a grounded "done" (calmer, so it is shorter on screen too).
+  const heroClip = current.type === 'level' ? 'character_level_up' : current.type === 'allDone' ? 'character_mission_complete' : 'character_victory';
+  const heroH = current.type === 'allDone' ? Math.round(height * 0.3) : Math.round(height * 0.5);
 
   return (
-    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: showHero ? '#000000' : 'rgba(0,0,0,0.96)' }}>
+    <Animated.View entering={FadeIn.duration(duration.base)} exiting={FadeOut.duration(duration.base)} style={{ position: 'absolute', inset: 0, backgroundColor: showHero && current.type !== 'allDone' ? '#000000' : 'rgba(0,0,0,0.96)' }}>
       {!showHero && <Orb size={560} color="#FFFFFF" opacity={0.08} style={{ top: '10%', left: '-20%' }} />}
       {showHero && (
-        <Animated.View entering={FadeIn.duration(duration.celebrate * 1.5)} style={{ position: 'absolute', top: insets.top + 30, left: 0, right: 0, height: '50%' }}>
-          {/* The character takes the stage (the animated rig replaces this portrait when it lands). */}
-          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-start', overflow: 'hidden' }}><PlayerPortrait height={Math.max(height * 0.62, width * 1.6)} aura={1} base="#000000" fadeSides /></View>
-          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', '#000000']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '35%' }} />
+        <Animated.View entering={FadeIn.duration(duration.celebrate)} style={{ position: 'absolute', top: insets.top + 24, left: 0, right: 0, height: heroH, alignItems: 'center', overflow: 'hidden' }}>
+          {/* Kael performs the moment (src/characters). Reduce Motion: he stays still and only his face changes. */}
+          <CharacterView character="kael" height={heroH} framing={current.type === 'allDone' ? 'bust' : 'thigh'} clip={heroClip} channel="celebration"
+            effects={current.type === 'level'} accessibilityLabel="Your character, Kael, celebrating" />
+          <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', '#000000']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '22%' }} />
         </Animated.View>
       )}
       <Sparks />

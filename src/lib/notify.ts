@@ -244,10 +244,11 @@ export async function sendTest() {
 }
 
 // ---- Inbox sync -------------------------------------------------------------------------
+// Only features Premium really includes (src/data/premium.ts). Opt-in, at most one every two weeks.
 const PROMOS = [
-  { id: 'programs', title: 'Training programs', body: 'Structured 4–12 week programs with progression built in. Included in Premium.' },
-  { id: 'insights', title: 'Deeper insights', body: 'Monthly reports on your best times of day and what predicts missed days.' },
-  { id: 'custom', title: 'Custom challenges', body: 'Create your own Winter Arc-style challenge with friends.' },
+  { id: 'insights2', title: 'Premium Insights', body: 'See your strongest and weakest weekday and which habit is slipping, from your own record.' },
+  { id: 'sovereign', title: 'The Sovereign collection', body: 'Six Premium items for your character: auras, a backdrop, a frame, a title and a motion.' },
+  { id: 'limits', title: 'No limit on habits', body: 'Free has 5 active habits and 3 goals. Premium removes both limits.' },
 ];
 
 /** On app open: record passed reminders and computed updates in the notification centre. */

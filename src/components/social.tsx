@@ -1,12 +1,13 @@
 import { Image } from 'expo-image';
-import { Redirect, useGlobalSearchParams, usePathname } from 'expo-router';
+import { Redirect, router, useGlobalSearchParams, usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { Icon } from '@/components/icon';
 import { Card, Label, Row, tap, Txt } from '@/components/ui';
-import { useAvatarUrl, useGroupPhotoUrl } from '@/lib/avatars';
+import { auraOf, cosmeticById } from '@/data/cosmetics';
+import { useAvatar, useGroupPhotoUrl } from '@/lib/avatars';
 import { isOnline, leagueById, type Crest } from '@/lib/social';
 import { useAuth } from '@/lib/session';
 import { colors, fonts, radius, tint } from '@/theme';
@@ -15,17 +16,34 @@ export const MEDALS = ['#C49A35', '#9EA4AD', '#B07A4A'] as const; // gold, silve
 
 const initials = (name: string) => name.replace(/[^\p{L} ]/gu, ' ').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
-/** A player's avatar: initials inside their crest frame colour, with their level. */
-export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel, userId, groupPhoto, isGroup }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean; userId?: string | null; groupPhoto?: string | null; /** A group without a photo shows a group emblem, not initials of its name. */ isGroup?: boolean }) {
-  const frame = ring ?? crest?.frame ?? colors.borderStrong;
-  const person = useAvatarUrl(groupPhoto ? null : userId);
+/** The character avatar: the approved Kael art, cropped to the face (same art as Home and the showcase). */
+export const CHARACTER_AVATAR = require('../../assets/characters/kael/avatar.webp');
+
+/**
+ * A person's picture, the same everywhere: their uploaded photo or their ASCEND character, as they
+ * chose (Profile → Picture). Ring = their frame cosmetic. Groups show their group picture or emblem.
+ * `link` makes the picture open that person's profile.
+ */
+export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel, userId, groupPhoto, isGroup, link }: { name: string; crest?: Crest; size?: number; ring?: string; active?: string | null; hideLevel?: boolean; userId?: string | null; groupPhoto?: string | null; /** A group without a photo shows a group emblem, not initials of its name. */ isGroup?: boolean; link?: boolean }) {
+  const person = useAvatar(groupPhoto || isGroup ? null : userId, size <= 64);
   const group = useGroupPhotoUrl(groupPhoto);
-  const photo = group ?? person;
-  return (
+  const look = person.kind === 'character' ? person.look : null;
+  const frame = ring ?? cosmeticById(look?.frame)?.value ?? crest?.frame ?? colors.borderStrong;
+  const aura = look ? auraOf(look.effect) : null;
+  const photo = group ?? (person.kind === 'photo' ? person.url : null);
+  const body = (
     <View style={{ width: size, height: size }}>
-      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: frame, backgroundColor: isGroup ? tint(colors.steel, 0.14) : colors.bgRaised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" accessibilityLabel={`${name}'s picture`} />
-          : isGroup ? <Icon name="users" size={size * 0.44} color={colors.steel} /> : <Txt v="headingS" color={colors.textSecondary} style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>}
+      <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: size >= 72 ? 2.5 : 2, borderColor: frame, backgroundColor: isGroup ? tint(colors.steel, 0.14) : colors.bgRaised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={120} accessibilityLabel={`${name}'s picture`} />
+          : person.kind === 'character' ? (
+            <>
+              {aura && aura.strength > 0 && <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: tint(aura.color, 0.1 + aura.strength * 0.18) }} />}
+              <Image source={CHARACTER_AVATAR} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={0} accessibilityLabel={`${name}'s character`} />
+            </>
+          )
+          : isGroup ? <Icon name="users" size={size * 0.44} color={colors.steel} />
+          : person.kind === 'loading' ? null
+          : <Txt v="headingS" color={colors.textSecondary} style={{ fontSize: size * 0.34 }}>{initials(name)}</Txt>}
       </View>
       {crest?.level && !hideLevel ? (
         <View style={{ position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 5, height: 16, borderRadius: 8, backgroundColor: colors.bgBase, borderWidth: 1, borderColor: tint(colors.steel, 0.6), justifyContent: 'center' }}>
@@ -35,6 +53,8 @@ export function PlayerAvatar({ name, crest, size = 44, ring, active, hideLevel, 
       {isOnline(active ?? null) && <View style={{ position: 'absolute', right: 0, top: 0, width: 11, height: 11, borderRadius: 6, backgroundColor: '#3DDC97', borderWidth: 2, borderColor: colors.bgBase }} />}
     </View>
   );
+  if (!link || !userId || isGroup) return body;
+  return <Pressable accessibilityRole="link" accessibilityLabel={`Open ${name}'s profile`} hitSlop={4} onPress={() => { tap(); router.push(`/player/${userId}` as never); }}>{body}</Pressable>;
 }
 
 /** League emblem: a shield in the league's colour. */

@@ -315,6 +315,11 @@ function Bubble({ m, me, group, nameOf, showName = true, tick, reactions, onLong
                 {card && <Row gap={6}><Icon name={p.t === 'challenge' ? 'swords' : p.t === 'achievement' ? 'star' : 'chart'} size={13} color={colors.steel} /><Txt v="caption" color={colors.steel}>{p.t === 'challenge' ? 'Challenge' : p.t === 'achievement' ? 'Achievement' : 'Progress card'}</Txt></Row>}
                 {(p.t === 'image' || p.t === 'file') && p.f && <Attachment f={p.f} mine={mine} />}
                 {!!p.b && <Txt v="bodyL" color={fg} selectable>{p.b}</Txt>}
+                {typeof p.d?.post === 'number' && (
+                  <Pressable accessibilityRole="link" onPress={() => router.push(`/activity/${p.d!.post}` as never)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 }}>
+                    <Icon name="image" size={14} color={colors.steel} /><Txt v="bodyMStrong" color={colors.steel}>View post</Txt>
+                  </Pressable>
+                )}
               </>
             ) : null}
         <Row gap={4} style={{ alignSelf: 'flex-end' }}>

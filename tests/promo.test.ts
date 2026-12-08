@@ -41,74 +41,63 @@ describe('who never sees it', () => {
   });
 });
 
-describe('four_daily', () => {
-  const c = cfg({ mode: 'four_daily' });
+describe('guardrails (every mode, whatever the server says)', () => {
+  const modes = ['four_daily', 'every_open', 'custom'] as const;
   test('at most once per app session', () => {
-    assert.equal(reason(decide(c, EMPTY_PROMO_STATE, ctx({ shownThisSession: true }))), 'session');
+    for (const mode of modes) assert.equal(reason(decide(cfg({ mode }), EMPTY_PROMO_STATE, ctx({ shownThisSession: true }))), 'session');
   });
-  test('needs the minimum gap (3 h by default) since the last one', () => {
-    const s = recordShown(EMPTY_PROMO_STATE, at(5, 30));
-    assert.equal(reason(decide(c, s, ctx({ now: at(8) }))), 'gap');
-    assert.equal(reason(decide(c, s, ctx({ now: at(8, 31) }))), 'show');
-  });
-  test('one per quarter of the day, so they are spread out', () => {
-    const s = recordShown(EMPTY_PROMO_STATE, at(12, 5));
-    assert.equal(reason(decide(cfg({ mode: 'four_daily', minGapMinutes: 0 }), s, ctx({ now: at(17, 50) }))), 'slot');
-    assert.equal(reason(decide(cfg({ mode: 'four_daily', minGapMinutes: 0 }), s, ctx({ now: at(18, 1) }))), 'show');
-  });
-  test('four a day, then nothing until local midnight', () => {
-    let s = EMPTY_PROMO_STATE;
-    const times = [at(1), at(7), at(13), at(19)];
-    for (const t of times) {
-      assert.equal(reason(decide(c, s, ctx({ now: t }))), 'show');
-      s = recordShown(s, t);
+  test('at most one popup per local day, even in four_daily and every_open', () => {
+    for (const mode of modes) {
+      const c = cfg({ mode, maxPerDay: 24, minGapMinutes: 0, dismissCooldownMinutes: 1 });
+      const s = recordShown(EMPTY_PROMO_STATE, at(7));
+      assert.equal(reason(decide(c, s, ctx({ now: at(19) }))), 'daily_cap', mode);
+      // The next local day it may show again.
+      assert.equal(reason(decide(c, s, ctx({ now: at(9, 0, 26) }))), 'show', mode);
     }
-    assert.equal(s.countToday, 4);
-    assert.equal(reason(decide(c, s, ctx({ now: at(23, 30) }))), 'daily_cap');
-    // Past midnight the count resets, but the 3 h gap from 19:00 still applies.
-    assert.equal(reason(decide(c, s, ctx({ now: at(0, 30, 26) }))), 'show');
-    assert.equal(rollDay(s, at(0, 30, 26)).countToday, 0);
+  });
+  test('three quiet days after the person closes it', () => {
+    for (const mode of modes) {
+      const c = cfg({ mode, dismissCooldownMinutes: 1, minGapMinutes: 0 });
+      const s = recordDismissed(recordShown(EMPTY_PROMO_STATE, at(9)), at(9, 1));
+      assert.equal(reason(decide(c, s, ctx({ now: at(9, 0, 27) }))), 'cooldown', mode);
+      assert.equal(reason(decide(c, s, ctx({ now: at(9, 2, 28) }))), 'show', mode);
+    }
+  });
+  test('nothing in the first two days after joining', () => {
+    assert.equal(reason(decide(cfg(), EMPTY_PROMO_STATE, ctx({ joinedAt: at(8), now: at(9, 0, 26) }))), 'new_player');
+    assert.equal(reason(decide(cfg(), EMPTY_PROMO_STATE, ctx({ joinedAt: at(8), now: at(9, 0, 27) }))), 'show');
   });
 });
 
-describe('every_open', () => {
-  const c = cfg({ mode: 'every_open' });
-  test('shows on every opening, even many a day', () => {
-    let s = EMPTY_PROMO_STATE;
-    for (let i = 0; i < 8; i++) {
-      const t = at(8) + i * 40 * MIN;
-      assert.equal(reason(decide(c, s, ctx({ now: t }))), 'show', `opening ${i}`);
-      s = recordShown(s, t);
-    }
+describe('modes can only make it rarer', () => {
+  test('four_daily: the minimum gap still applies across midnight', () => {
+    const c = cfg({ mode: 'four_daily', minGapMinutes: 180 });
+    const s = recordShown(EMPTY_PROMO_STATE, at(23));
+    assert.equal(reason(decide(c, s, ctx({ now: at(0, 30, 26) }))), 'gap');
+    assert.equal(reason(decide(c, s, ctx({ now: at(2, 1, 26) }))), 'show');
+    assert.equal(rollDay(s, at(0, 30, 26)).countToday, 0);
   });
-  test('but only once per session', () => {
-    assert.equal(reason(decide(c, EMPTY_PROMO_STATE, ctx({ shownThisSession: true }))), 'session');
+  test('custom: a longer server gap is respected', () => {
+    const c = cfg({ mode: 'custom', maxPerDay: 1, minGapMinutes: 48 * 60 });
+    const s = recordShown(EMPTY_PROMO_STATE, at(8));
+    assert.equal(reason(decide(c, s, ctx({ now: at(9, 0, 26) }))), 'gap');
+    assert.equal(reason(decide(c, s, ctx({ now: at(9, 0, 27) }))), 'show');
   });
-  test('never right after a dismissal', () => {
-    const s = recordDismissed(recordShown(EMPTY_PROMO_STATE, at(9)), at(9, 1));
-    assert.equal(reason(decide(c, s, ctx({ now: at(9, 30) }))), 'cooldown');
-    assert.equal(reason(decide(c, s, ctx({ now: at(10, 2) }))), 'show');
+  test('the default is one a day with a 20 h gap', () => {
+    assert.equal(DEFAULT_PROMO_CONFIG.mode, 'custom');
+    assert.equal(DEFAULT_PROMO_CONFIG.maxPerDay, 1);
+    assert.equal(DEFAULT_PROMO_CONFIG.minGapMinutes, 20 * 60);
   });
   test('a new session starts after enough time in the background', () => {
+    const c = cfg({ mode: 'every_open' });
     assert.equal(isNewSession(null, at(9), c), false);
     assert.equal(isNewSession(at(9), at(9, 10), c), false);
     assert.equal(isNewSession(at(9), at(9, 30), c), true);
   });
-});
-
-describe('custom', () => {
-  test('uses the configured daily cap and gap', () => {
-    const c = cfg({ mode: 'custom', maxPerDay: 2, minGapMinutes: 60 });
-    let s = recordShown(EMPTY_PROMO_STATE, at(8));
-    assert.equal(reason(decide(c, s, ctx({ now: at(8, 30) }))), 'gap');
-    assert.equal(reason(decide(c, s, ctx({ now: at(9) }))), 'show');
-    s = recordShown(s, at(9));
-    assert.equal(reason(decide(c, s, ctx({ now: at(20) }))), 'daily_cap');
-  });
-  test('no time-of-day windows in custom mode', () => {
-    const c = cfg({ mode: 'custom', maxPerDay: 10, minGapMinutes: 0 });
-    const s = recordShown(EMPTY_PROMO_STATE, at(8));
-    assert.equal(reason(decide(c, s, ctx({ now: at(8, 1) }))), 'show');
+  test('daySlot splits the day into equal windows', () => {
+    assert.equal(daySlot(at(5, 59), 4), 0);
+    assert.equal(daySlot(at(18, 1), 4), 3);
+    assert.equal(localDay(at(9)), '2026-11-25');
   });
 });
 
@@ -125,7 +114,7 @@ describe('config and storage', () => {
   test('bad values are clamped or ignored', () => {
     const c = parsePromoConfig({ enabled: 'yes', mode: 'always', max_per_day: 500, min_gap_minutes: -5, delay_seconds: 'abc' });
     assert.equal(c.enabled, true);
-    assert.equal(c.mode, 'four_daily');
+    assert.equal(c.mode, DEFAULT_PROMO_CONFIG.mode);
     assert.equal(c.maxPerDay, 24);
     assert.equal(c.minGapMinutes, 0);
     assert.equal(c.delaySeconds, DEFAULT_PROMO_CONFIG.delaySeconds);
