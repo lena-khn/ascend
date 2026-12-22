@@ -23,4 +23,4 @@ Expo, React Native and TypeScript with Expo Router, backed by Supabase (Postgres
 
 Run the tests with `npm test`.
 
-The landing page lives in [ascend-website](https://github.com/lianazenin-sudo/ascend-website).
+The landing page lives in [ascend-website](https://github.com/lena-khn/ascend-website).
