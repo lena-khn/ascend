@@ -1,6 +1,6 @@
 # Community system — build & test report (2026-11-23)
 
-> **Where this lives now:** `Downloads/ascend-master/ascend` (clone of github.com/lianazenin-sudo/ascend),
+> **Where this lives now:** `Downloads/ascend-master/ascend` (clone of github.com/lena-khn/ascend),
 > branch `community-auth`, on top of the latest `master` (new UI). Nothing is committed or pushed yet.
 > The older folder `Downloads/ascend-master/ascend-master` was a stale download of commit `ad14bb7`.
 
